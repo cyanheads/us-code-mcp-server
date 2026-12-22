@@ -73,7 +73,7 @@ describe('an answer without rows', () => {
       [
         'from the text to the names as well',
         { query: 'marriage', within: '1 U.S.C. § 1' },
-        `No matches in text. 2 in notes; call again with in: "notes". 2 in names; call again with in: "names". Only 1 U.S.C. § 1 (Words denoting number, gender, and so forth) was searched. Omit within to search the whole Code. ${TWO_NAMES}`,
+        `No matches in text. 2 in notes; call again with in: "notes". 2 in names; call again with in: "names". Only 1 U.S.C. § 1 (Words denoting number, gender, and so forth) was searched. Omit within to search the whole Code.`,
       ],
       [
         'inside within only',
@@ -185,7 +185,7 @@ describe('an answer without rows', () => {
       [
         'where the text and other notes have matches',
         { query: 'marriage', in: 'notes', note_topics: ['codification'] },
-        `No matches in notes with these topics. 1 in text; call again with in: "text". 2 in names; call again with in: "names". ${ONLY_CODIFICATION} ${TWO_NAMES}`,
+        `No matches in notes with these topics. 1 in text; call again with in: "text". 2 in names; call again with in: "names". ${ONLY_CODIFICATION}`,
       ],
       [
         'where only other notes have matches',

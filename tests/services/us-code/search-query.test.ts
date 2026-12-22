@@ -140,6 +140,7 @@ describe('a trailing *', () => {
     ['admin*', ['cleanAir', 'cleanWater']],
     ['1395w*', ['physicians', 'numbersApart']],
     ['"clean wat"*', ['cleanWater', 'allThree']],
+    ['"clean wat*"', ['cleanWater', 'allThree']],
     ['admin* -water', ['cleanAir']],
     ['wat* OR dirt*', ['cleanWater', 'dirtyAir', 'allThree']],
   ])('finds what starts that way: %s', (query, found) => {
@@ -280,7 +281,7 @@ describe('what is said about a query', () => {
     ['clean not water', 'clean not water', 3],
     ['clean "NOT" water', 'clean "NOT" water', 3],
     ['clean "-air"', 'clean air', 2],
-    ['"clean*" air', 'clean air', 2],
+    ['"clean*" air', 'clean* air', 2],
     ['"clean wat"* air', '"clean wat"* air', 2],
   ])('shows how %j was read', (query, effectiveQuery, requiredCount) => {
     expect(translate(query)).toMatchObject({ effectiveQuery, requiredCount });
@@ -296,6 +297,7 @@ describe('what is said about a query', () => {
     '"clean*" air',
     'air -clean OR water -"the air"',
     '"clean wat"* OR dirt* -"air dir"*',
+    '"clean wat*"',
   ])('can be sent again and mean the same: %s', (query) => {
     const { effectiveQuery, match } = translate(query);
     expect(translate(effectiveQuery).match).toBe(match);
@@ -335,6 +337,31 @@ describe('the number of terms', () => {
         data: expect.objectContaining({ reason: 'invalid_query' }),
       }),
     );
+  });
+
+  const TOO_LONG = (count: number) =>
+    expect.objectContaining({
+      message: `The query has ${count} words, those in phrases included, and one search takes at most 100. Quote a shorter part.`,
+      data: expect.objectContaining({ reason: 'invalid_query' }),
+    });
+
+  it.each([
+    ['one phrase', (count: number) => `"${'of the '.repeat(count).slice(0, count * 7 - 1)}"`, 50],
+    ['a word with hyphens', (count: number) => 'a-b-'.repeat(count), 50],
+    [
+      'several phrases',
+      (count: number) =>
+        Array.from({ length: count }, (_, at) => `"one two ${at} four"`).join(' OR '),
+      25,
+    ],
+  ])('may be 100 words in %s, and no more', (_what, write, most) => {
+    expect(() => translate(write(most))).not.toThrow();
+    const over = write(most + 1);
+    expect(() => translate(over)).toThrowError(TOO_LONG(most === 25 ? 104 : 102));
+  });
+
+  it('counts a repeated phrase once', () => {
+    expect(() => translate('"one two three" '.repeat(500))).not.toThrow();
   });
 
   it('may include ten prefixes, and not eleven', () => {

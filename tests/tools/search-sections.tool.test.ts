@@ -353,7 +353,7 @@ async function sourceOf({ key, note: of }: Hit): Promise<string> {
   const units = results.flatMap((result) => result.units);
   expect(units.map((unit) => unit.key)).toEqual([key]);
   if (!of) return units[0]?.text ?? '';
-  const read = units[0]?.notes.find(({ number }) => number === of.number);
+  const read = units[0]?.notes?.find(({ number }) => number === of.number);
   expect([read?.topic, read?.heading]).toEqual([of.topic, of.heading]);
   return read?.text ?? '';
 }

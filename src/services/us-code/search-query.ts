@@ -35,7 +35,7 @@ const LEADING_LONG_DASH = /(?<!\S)[\u{2014}\u{2015}]+/gu;
 /** Read as operators in upper case, unless quoted. */
 const OPERATORS: ReadonlySet<string> = new Set(['AND', 'NOT', 'OR']);
 
-/** A quoted phrase or a run without spaces, with an exclusion mark before it. */
+/** A quoted phrase or a run without spaces, with an exclusion mark before it. A phrase can have its star inside. */
 const PIECE = /(-?)(?:"([^"]*)"(\*?)|([^\s"]+)|")/gu;
 
 /**
@@ -45,6 +45,8 @@ const PIECE = /(-?)(?:"([^"]*)"(\*?)|([^\s"]+)|")/gu;
  */
 const MAX_TERMS = 50;
 const MAX_PREFIXES = 10;
+/** Most words in all terms together. A phrase of 600 common words takes 6 s, one of 4,000 takes 80. */
+const MAX_WORDS = 100;
 /** Fewest characters in front of a `*`. Shorter ones match most of the Code. */
 const MIN_PREFIX_LENGTH = 3;
 
@@ -79,7 +81,7 @@ function readPieces(query: string): Piece[] {
     const term =
       phrase === undefined
         ? toTerm(word ?? '', word?.endsWith('*') ?? false)
-        : toTerm(phrase, phraseStar === '*');
+        : toTerm(phrase, phraseStar === '*' || phrase.trimEnd().endsWith('*'));
     if (!term) continue;
     pieces.push({ kind: minus || isNegated ? 'exclude' : 'term', term });
     isNegated = false;
@@ -150,6 +152,10 @@ function findProblem(required: readonly Term[], excluded: readonly Term[]): stri
   const terms = unique([...required, ...excluded]);
   if (terms.length > MAX_TERMS) {
     return `The query has ${terms.length} different terms, and one search takes at most ${MAX_TERMS}.`;
+  }
+  const wordCount = terms.reduce((total, { words }) => total + words.split(' ').length, 0);
+  if (wordCount > MAX_WORDS) {
+    return `The query has ${wordCount} words, those in phrases included, and one search takes at most ${MAX_WORDS}. Quote a shorter part.`;
   }
   const prefixes = terms.filter(({ isPrefix }) => isPrefix);
   if (prefixes.length > MAX_PREFIXES) {

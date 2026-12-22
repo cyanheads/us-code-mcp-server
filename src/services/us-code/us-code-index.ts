@@ -16,6 +16,7 @@ import type { SectionRecord } from './citation/section-table.js';
 import { sourceUrl } from './citation/source-url.js';
 import { childIndices, type OutlineEntry, subdivisionKeys } from './citation/subdivision.js';
 import { LAW_PLACE, SCHEMA_VERSION } from './schema.js';
+import { chooseSnippet, HIT_END, HIT_START } from './search-snippet.js';
 import type {
   ContextLevel,
   FootnoteInfo,
@@ -88,7 +89,6 @@ const RENUMBERED_ITEM = /(\d+[A-Za-z]*(?:\u{2013}\d+[A-Za-z]*)?)((?:\([0-9A-Za-z
 /** Longer than any text, so that adding it to a position sorts behind every other. */
 const AFTER_ANY_TEXT = 1e9;
 
-const SNIPPET_TOKENS = 32;
 const SNIPPET_BEFORE = 120;
 const SNIPPET_AFTER = 160;
 
@@ -145,6 +145,19 @@ function excerpt(text: string, at: number): string {
   while (start > 0 && !/\s/.test(text[start - 1] ?? '')) start--;
   while (end < text.length && !/\s/.test(text[end] ?? '')) end++;
   return text.slice(start, end).trim();
+}
+
+/**
+ * Texts of the rows in `hits` with the matches marked. The plus sign keeps FTS5 from opening the
+ * whole query again for each row, which makes a page cost the product of its rows and terms.
+ */
+const markedTexts = (table: 'note_fts' | 'text_fts'): string =>
+  `SELECT rowid AS id, highlight(${table}, 1, '${HIT_START}', '${HIT_END}') AS marked FROM ${table} WHERE ${table} MATCH ? AND +rowid IN (SELECT id FROM hits)`;
+
+/** The snippet of a hit. Absent when the text is empty. */
+function snippetOf(marked: string): { snippet?: string } {
+  const snippet = chooseSnippet(marked);
+  return snippet === '' ? {} : { snippet };
 }
 
 function noteReference({
@@ -589,19 +602,18 @@ export class UsCodeIndex implements CitationLookup, WordList {
 
   #searchText({ match, within }: SearchRequest, { limit, offset }: PageRequest): SearchHit[] {
     const scope = between('rowid', within, unitRange);
-    return this.#all<{ id: number; snippet: string }>(
+    return this.#all<{ id: number; marked: string }>(
       `WITH hits AS MATERIALIZED (
          SELECT rowid AS id, bm25(text_fts, 4.0, 1.0) AS score FROM text_fts
          WHERE text_fts MATCH ?${scope.sql} ORDER BY score, rowid LIMIT ? OFFSET ?)
-       SELECT hits.id, snippet(text_fts, 1, '\u{ab}', '\u{bb}', '${ELLIPSIS}', ${SNIPPET_TOKENS}) AS snippet
-       FROM hits CROSS JOIN text_fts ON text_fts.rowid = hits.id
-       WHERE text_fts MATCH ? ORDER BY hits.score, hits.id`,
+       SELECT id, marked FROM hits JOIN (${markedTexts('text_fts')}) USING (id)
+       ORDER BY hits.score, id`,
       match,
       ...scope.values,
       limit,
       offset,
       match,
-    ).map(({ id, snippet }) => ({ unit: this.#summaryOf(id), ...(snippet && { snippet }) }));
+    ).map(({ id, marked }) => ({ unit: this.#summaryOf(id), ...snippetOf(marked) }));
   }
 
   #searchNotes(
@@ -610,23 +622,23 @@ export class UsCodeIndex implements CitationLookup, WordList {
   ): SearchHit[] {
     const scope = between('f.rowid', within, noteRange);
     const topics = topicCondition(noteTopics);
-    return this.#all<Omit<NoteRow, 'characters' | 'grp'> & { snippet: string; unit: number }>(
+    return this.#all<Omit<NoteRow, 'characters' | 'grp'> & { marked: string; unit: number }>(
       `WITH hits AS MATERIALIZED (
          SELECT f.rowid AS id, bm25(note_fts, 4.0, 1.0) AS score FROM note_fts f${topics.sql && ' CROSS JOIN notes n ON n.id = f.rowid'}
          WHERE note_fts MATCH ?${scope.sql}${topics.sql} ORDER BY score, f.rowid LIMIT ? OFFSET ?)
-       SELECT n.id, n.unit, n.number, n.topic, n.heading, snippet(note_fts, 1, '\u{ab}', '\u{bb}', '${ELLIPSIS}', ${SNIPPET_TOKENS}) AS snippet
-       FROM hits CROSS JOIN note_fts ON note_fts.rowid = hits.id CROSS JOIN notes n ON n.id = hits.id
-       WHERE note_fts MATCH ? ORDER BY hits.score, hits.id`,
+       SELECT id, n.unit, n.number, n.topic, n.heading, marked
+       FROM hits JOIN (${markedTexts('note_fts')}) USING (id) JOIN notes n USING (id)
+       ORDER BY hits.score, id`,
       match,
       ...scope.values,
       ...topics.values,
       limit,
       offset,
       match,
-    ).map(({ snippet, unit, ...note }) => ({
+    ).map(({ marked, unit, ...note }) => ({
       unit: this.#summaryOf(unit),
       note: noteReference(note),
-      ...(snippet && { snippet }),
+      ...snippetOf(marked),
     }));
   }
 

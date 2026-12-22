@@ -106,9 +106,13 @@ function emptyNotices({ corpus, matches, requiredCount, scope, topics }: SearchO
 }
 
 /** What to call next, from what the query is and what it found. */
-function nextStepNotices({ corpus, givesLaw, matches, offset, query }: SearchOutcome): string[] {
+function nextStepNotices(
+  { corpus, givesLaw, matches, offset, query }: SearchOutcome,
+  total: number,
+): string[] {
   const notices: string[] = [];
-  if (corpus !== 'names' && matches.names > 0) {
+  // An empty answer has said already where the query matches.
+  if (total > 0 && corpus !== 'names' && matches.names > 0) {
     const names =
       matches.names === 1 ? '1 name of a law matches' : `${matches.names} names of laws match`;
     notices.push(`${names}. Call again with in: "names" to find the law itself.`);
@@ -190,7 +194,7 @@ export const searchSectionsTool = tool('uscode_search_sections', {
     {
       reason: 'invalid_query',
       code: JsonRpcErrorCode.ValidationError,
-      when: 'No searchable word, a prefix under three characters, or too many terms: over 50, or over 10 with a *',
+      when: 'No searchable word, a prefix under three characters, too many terms (over 50, or over 10 with a *), or over 100 words with those in phrases',
       recovery:
         'Give 1 to 50 words to match, at most 10 of them with a * after three or more letters, or call uscode_browse_titles to look through a title.',
       thrownBy: 'service',
@@ -271,7 +275,7 @@ export const searchSectionsTool = tool('uscode_search_sections', {
         ? ['note_topics applies to in: "notes" only and was set aside.']
         : []),
       ...(total === 0 ? emptyNotices(outcome) : []),
-      ...nextStepNotices(outcome),
+      ...nextStepNotices(outcome, total),
     ];
     if (all.length > 0) ctx.enrich.notice(all.join(' '));
 
