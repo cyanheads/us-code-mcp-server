@@ -185,6 +185,36 @@ describe('a parenthesis that could be part of the citation', () => {
     '42 U.S.C. § 1983 and 28 U.S.C. § 1343, as amended',
     '42 U.S.C. § 1983 (Civil Rights Act',
     '42 U.S.C. § 1983 Civil Rights Act)',
+    // Another section of the same title, whose number looks like a year.
+    '42 U.S.C. § 1981 (through 1988)',
+    '42 U.S.C. § 1981 (and 1983)',
+    '42 U.S.C. § 1981 (or 1983)',
+    '42 U.S.C. § 1981 (to 1988)',
+    '42 U.S.C. § 1981 (& 1983)',
+    '42 U.S.C. § 1981 (see 1983)',
+    '42 U.S.C. § 1981 (also 1983)',
+    '10 U.S.C. § 332 (and following)',
+    // Where the provision went, or came from.
+    '10 U.S.C. § 332 (now § 252)',
+    '10 U.S.C. § 332 (now section 252)',
+    '10 U.S.C. § 332 (Now 252)',
+    '10 U.S.C. § 332 (moved to section 252)',
+    '10 U.S.C. § 332 (replaced by 252)',
+    '10 U.S.C. § 332 (found at 252)',
+    '42 U.S.C. § 1981 (now codified at § 1985)',
+    '42 U.S.C. § 1981 (recodified at 1983)',
+    '42 U.S.C. § 1981 (codified as 1983)',
+    '42 U.S.C. § 1981 (renumbered 1983)',
+    '42 U.S.C. § 1981 (transferred to 1983)',
+    '42 U.S.C. § 1981 (was 43)',
+    '42 U.S.C. § 1981 (was 1983)',
+    // The Code of 1939 numbered its sections in another way.
+    '26 U.S.C. § 117 (Internal Revenue Code of 1939)',
+    '26 U.S.C. § 22 (I.R.C. 1939)',
+    '26 U.S.C. § 22 (I.R.C. of 1939)',
+    '26 U.S.C. § 22 (1939 Code)',
+    'Internal Revenue Code of 1939 § 117',
+    'I.R.C. of 1939 § 117',
   ])('is refused: %s', (input) => {
     expect(parseCitation(input)).toMatchObject({ kind: 'unparsed', setAside: NOTHING });
   });
@@ -212,6 +242,38 @@ describe('a parenthesis that could be part of the citation', () => {
       kind: 'appendix_act',
       setAside: NOTHING,
     });
+  });
+});
+
+describe('an edition', () => {
+  it.each([
+    '(2018)',
+    '(2018 ed.)',
+    '(2012 ed. and Supp. V)',
+    '(2018 & Supp. IV 2022)',
+    '(West 2020)',
+    '(West Supp. 2021)',
+    '(current through 2020)',
+    '(effective Jan. 1, 2020)',
+    '(as amended in 1996)',
+    '(prior to 2018)',
+    '(repealed 1998)',
+  ])('is set aside: %s', (edition) => {
+    expect(named(`42 U.S.C. § 1983 ${edition}`)).toEqual(['42 § 1983']);
+    expect(setAside(`42 U.S.C. § 1983 ${edition}`)).toEqual({ ...NOTHING, edition });
+  });
+
+  it.each([
+    'Internal Revenue Code of 1954 § 117',
+    'Internal Revenue Code of 1986 § 117',
+    'section 117 of the Internal Revenue Code of 1986',
+    'I.R.C. § 117',
+  ])('of the tax code since 1954 is title 26: %s', (input) => {
+    expect(named(input)).toEqual(['26 § 117']);
+  });
+
+  it('of the tax code before that is not', () => {
+    expect(parseCitation('section 117 of the Internal Revenue Code of 1939').kind).toBe('unparsed');
   });
 });
 

@@ -14,7 +14,7 @@ import {
   SMALL_NUMBER,
 } from './citation-grammar.js';
 import { formatChapter, formatCode, formatPath, formatSection } from './format-citation.js';
-import { normalizeCitation } from './normalize-citation.js';
+import { normalizeCitation, trimClosing } from './normalize-citation.js';
 import { readChapter } from './parse-chapter.js';
 import { readCodeUrl } from './parse-code-url.js';
 import { readHabeasRule } from './parse-habeas-rule.js';
@@ -29,7 +29,8 @@ import { splitSetAside } from './set-aside.js';
 /** `, United States Code` or ` of the United States Code` after a title number. */
 const OF_THE_CODE = `,? ?(?:of (?:the )?)?${CODE}`;
 const NAMED_TITLE_SOURCE = String.raw`title (\d{1,3})(?![0-9a-z])(?:${OF_THE_CODE})?`;
-const TAX_CODE_SOURCE = String.raw`(?:i\.? ?r\.? ?c\.?|internal revenue code)(?![a-z])(?: of 19\d\d)?`;
+/** The Code of 1939 had other section numbers, so it is not title 26. */
+const TAX_CODE_SOURCE = String.raw`(?:i\.? ?r\.? ?c\.?|internal revenue code)(?![a-z])(?: of 19(?:54|86))?`;
 
 /* Ways to open a citation */
 const CODED_TITLE = new RegExp(String.raw`(?:title )?(\d{1,3}) ?${CODE}`, 'iuy');
@@ -67,7 +68,7 @@ interface SectionList {
   readonly plural: boolean;
 }
 
-/** Reads `§§ 1981, 1983, and 1985(3)`, and stops at the first thing that is not part of the list. */
+/** Reads `§§ 1981, 1983, and 1985(3)`, and stops at the first thing not part of the list. */
 function readSections(scanner: Scanner, title: string): SectionList {
   const mark = scanner.take(SECTION_MARK)?.[0] ?? '';
   const plural = /\u{a7} ?\u{a7}|s\.? ?$/iu.test(mark);
@@ -230,7 +231,11 @@ function namesSection(reading: CitationReading): boolean {
  * the length of the input.
  */
 export function parseCitation(input: string): ParsedCitation {
-  const link = readCodeUrl(input.trim());
+  const link = readCodeUrl(
+    trimClosing(input)
+      .replace(/^\s*<([^<>]*)>$/, '$1')
+      .trim(),
+  );
   if (link) return { ...link.reading, input, setAside: link.setAside };
   const text = normalizeCitation(input);
   const named = splitSetAside(text, true);

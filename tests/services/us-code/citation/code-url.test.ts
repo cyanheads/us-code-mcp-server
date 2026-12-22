@@ -205,6 +205,17 @@ describe('the part of a link after the #', () => {
   });
 });
 
+describe('punctuation around a link', () => {
+  it.each([
+    'https://www.law.cornell.edu/uscode/text/42/1983.',
+    'https://www.law.cornell.edu/uscode/text/42/1983,',
+    '<https://www.law.cornell.edu/uscode/text/42/1983>',
+    '<https://www.law.cornell.edu/uscode/text/42/1983>.',
+  ])('is not part of it: %s', (input) => {
+    expect(parseCitation(input)).toMatchObject({ kind: 'sections', input, setAside: NOTHING });
+  });
+});
+
 describe('an address without a scheme', () => {
   it.each([
     'law.cornell.edu/uscode/text/42/1983',

@@ -24,9 +24,20 @@ const NAME_WITH_YEAR = /(?<![A-Za-z])(?!Edition)[A-Z][a-z]{2,} of \d{4}(?!\d)/;
 const OTHER_SOURCE = new RegExp(String.raw`${CODE}|(?<![a-z])title \d`, 'iu');
 /** A section, whose number can look like a year: `(section 1983)`. */
 const CITES_SECTION = new RegExp(String.raw`${CODE}|${MARK} ?\d`, 'iu');
-/** Words that pick a part of the provision, another place for it, or a time when it was another. */
+/** `(and 1983)`, `(through 1988)`: more of the citation, and not a year. */
+const GOES_ON =
+  /^(?:[&,;\u{2013}]|(?:also|and|at|cf|compare|now|or|plus|see|then|through|thru|to|with)(?![a-z]))/iu;
+/** `(now 252)`, `(recodified at 1002)`: where the provision went, or where it was before. */
+const LEADS_ELSEWHERE = new RegExp(
+  String.raw`(?<![a-z])(?:(?:became|moved|now|re(?:classified|codified|designated|located|numbered|placed)|succeeded|transferred|was)(?![a-z])|codified (?:at|in|as(?! (?:amended|added)))|(?:at|by) (?:${MARK} ?)?\d)`,
+  'iu',
+);
+/** The Code of 1954 kept its numbers when it was renamed in 1986. The one before had others. */
+const TAX_CODE_OF_1939 =
+  /(?<![a-z])(?:code|i\.? ?r\.? ?c\.?),?(?: of)? 1939|1939 (?:code|i\.? ?r)/i;
+/** Words that pick a part of the provision, or a time when it was another. */
 const CHANGES_WHAT_IS_CITED =
-  /(?<![a-z])(?:sub(?:sec(?:tion)?|para(?:graph)?|par|cl(?:ause)?|item)s?|para(?:graph)?s?|pars?|cl(?:ause)?s?|items?|sentences?|notes?|nt|app(?:endix|endices)?|rules?|former(?:ly)?|repealed|omitted|transferred|renumbered|redesignated|superseded|proposed|prior|old)(?![a-z])/i;
+  /(?<![a-z])(?:sub(?:sec(?:tion)?|para(?:graph)?|par|cl(?:ause)?|item)s?|para(?:graph)?s?|pars?|cl(?:ause)?s?|items?|sentences?|notes?|nt|app(?:endix|endices)?|rules?|former(?:ly)?|repealed|omitted|superseded|proposed|prior|old)(?![a-z])/i;
 const LABEL = /^[0-9A-Za-z]{1,7}(?:\u{2013}[0-9A-Za-z]{1,3})?$/u;
 /** `ERISA`: longer than one letter repeated, and no roman number. */
 const ACRONYM = /^[A-Z][A-Za-z]{2,6}$/;
@@ -36,6 +47,14 @@ const ADDRESS =
 /** A letter alone is a label, unless it is an article or an initial. */
 const LONE_LETTER = /(?<![0-9A-Za-z])[b-z](?![0-9A-Za-z.])/;
 const CONNECTIVES = new Set(['also', 'and', 'cf', 'for', 'see', 'the', 'through', 'thru']);
+
+/**
+ * Whether the words in a parenthesis can mean another provision than the one before them. Those
+ * are never set aside, because the answer would be the wrong one of the two.
+ */
+function namesAnother(words: string): boolean {
+  return GOES_ON.test(words) || LEADS_ELSEWHERE.test(words) || TAX_CODE_OF_1939.test(words);
+}
 
 /**
  * Whether the words in a parenthesis name something and cannot be read as a part of the citation.
@@ -66,8 +85,8 @@ export interface Split {
 
 /**
  * Splits off what closes a normalized citation, in whatever order it stands: `et seq.`, `note`, and
- * an edition, and with `takesNames` also names and remarks. Those are safe to leave out only after a
- * section, so the caller asks for them and looks at what the rest names.
+ * an edition, and with `takesNames` also names and remarks. Those are safe to leave out only after
+ * a section, so the caller asks for them and looks at what the rest names.
  */
 export function splitSetAside(text: string, takesNames: boolean): Split {
   let body = text;
@@ -92,6 +111,7 @@ export function splitSetAside(text: string, takesNames: boolean): Split {
     if (!open || body.charAt(open - 1) !== ' ') break;
     const parenthesis = body.slice(open);
     const inner = parenthesis.slice(1, -1);
+    if (namesAnother(inner)) break;
     if (EDITION.test(inner) && !CITES_SECTION.test(inner)) {
       if (NAME_WITH_YEAR.test(inner)) words.push(parenthesis);
       else if (edition === undefined) edition = parenthesis;

@@ -101,6 +101,15 @@ describe('parseLawCitation', () => {
     const read = { citation: 'Pub. L. 93–112', law: '93-112', section: '504', setAside: [] };
     expect(parseLawCitation('Pub. L. No. 93-112, § 504, 87 Stat. 355, 394 (1973)')).toEqual(read);
     expect(parseLawCitation('Pub. L. 93–112, § 504, Sept. 26, 1973, 87 Stat. 394')).toEqual(read);
+    expect(parseLawCitation('Pub. L. 93-112, § 504 (1973)')).toEqual(read);
+    expect(parseLawCitation('Pub. L. 93-112, § 504(a) (1973)')).toEqual({
+      ...read,
+      setAside: ['(a)'],
+    });
+  });
+
+  it('reads a number beside the section as a subdivision, and not as a year', () => {
+    expect(parseLawCitation('Pub. L. 93-112, § 504(1973)')?.setAside).toEqual(['(1973)']);
   });
 
   it.each([

@@ -47,7 +47,8 @@ const SECTION = new RegExp(
   String.raw`${JOINT}(?:\u{a7}|sec(?:tion|\.)?) ?(${SECTION_NUMBER_SOURCE})`,
   'iuy',
 );
-const SUBDIVISIONS = /(?: ?\([0-9A-Za-z]{1,8}\)){1,12}/uy;
+/** `(a)(1)`. A year that closes the citation belongs to `PUBLICATION`. */
+const SUBDIVISIONS = /(?:(?! \(\d{4}\)$) ?\([0-9A-Za-z]{1,8}\)){1,12}/uy;
 const OF = / of (?:the )?/iuy;
 /** Date, Statutes at Large pages, and year, which say again what the law's number already says. */
 const PUBLICATION = new RegExp(
@@ -132,10 +133,10 @@ export function readLawPrefix(text: string): LawPrefix | undefined {
 
 /**
  * Reads a law in any form `uscode_find_references` accepts: `Pub. L. 117-228`, `Public Law
- * 117\u{2013}228`, `P.L. 117-228`, `PL 117-228`, `/us/pl/117/228`, `June 6, 1934, ch. 404`, `Act of June 6,
- * 1934, ch. 404`, `/us/act/1934-06-06/ch404`, each with `, § 504` after it or `section 504 of` before
- * it. A date, Statutes at Large pages, and a year may close the citation. Undefined for anything
- * else, a bare `117-228` included.
+ * 117\u{2013}228`, `P.L. 117-228`, `PL 117-228`, `/us/pl/117/228`, `June 6, 1934, ch. 404`,
+ * `Act of June 6, 1934, ch. 404`, `/us/act/1934-06-06/ch404`, each with `, § 504` after it or
+ * `section 504 of` before it. A date, Statutes at Large pages, and a year may close the citation.
+ * Undefined for anything else, a bare `117-228` included.
  */
 export function parseLawCitation(input: string): LawCitation | undefined {
   const prefix = readLawPrefix(normalizeCitation(input));
