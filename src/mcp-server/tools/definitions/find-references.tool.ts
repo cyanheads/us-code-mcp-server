@@ -12,6 +12,7 @@ import {
   formatPath,
   formatSection,
 } from '../../../services/us-code/citation/format-citation.js';
+import { wereSetAside } from '../../../services/us-code/citation/guidance.js';
 import { parseCitation } from '../../../services/us-code/citation/parse-citation.js';
 import {
   type LawCitation,
@@ -23,6 +24,7 @@ import {
   type ResolvedUnit,
   resolveCitations,
 } from '../../../services/us-code/citation/resolve-citation.js';
+import { listSetAside } from '../../../services/us-code/citation/set-aside.js';
 import { getIndexManager } from '../../../services/us-code/index-manager.js';
 import type {
   LawReferenceTarget,
@@ -137,7 +139,8 @@ function readAddress(reading: ParsedCitation, index: UsCodeIndex): ParsedCitatio
   const match = SECTION_KEY.exec(address);
   if (!match) return reading;
   const [, title = '', number = '', path = ''] = match;
-  return parseCitation(formatSection(title, number) + formatPath(path.replace(/~\d+/g, '')));
+  const cited = formatSection(title, number) + formatPath(path.replace(/~\d+/g, ''));
+  return { ...parseCitation(cited), setAside: reading.setAside };
 }
 
 function lawTarget(law: LawCitation): Target {
@@ -184,7 +187,7 @@ function locate(
 }
 
 function sectionTarget(
-  { items, title }: Extract<ParsedCitation, { readonly kind: 'sections' }>,
+  { items, setAside, title }: Extract<ParsedCitation, { readonly kind: 'sections' }>,
   index: UsCodeIndex,
 ): Target {
   const [item] = items;
@@ -208,6 +211,8 @@ function sectionTarget(
   const exists = carriers.some(({ status }) => status === 'current');
 
   const notices: string[] = [];
+  const leftOut = listSetAside(setAside);
+  if (leftOut.length > 0) notices.push(`${wereSetAside(leftOut)}: only ${citation} is looked up.`);
   if (!exists) {
     notices.push('No section has this number today. Provisions that still cite it are listed.');
   } else if (units.length === 0) {
@@ -251,9 +256,11 @@ function readTarget(input: string, index: UsCodeIndex): Target {
   const law = parseLawCitation(input);
   if (law) return lawTarget(law);
   const reading = readAddress(parseCitation(input), index);
-  if (reading.kind === 'sections') return sectionTarget(reading, index);
-
   const [answer] = resolveCitations([input], index, 1).results;
+  // `§ 300 ff.` is read as a section, and refused when § 300ff exists as well.
+  const isRefused = answer?.outcome === 'unparsed';
+  if (reading.kind === 'sections' && !isRefused) return sectionTarget(reading, index);
+
   const unit = answer?.units[0]?.unit;
   // OLRC prints two acts in the title 18 appendix, and refers to their sections by public law.
   const act = unit?.citation === undefined ? reading : parseCitation(unit.citation);

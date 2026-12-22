@@ -19,7 +19,7 @@ export const withinField = () =>
     .string()
     .optional()
     .describe(
-      'Part of the Code to cover: a title ("Title 42", "42", "18a" for the title 18 appendix), a chapter ("42 U.S.C. ch. 21"), or a key from another answer. Omit to cover the whole Code.',
+      'Part of the Code to cover: a title ("Title 42", "42", "18a" for the title 18 appendix), a chapter or a unit below it ("42 U.S.C. ch. 21", "42 U.S.C. ch. 21, subch. VI"), or a key from another answer. Omit to cover the whole Code.',
     );
 
 /** The value of an optional text input, or nothing when it is blank. */

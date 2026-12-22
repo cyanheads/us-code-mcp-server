@@ -43,6 +43,31 @@ export function sortKey(sectionNumber: string): string {
   return key;
 }
 
+/** Two plain numbers with a dash between them, which can be a range: `101\u{2013}106`. */
+const PLAIN_RANGE = /^(\d+)\u{2013}(\d+)$/u;
+
+/**
+ * Whether a list as OLRC prints it names a number, alone or between two others: `203, 204`,
+ * `101\u{2013}106`, `8038 to 8040`.
+ */
+export function listNames(list: string, sectionNumber: string): boolean {
+  const key = sortKey(sectionNumber);
+  return list.split(/, (?:and |or )?| and | or /).some((item) => {
+    const [from = '', to = from] = item.split(' to ');
+    const [, first = from, last = to] = PLAIN_RANGE.exec(item) ?? [];
+    return [
+      [from, to],
+      [first, last],
+    ].some(
+      ([low = '', high = '']) =>
+        isSectionNumber(low) &&
+        isSectionNumber(high) &&
+        sortKey(low) <= key &&
+        key <= sortKey(high),
+    );
+  });
+}
+
 /** The numbers a section identifier names. */
 export interface SectionNumbers {
   /** One number, each number of a list, or the two ends of a range. */

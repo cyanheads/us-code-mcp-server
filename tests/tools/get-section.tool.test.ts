@@ -112,6 +112,7 @@ describe('a section', () => {
                   statutesAtLargeUrl: 'https://www.govinfo.gov/link/statute/110/3853',
                 },
               ],
+              noteCount: 0,
               notes: [],
             },
           ],
@@ -487,7 +488,7 @@ describe('notes', () => {
     [['', '  '], []],
     [['0', '-1', '1.0', '01'], [], ['0', '-1', '1.0', '01']],
   ])('are read when %j selects them', async (selectors, numbers, unmatched) => {
-    const { notes, unmatchedNotes } = await unitOf('1 U.S.C. § 7', { notes: selectors });
+    const { notes = [], unmatchedNotes } = await unitOf('1 U.S.C. § 7', { notes: selectors });
     expect(notes.map(({ text: _, ...listed }) => listed)).toEqual(LISTED);
     expect(notes.filter((listed) => 'text' in listed).map(({ number }) => number)).toEqual(numbers);
     for (const { characters, text } of notes) {
@@ -499,21 +500,21 @@ describe('notes', () => {
   it.each(['effectiveDate', 'effectivedate', 'EFFECTIVEDATE'])(
     'are read by a topic in any case: %s',
     async (topic) => {
-      const { notes, unmatchedNotes } = await unitOf('11 U.S.C. § 1', { notes: [topic] });
+      const { notes = [], unmatchedNotes } = await unitOf('11 U.S.C. § 1', { notes: [topic] });
       expect(notes.filter((listed) => 'text' in listed).map(({ number }) => number)).toEqual([2]);
       expect(unmatchedNotes).toBeUndefined();
     },
   );
 
   it('have the words OLRC prints', async () => {
-    const { notes } = await unitOf('1 U.S.C. § 7', { notes: ['amendments'] });
+    const { notes = [] } = await unitOf('1 U.S.C. § 7', { notes: ['amendments'] });
     expect(notes[0]?.text).toBe(
       '2022\u{2014}Pub. L. 117\u{2013}228 amended section generally. Prior to amendment, text read as follows: “In determining the meaning of any Act of Congress, or of any ruling, regulation, or interpretation of the various administrative bureaus and agencies of the United States, the word ‘marriage’ means only a legal union between one man and one woman as husband and wife, and the word ‘spouse’ refers only to a person of the opposite sex who is a husband or a wife.”',
     );
   });
 
   it('are those of the section when a subdivision is read', async () => {
-    const { notes } = await unitOf('1 U.S.C. § 7(b)', { notes: ['1'] });
+    const { notes = [] } = await unitOf('1 U.S.C. § 7(b)', { notes: ['1'] });
     expect(notes).toHaveLength(3);
     expect(notes[0]).toHaveProperty('text');
   });
@@ -525,7 +526,7 @@ describe('notes', () => {
     });
     expect(
       data.results.map(({ units: [unit] }) => [
-        unit?.notes.filter(({ text }) => text !== undefined).map(({ topic }) => topic),
+        unit?.notes?.filter(({ text }) => text !== undefined).map(({ topic }) => topic),
         unit?.unmatchedNotes,
       ]),
     ).toEqual([
@@ -649,6 +650,7 @@ describe('units that are no sections', () => {
         ],
         matchedBy: 'key',
         characters: 0,
+        noteCount: 1,
         notes: [
           {
             number: 1,
@@ -714,7 +716,7 @@ describe('detail', () => {
       },
     ]);
     expect(whole.characters).toBe(1718);
-    expect(whole.notes.map(({ number, text }) => [number, text !== undefined])).toEqual([
+    expect(whole.notes?.map(({ number, text }) => [number, text !== undefined])).toEqual([
       [1, false],
       [2, true],
     ]);
@@ -728,6 +730,25 @@ describe('detail', () => {
         expect(unit).not.toHaveProperty(field);
       }
     }
+  });
+
+  it('outline: counts the notes, and lists them only when some are asked for', async () => {
+    const counted = await call(getSectionTool, {
+      citations: ['48 U.S.C. § 2199'],
+      detail: 'outline',
+      notes: [' '],
+    });
+    const [unit] = counted.data.results[0]?.units ?? [];
+    const { notes: listed = [] } = await unitOf('48 U.S.C. § 2199');
+    expect(listed.length).toBeGreaterThan(1);
+    expect(unit).toMatchObject({ noteCount: listed.length });
+    expect(unit).not.toHaveProperty('notes');
+    expect(counted.text).toContain(`**Notes** (${listed.length})`);
+    expect(counted.text).not.toContain('- Note 1');
+
+    const asked = await unitOf('48 U.S.C. § 2199', { detail: 'outline', notes: ['1'] });
+    expect(asked.noteCount).toBe(listed.length);
+    expect(asked.notes).toHaveLength(listed.length);
   });
 
   it('outline: gives only the length of a provision without parts, and says nothing is wrong', async () => {

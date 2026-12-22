@@ -7,22 +7,25 @@ import {
   APPENDIX,
   CODE,
   leftover,
+  MARK,
+  REGULATION,
   readPath,
   readSmallNumber,
   SMALL_NUMBER,
 } from './citation-grammar.js';
-import { formatCode, formatPath, formatSection } from './format-citation.js';
+import { formatChapter, formatCode, formatPath, formatSection } from './format-citation.js';
 import { normalizeCitation } from './normalize-citation.js';
+import { readChapter } from './parse-chapter.js';
 import { readCodeUrl } from './parse-code-url.js';
+import { readHabeasRule } from './parse-habeas-rule.js';
 import { parseLawCitation, readLawPrefix } from './parse-law-citation.js';
+import { readPlanCitation } from './parse-plan-citation.js';
 import { readRuleCitation } from './parse-rule-citation.js';
-import type { CitationReading, ParsedCitation, SectionItem, SetAside } from './parsed-citation.js';
+import type { CitationReading, ParsedCitation, SectionItem } from './parsed-citation.js';
 import { Scanner } from './scanner.js';
 import { SECTION_NUMBER_SOURCE, sortKey } from './section-number.js';
+import { splitSetAside } from './set-aside.js';
 
-const NOTHING_SET_ASIDE: SetAside = { etSeq: false, note: false };
-
-const MARK = String.raw`(?:\u{a7} ?\u{a7}?|sec(?:tion)?s?\.?(?![a-z]))`;
 /** `, United States Code` or ` of the United States Code` after a title number. */
 const OF_THE_CODE = `,? ?(?:of (?:the )?)?${CODE}`;
 const NAMED_TITLE_SOURCE = String.raw`title (\d{1,3})(?![0-9a-z])(?:${OF_THE_CODE})?`;
@@ -56,41 +59,6 @@ const APPENDIX_ITEM = new RegExp(
   String.raw`(?:no\.? ?)?(${SMALL_NUMBER})(?![0-9a-z\u{2013}(])`,
   'iuy',
 );
-const CHAPTER =
-  /ch(?:apters?|\.)? ?(\d{1,5}[A-Za-z]{0,3}(?:\u{2013}\d{1,3})?)(?![0-9A-Za-z\u{2013}])/iuy;
-
-const PLAN = new RegExp(
-  String.raw`^(?:5 ?${CODE},? ?${APPENDIX},? ?)?reorg(?:anization|\.)? ?plan (?:no\.? ?)?(${SMALL_NUMBER}) of (\d{4})(?: \(5 ?${CODE},? ?${APPENDIX}\))?$`,
-  'iu',
-);
-const REGULATION =
-  /(?<![a-z])(?:c\. ?f\. ?r(?![a-z])|cfr(?![a-z])|fed\. ?reg(?![a-z])|code of federal regulations|federal register)/iu;
-const CLOSING_WORDS = /,? (et seq|\(?notes?\)?)$/i;
-/** A year from 1925 to 2099, or a word that only an edition has. */
-const EDITION = /(?<!\d)(?:19(?:2[5-9]|[3-9]\d)|20\d\d)(?!\d)|\bed\.|\bsupp\.|\bwest/i;
-
-/** Splits off `et seq.`, a closing `note`, and an edition, in whatever order they stand. */
-function splitSetAside(text: string): { readonly body: string; readonly setAside: SetAside } {
-  let body = text;
-  let edition: string | undefined;
-  let etSeq = false;
-  let note = false;
-  for (;;) {
-    const words = CLOSING_WORDS.exec(body.slice(-12));
-    if (words) {
-      if (words[1]?.toLowerCase() === 'et seq') etSeq = true;
-      else note = true;
-      body = body.slice(0, -words[0].length);
-      continue;
-    }
-    if (edition !== undefined || !body.endsWith(')')) break;
-    const open = body.lastIndexOf(' (');
-    if (open < 0 || !EDITION.test(body.slice(open + 2, -1))) break;
-    edition = body.slice(open + 1);
-    body = body.slice(0, open).replace(/[ .,;]{1,8}$/, '');
-  }
-  return { body, setAside: { etSeq, note, ...(edition !== undefined && { edition }) } };
-}
 
 interface SectionList {
   readonly items: readonly SectionItem[];
@@ -161,11 +129,11 @@ function readInTitle(scanner: Scanner, title: string): CitationReading {
   if (scanner.done) return { kind: 'title', title };
   scanner.take(COMMA);
   if (scanner.take(APPENDIX_WORD)) return readAppendix(scanner, `${title}a`);
-  const chapter = scanner.take(CHAPTER)?.[1];
-  if (chapter !== undefined) {
+  const chapter = readChapter(scanner);
+  if (chapter) {
     scanner.take(CLOSING_CODE);
-    if (scanner.done) return { kind: 'chapter', chapter, title };
-    return leftover(scanner, `${title} U.S.C. ch. ${chapter}`);
+    if (scanner.done) return { kind: 'chapter', ...chapter, title };
+    return leftover(scanner, formatChapter(title, chapter.chapter, chapter.below));
   }
   const list = readSections(scanner, title);
   scanner.take(CLOSING_CODE);
@@ -191,10 +159,10 @@ function readBeforeTitle(text: string): CitationReading | undefined {
     return title && String(Number(title[1] ?? title[2]));
   };
 
-  const chapter = scanner.take(CHAPTER)?.[1];
-  if (chapter !== undefined) {
+  const chapter = readChapter(scanner);
+  if (chapter) {
     const title = readTitle();
-    return title === undefined ? undefined : { kind: 'chapter', chapter, title };
+    return title === undefined ? undefined : { kind: 'chapter', ...chapter, title };
   }
 
   const list = readSections(scanner, '');
@@ -228,20 +196,19 @@ function readAppendixAct(text: string): CitationReading | undefined {
   };
 }
 
-function readPlan(text: string): CitationReading | undefined {
-  const plan = PLAN.exec(text);
-  if (!plan) return;
-  const [, number = '', year = ''] = plan;
-  return { kind: 'plan', number: readSmallNumber(number), year };
-}
-
 function read(text: string): CitationReading {
+  if (/^\/us\/usc(?:\/|$)/i.test(text)) return { kind: 'key', key: text.replace(/\/$/, '') };
   if (REGULATION.test(text)) return { kind: 'unparsed', reason: 'regulation' };
   const act = readAppendixAct(text);
   if (act) return act;
-  if (parseLawCitation(text)) return { kind: 'unparsed', reason: 'law' };
+  const law = parseLawCitation(text);
+  if (law) {
+    const isWhole = law.section === undefined;
+    return { kind: 'unparsed', reason: 'law', ...(isWhole && { wholeLaw: text }) };
+  }
   return (
-    readPlan(text) ??
+    readPlanCitation(text) ??
+    readHabeasRule(text) ??
     readRuleCitation(text) ??
     readFromTitle(text) ??
     readBeforeTitle(text) ?? { kind: 'unparsed', reason: 'unknown_form' }
@@ -249,19 +216,28 @@ function read(text: string): CitationReading {
 }
 
 /**
+ * Whether names and remarks after a citation can be left out. After a section they add nothing.
+ * After a whole title or a rule they can be what tells the unit that is meant: `Title 29 (ERISA
+ * \u{a7} 502)`, `Fed. R. Civ. P. 5 (Social Security)`.
+ */
+function namesSection(reading: CitationReading): boolean {
+  if (reading.kind === 'appendix') return reading.section !== undefined;
+  return reading.kind === 'sections' || reading.kind === 'key';
+}
+
+/**
  * Reads a citation, a key, or a link to a provision. Never throws, and takes time in proportion to
  * the length of the input.
  */
 export function parseCitation(input: string): ParsedCitation {
-  const trimmed = input.trim();
-  if (/^https?:/i.test(trimmed)) {
-    const { edition, reading } = readCodeUrl(trimmed);
-    const setAside = edition === undefined ? NOTHING_SET_ASIDE : { ...NOTHING_SET_ASIDE, edition };
-    return { ...reading, input, setAside };
+  const link = readCodeUrl(input.trim());
+  if (link) return { ...link.reading, input, setAside: link.setAside };
+  const text = normalizeCitation(input);
+  const named = splitSetAside(text, true);
+  if (named.setAside.words) {
+    const reading = read(named.body);
+    if (namesSection(reading)) return { ...reading, input, setAside: named.setAside };
   }
-  const { body, setAside } = splitSetAside(normalizeCitation(input));
-  if (/^\/us\/usc(?:\/|$)/i.test(body)) {
-    return { kind: 'key', key: body.replace(/\/$/, ''), input, setAside };
-  }
+  const { body, setAside } = splitSetAside(text, false);
   return { ...read(body), input, setAside };
 }

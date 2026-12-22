@@ -170,7 +170,13 @@ const UnitSchema = z.object({
     )
     .optional()
     .describe('For a placeholder: where OLRC’s own heading or note points.'),
-  notes: z.array(NoteSchema).describe('Every note under the section or rule, listed.'),
+  noteCount: z.number().int().describe('Notes under the section or rule.'),
+  notes: z
+    .array(NoteSchema)
+    .optional()
+    .describe(
+      'Every note under the section or rule, listed. Absent with detail outline, unless notes asks for some.',
+    ),
   unmatchedNotes: z
     .array(z.string().describe('A value as given'))
     .optional()
@@ -228,7 +234,9 @@ function readNotes(
   budget: number,
   { detail, isOnly, noteSelectors }: ReadRequest,
 ): Pick<ReadResult, 'guidance'> &
-  Pick<Unit, 'notes' | 'unmatchedNotes'> & { readonly footnotes: readonly Footnote[] } {
+  Pick<Unit, 'noteCount' | 'notes' | 'unmatchedNotes'> & {
+    readonly footnotes: readonly Footnote[];
+  } {
   const footnotes: Footnote[] = [];
   const listed = index.notes(unitId);
   const selected = new Set(listed.filter((note) => isSelected(note, noteSelectors)));
@@ -275,7 +283,14 @@ function readNotes(
   const unmatched = [...noteSelectors].flatMap(([selector, asGiven]) =>
     selector === 'all' || present.has(selector) ? [] : [asGiven],
   );
-  return { footnotes, guidance, notes, ...(unmatched.length > 0 && { unmatchedNotes: unmatched }) };
+  const isListed = detail !== 'outline' || noteSelectors.size > 0;
+  return {
+    footnotes,
+    guidance,
+    noteCount: notes.length,
+    ...(isListed && { notes }),
+    ...(unmatched.length > 0 && { unmatchedNotes: unmatched }),
+  };
 }
 
 function readUnit(index: UsCodeIndex, resolved: ResolvedUnit, request: ReadRequest): ReadResult {
@@ -409,8 +424,12 @@ function formatCredit(text: string, laws: Unit['sourceCreditLaws']): string[] {
   ];
 }
 
-function formatNotes({ notes, unmatchedNotes }: Pick<Unit, 'notes' | 'unmatchedNotes'>): string[] {
-  const lines = [`**Notes** (${notes.length})`];
+function formatNotes({
+  noteCount,
+  notes = [],
+  unmatchedNotes,
+}: Pick<Unit, 'noteCount' | 'notes' | 'unmatchedNotes'>): string[] {
+  const lines = [`**Notes** (${noteCount})`];
   for (const { characters, group, heading, number, text, topic } of notes) {
     const about = facts(
       escaped(topic),
@@ -491,16 +510,16 @@ export const getSectionTool = tool('uscode_get_section', {
       .min(1)
       .max(200)
       .describe(
-        'Citations, keys, or statute URLs. One call returns up to 25 provisions; any beyond that come back in deferred.',
+        'Citations, keys, or statute URLs. One call returns up to 25 provisions, or answers up to 200 citations; the rest come back in deferred.',
       ),
     detail: DetailSchema.default('auto').describe(
-      'auto: text inline up to 40,000 characters per provision, an outline above that. outline: structure and status only, no text or source credit, for checking that citations exist. full: the whole text and every selected note whatever the size, one provision per call.',
+      'auto: text inline up to 40,000 characters per provision, an outline above that. outline: structure, status, and the number of notes, for checking that citations exist. full: the whole text and every selected note whatever the size, one provision per call.',
     ),
     notes: z
       .array(z.string().describe('"all", a topic in any case, or a number'))
       .default([])
       .describe(
-        'Notes to return in full: "all", note numbers from a previous answer, or topics such as amendments, effectiveDate, effectiveDateOfAmendment, shortTitleOfAmendment, codification, priorProvisions, or miscellaneous. An effective date can be under either of its two topics. Omitted, notes are only listed.',
+        'Notes to return in full: "all", note numbers from a previous answer, or topics such as amendments, effectiveDate, effectiveDateOfAmendment, shortTitleOfAmendment, codification, priorProvisions, or miscellaneous. An effective date can be under either of its two topics. Omitted, notes are only listed, and with detail outline only counted.',
       ),
   }),
 

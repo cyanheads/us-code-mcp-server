@@ -99,6 +99,19 @@ describe('a call for 25 provisions', () => {
   it('answers nothing for no citations', () => {
     expect(resolveCitations([], lookup, 25)).toEqual({ results: [], deferred: [] });
   });
+
+  it('stops after 200 answers, though none of them holds a provision', () => {
+    const numbers = Array.from({ length: 450 }, (_, index) => 90_000 + index);
+    const list = (from: number, to?: number) =>
+      `42 U.S.C. §§ ${numbers.slice(from, to).join(', ')}`;
+    const first = call([list(0), '1 U.S.C. § 7'], 25);
+    expect(first.results).toHaveLength(200);
+    expect(new Set(first.results.map(({ outcome }) => outcome))).toEqual(new Set(['not_found']));
+    expect(first.deferred).toEqual([list(200), '1 U.S.C. § 7']);
+    const last = call(call(first.deferred, 25).deferred, 25);
+    expect(last.results).toHaveLength(51);
+    expect([last.keys.at(-1), last.deferred]).toEqual(['/us/usc/t1/s7', []]);
+  });
 });
 
 describe('an ambiguous citation', () => {

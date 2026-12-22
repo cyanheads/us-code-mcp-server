@@ -4,6 +4,7 @@
  */
 
 import type { RuleSet } from './court-rules.js';
+import type { ChapterPart } from './format-citation.js';
 import type { SectionRange } from './section-table.js';
 
 /** One section, or everything between two, in a list of sections. */
@@ -21,12 +22,21 @@ export interface SetAside {
   /** Parenthetical as written: `(2018 ed.)`. */
   readonly edition?: string;
   readonly etSeq: boolean;
+  /** Set when `et seq.` was written `ff.`, which can also be letters of the section number. */
+  readonly ff?: true;
   readonly note: boolean;
+  /** Everything else, as written: `(Title IX)`, `as amended`, `#tab_1` of a link. */
+  readonly words?: readonly string[];
 }
 
 /** Why a string was not read, with what the answer needs to say so. */
 export type Unparsed = { readonly kind: 'unparsed' } & (
-  | { readonly reason: 'law' | 'regulation' | 'unknown_form' }
+  | { readonly reason: 'regulation' | 'unknown_form' }
+  | {
+      readonly reason: 'law';
+      /** The law as written, when none of its sections is named. */
+      readonly wholeLaw?: string;
+    }
   | {
       readonly reason: 'leftover';
       /** What was read before the reader stopped. */
@@ -35,6 +45,8 @@ export type Unparsed = { readonly kind: 'unparsed' } & (
     }
   | { readonly reason: 'no_title'; readonly number: string }
 );
+
+export type HabeasSection = '2254' | '2255';
 
 /** What a citation names. Titles are lower-case numbers: `42`, `18a`. */
 export type CitationReading =
@@ -56,7 +68,13 @@ export type CitationReading =
       readonly title: string;
     }
   | { readonly kind: 'title'; readonly title: string }
-  | { readonly kind: 'chapter'; readonly chapter: string; readonly title: string }
+  | {
+      readonly kind: 'chapter';
+      /** Units inside the chapter, outermost first. Absent when the chapter itself is meant. */
+      readonly below?: readonly ChapterPart[];
+      readonly chapter: string;
+      readonly title: string;
+    }
   | {
       readonly kind: 'appendix';
       /** Position of an act in the title 18 appendix: 3 for `App. 3` and `App. III`. */
@@ -74,7 +92,20 @@ export type CitationReading =
       readonly section?: string;
       readonly title: string;
     }
-  | { readonly kind: 'plan'; readonly number: number; readonly year: string }
+  | {
+      readonly kind: 'plan';
+      readonly number: number;
+      readonly section?: { readonly number: string; readonly path: readonly string[] };
+      readonly year: string;
+    }
+  | {
+      /** A rule for habeas corpus cases, which the Code prints in the notes of a section. */
+      readonly kind: 'habeas_rule';
+      /** Absent when none is named, or several. */
+      readonly rule?: string;
+      /** Section of title 28 that holds the notes. */
+      readonly section: HabeasSection;
+    }
   | {
       readonly kind: 'rule';
       readonly path: readonly string[];

@@ -137,7 +137,7 @@ describe('lists and ranges', () => {
     ['26 U.S.C. § 501(c)(3)-(4)', '26 U.S.C. § 501(c)(3)', '–(4)'],
     ['42 U.S.C. §§ 1981(a) to 1983', '42 U.S.C. § 1981(a)', 'to 1983'],
     ['42 U.S.C. § 1983 and 28 U.S.C. § 1343', '42 U.S.C. § 1983', 'and 28 U.S.C. § 1343'],
-    ['42 U.S.C. § 1983, as amended', '42 U.S.C. § 1983', 'as amended'],
+    ['42 U.S.C. § 1983, as codified', '42 U.S.C. § 1983', 'as codified'],
     ['42 U.S.C. ch. 21, § 1983', '42 U.S.C. ch. 21', '§ 1983'],
     ['Fed. R. Civ. P. 12(b)(6) and 12(c)', 'Fed. R. Civ. P. 12(b)(6)', 'and 12(c)'],
   ])('says where it stopped in %j', (input, citation, tail) => {
@@ -195,7 +195,11 @@ describe('links', () => {
     ['https://uscode.house.gov/view.xhtml?req=(title:42%20section:1395w-4%20edition:prelim)'],
     ['http://uscode.house.gov/view.xhtml?req=(title:42+section:1395w-4+edition:prelim)&f=treesort'],
     ['https://www.law.cornell.edu/uscode/text/42/1395w-4'],
-    ['https://law.cornell.edu/uscode/text/42/1395w-4#c_2'],
+    ['law.cornell.edu/uscode/text/42/1395w-4'],
+    ['www.law.cornell.edu/uscode/text/42/1395w-4'],
+    ['uscode.house.gov/view.xhtml?req=granuleid:USC-prelim-title42-section1395w-4&num=0'],
+    ['https://www.govinfo.gov/link/uscode/42/1395w-4'],
+    ['govinfo.gov/link/uscode/42/1395w-4?link-type=html&year=mostrecent'],
   ])('lead to the section in %s', (input) => {
     expect(reading(input)).toEqual(sections('42', false, '1395w–4'));
   });
@@ -237,7 +241,6 @@ describe('links', () => {
     'https://uscode.house.gov/browse.xhtml',
     'https://www.law.cornell.edu/uscode/text/42/chapter-21',
     'https://uscode.house.gov.example.com/us/usc/t42/s1983/',
-    'https://www.govinfo.gov/link/uscode/42/1983',
     'https://uscode.house.gov/%zz',
     'https://',
   ])('are not read from %s', (input) => {
@@ -294,10 +297,17 @@ describe('everything that is not a section', () => {
     'section 504 of Public Law 93-112',
     'June 6, 1934, ch. 404, § 10(b)',
     'section 10 of the Act of June 6, 1934, ch. 404',
-    '/us/pl/93/112',
-    '/us/act/1934-06-06/ch404',
-  ])('knows %j for a law', (input) => {
+  ])('knows %j for a section of a law', (input) => {
     expect(reading(input)).toEqual({ kind: 'unparsed', reason: 'law' });
+  });
+
+  it.each([
+    ['Pub. L. 93-112', 'Pub. L. 93–112'],
+    ['Pub. L. 93-112 (1973)', 'Pub. L. 93–112'],
+    ['/us/pl/93/112', '/us/pl/93/112'],
+    ['/us/act/1934-06-06/ch404', '/us/act/1934–06–06/ch404'],
+  ])('knows %j for a whole law', (input, wholeLaw) => {
+    expect(reading(input)).toEqual({ kind: 'unparsed', reason: 'law', wholeLaw });
   });
 
   it.each([

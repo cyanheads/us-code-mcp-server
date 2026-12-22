@@ -294,6 +294,26 @@ describe('a string that is not read', () => {
       'That cites a section of an act. Call uscode_find_references with "Pub. L. 93-112, § 504" to find where it is codified.',
     ],
     [
+      'Pub. L. 111-203',
+      'That is a law, not a provision of the Code. Call uscode_find_references with "Pub. L. 111\u{2013}203" to list the sections it enacted, amended, or repealed.',
+    ],
+    [
+      'Pub. L. 111-203 note',
+      'That is a law, not a provision of the Code. Call uscode_find_references with "Pub. L. 111\u{2013}203" to list the sections it enacted, amended, or repealed.',
+    ],
+    [
+      '(Public Law 111-203)',
+      'That is a law, not a provision of the Code. Call uscode_find_references with "Public Law 111\u{2013}203" to list the sections it enacted, amended, or repealed.',
+    ],
+    [
+      'Act of June 6, 1934, ch. 404',
+      'That is a law, not a provision of the Code. Call uscode_find_references with "Act of June 6, 1934, ch. 404" to list the sections it enacted, amended, or repealed.',
+    ],
+    [
+      'title IX of Pub. L. 92-318',
+      'That is a law, not a provision of the Code. Call uscode_find_references with "title IX of Pub. L. 92\u{2013}318" to list the sections it enacted, amended, or repealed.',
+    ],
+    [
       'Respect for Marriage Act',
       'Not read as a citation. To find a law by name, call uscode_search_sections with in: "names"; for a section of that law, then call uscode_find_references with its law value and the section, for example "Pub. L. 93-112, § 504". To search by words, use in: "text".',
     ],

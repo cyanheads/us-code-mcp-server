@@ -117,7 +117,7 @@ export const browseTitlesTool = tool('uscode_browse_titles', {
       .string()
       .optional()
       .describe(
-        'Unit to look into: a title ("Title 42", "42", "18a" for the title 18 appendix), a chapter ("42 U.S.C. ch. 21"), or a key. A chapter needs its title. Court rules are in appendix titles: 28a civil, appellate, and evidence, 18a criminal, 11a bankruptcy. Omit to list the titles.',
+        'Unit to look into: a title ("Title 42", "42", "18a" for the title 18 appendix), a chapter or a unit below it ("42 U.S.C. ch. 21", "42 U.S.C. ch. 21, subch. VI"), or a key. A chapter needs its title. Court rules are in appendix titles: 28a civil, appellate, and evidence, 18a criminal, 11a bankruptcy. Omit to list the titles.',
       ),
     limit: limitField(DEFAULT_ROWS, MAX_ROWS),
     offset: offsetField(),

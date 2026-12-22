@@ -1,0 +1,326 @@
+/**
+ * @fileoverview Tests for the words around a citation: which are set aside and named, and which
+ * could be part of the citation and are therefore refused.
+ * @module tests/services/us-code/citation/set-aside.test
+ */
+
+import { describe, expect, it } from 'vitest';
+import { parseCitation } from '@/services/us-code/citation/parse-citation.js';
+import { resolveCitations } from '@/services/us-code/citation/resolve-citation.js';
+import { CODE } from '../../../fixtures/citation/code.js';
+import { buildIndex, type FixtureUnit } from '../../../helpers/citation-lookup.js';
+
+const NOTHING = { etSeq: false, note: false };
+
+function setAside(input: string) {
+  return parseCitation(input).setAside;
+}
+
+/** What a citation names, as `<title> § <number>(<path>)`, one string for each item. */
+function named(input: string): string[] {
+  const parsed = parseCitation(input);
+  if (parsed.kind !== 'sections') return [parsed.kind];
+  return parsed.items.map((item) =>
+    item.kind === 'section'
+      ? `${parsed.title} § ${item.number}${item.path.map((label) => `(${label})`).join('')}`
+      : `${parsed.title} §§ ${item.from} to ${item.to}`,
+  );
+}
+
+describe('words after a section', () => {
+  it.each([
+    ['42 U.S.C. § 1983 (Civil Rights Act of 1871)', '42 § 1983', ['(Civil Rights Act of 1871)']],
+    // The year of an act is not an edition.
+    ['42 U.S.C. § 2000e (Civil Rights Act of 1964)', '42 § 2000e', ['(Civil Rights Act of 1964)']],
+    ['20 U.S.C. § 1681(a) (Title IX)', '20 § 1681(a)', ['(Title IX)']],
+    [
+      '29 U.S.C. § 1132(a)(1)(B) (ERISA § 502(a)(1)(B))',
+      '29 § 1132(a)(1)(B)',
+      ['(ERISA § 502(a)(1)(B))'],
+    ],
+    ['29 U.S.C. § 1132 (ERISA 502(a) (1))', '29 § 1132', ['(ERISA 502(a) (1))']],
+    [
+      '29 U.S.C. § 794 (Section 504 of the Rehabilitation Act)',
+      '29 § 794',
+      ['(Section 504 of the Rehabilitation Act)'],
+    ],
+    ['5 U.S.C. § 552 (FOIA)', '5 § 552', ['(FOIA)']],
+    ['5 U.S.C. § 552(b)(6) (FOIA)', '5 § 552(b)(6)', ['(FOIA)']],
+    ['section 552 of title 5 (FOIA)', '5 § 552', ['(FOIA)']],
+    ['47 U.S.C. § 230(c)(1), as amended', '47 § 230(c)(1)', ['as amended']],
+    ['47 U.S.C. § 230 (as amended)', '47 § 230', ['(as amended)']],
+    ['42 U.S.C. § 1983 et al.', '42 § 1983', ['et al']],
+    [
+      '29 U.S.C. § 1001 (ERISA) (codified as amended)',
+      '29 § 1001',
+      ['(ERISA)', '(codified as amended)'],
+    ],
+  ])('are named and do not change what is cited: %s', (input, citation, words) => {
+    expect(named(input)).toEqual([citation]);
+    expect(setAside(input)).toEqual({ ...NOTHING, words });
+  });
+
+  it.each([
+    ['50 U.S.C. § 1801 et seq. (FISA)', { etSeq: true, note: false, words: ['(FISA)'] }],
+    ['50 U.S.C. § 1801 (FISA) et seq.', { etSeq: true, note: false, words: ['(FISA)'] }],
+    [
+      '20 U.S.C. § 1681 (Title IX) (2018)',
+      { ...NOTHING, edition: '(2018)', words: ['(Title IX)'] },
+    ],
+    [
+      '20 U.S.C. § 1681 (2018) (Title IX)',
+      { ...NOTHING, edition: '(2018)', words: ['(Title IX)'] },
+    ],
+    [
+      '20 U.S.C. § 1681, as amended (2018)',
+      { ...NOTHING, edition: '(2018)', words: ['as amended'] },
+    ],
+    ['20 U.S.C. § 1681 note (Title IX)', { etSeq: false, note: true, words: ['(Title IX)'] }],
+  ])('stand beside what else is set aside, in any order: %s', (input, expected) => {
+    expect(named(input)).toHaveLength(1);
+    expect(parseCitation(input).kind).toBe('sections');
+    expect(setAside(input)).toEqual(expected);
+  });
+
+  it('belong to every section of a list', () => {
+    expect(named('42 U.S.C. §§ 1981, 1983 (Civil Rights Acts)')).toEqual([
+      '42 § 1981',
+      '42 § 1983',
+    ]);
+    expect(setAside('42 U.S.C. §§ 1981, 1983 (Civil Rights Acts)')).toEqual({
+      ...NOTHING,
+      words: ['(Civil Rights Acts)'],
+    });
+  });
+
+  it('can follow a key', () => {
+    expect(parseCitation('/us/usc/t28/s1932~2 (Title IX)')).toMatchObject({
+      kind: 'key',
+      key: '/us/usc/t28/s1932~2',
+      setAside: { words: ['(Title IX)'] },
+    });
+  });
+});
+
+describe('short forms of et seq. and note', () => {
+  it.each([
+    ['42 U.S.C. §§ 1983 ff.', { etSeq: true, ff: true, note: false }],
+    ['42 U.S.C. § 1983 ff', { etSeq: true, ff: true, note: false }],
+    ['5 U.S.C. § 551 et. seq.', { etSeq: true, note: false }],
+    ['5 U.S.C. § 551, et. seq.', { etSeq: true, note: false }],
+    ['5 U.S.C. § 551 et seqq.', { etSeq: true, note: false }],
+    ['5 U.S.C. § 551 nt.', { etSeq: false, note: true }],
+    ['5 U.S.C. § 551 (nt.)', { etSeq: false, note: true }],
+  ])('are read from %s', (input, expected) => {
+    expect(parseCitation(input)).toMatchObject({ kind: 'sections', items: [{ path: [] }] });
+    expect(setAside(input)).toEqual(expected);
+  });
+});
+
+describe('parentheses around a whole citation', () => {
+  it.each([
+    ['(47 U.S.C. § 230)', ['47 § 230']],
+    ['(47 U.S.C. § 230(c)(1))', ['47 § 230(c)(1)']],
+    ['(47 U.S.C. § 230.)', ['47 § 230']],
+    ['(47 U.S.C. § 230).', ['47 § 230']],
+    ['(42 U.S.C. §§ 1981, 1983)', ['42 § 1981', '42 § 1983']],
+  ])('are punctuation in %s', (input, expected) => {
+    expect(named(input)).toEqual(expected);
+    expect(setAside(input)).toEqual(NOTHING);
+  });
+
+  it('can hold what is set aside', () => {
+    expect(named('(42 U.S.C. § 1983 (2018))')).toEqual(['42 § 1983']);
+    expect(setAside('(42 U.S.C. § 1983 (2018))')).toEqual({ ...NOTHING, edition: '(2018)' });
+  });
+
+  it.each(['(5a)', '(c)(3)', '(c)', '(1983)', '(a) 42 U.S.C. § 1983 (b)'])(
+    'are not taken off a label: %s',
+    (input) => {
+      expect(parseCitation(input).kind).toBe('unparsed');
+    },
+  );
+});
+
+describe('a parenthesis that could be part of the citation', () => {
+  it.each([
+    ['26 U.S.C. § 501 (c)(3)', ['26 § 501(c)(3)']],
+    ['26 U.S.C. § 501 (c) (3)', ['26 § 501(c)(3)']],
+    ['42 U.S.C. § 1396a (XIII)', ['42 § 1396a(XIII)']],
+    ['42 U.S.C. § 1396a (aaa)', ['42 § 1396a(aaa)']],
+    ['42 U.S.C. § 1396a (AAA)', ['42 § 1396a(AAA)']],
+    ['42 U.S.C. § 1983 (former)', ['42 § 1983(former)']],
+    ['26 U.S.C. § 501 (1301)', ['26 § 501(1301)']],
+  ])('is still read as a label: %s', (input, expected) => {
+    expect(named(input)).toEqual(expected);
+    expect(setAside(input)).toEqual(NOTHING);
+  });
+
+  it.each([
+    '26 U.S.C. § 501 (subsection (c))',
+    '26 U.S.C. § 501 (subsec. (c))',
+    '26 U.S.C. § 501 (paragraph 3)',
+    '26 U.S.C. § 501 (para. (3))',
+    '26 U.S.C. § 501 (clause ii)',
+    '26 U.S.C. § 501 (first sentence)',
+    '26 U.S.C. § 501 (c and d)',
+    '26 U.S.C. § 501 (both c and d)',
+    '26 U.S.C. § 501 (as to (c))',
+    '26 U.S.C. § 501 (c through e)',
+    '26 U.S.C. § 501 (§ 502)',
+    '26 U.S.C. § 501 (section 502)',
+    '26 U.S.C. § 501 (see also § 502)',
+    '18 U.S.C. § 2 (App.)',
+    '18 U.S.C. § 2 (Appendix)',
+    '42 U.S.C. § 1983 (Title 18)',
+    // The numbers of these two could be years.
+    '42 U.S.C. § 1983 (see 42 U.S.C. § 1988)',
+    '42 U.S.C. § 1981 (section 1983)',
+    '42 U.S.C. § 1983 (28 C.F.R. § 35.101)',
+    '50 U.S.C. § 3024 (formerly § 403-1)',
+    '42 U.S.C. § 1a (repealed)',
+    '5 U.S.C. § 552(b)(6) and (7)(C)',
+    '5 U.S.C. § 552(b)(6), (7)(C) (FOIA)',
+    '5 U.S.C. § 552 (b)(6) and (7)',
+    '42 U.S.C. § 1983 and 28 U.S.C. § 1343, as amended',
+    '42 U.S.C. § 1983 (Civil Rights Act',
+    '42 U.S.C. § 1983 Civil Rights Act)',
+  ])('is refused: %s', (input) => {
+    expect(parseCitation(input)).toMatchObject({ kind: 'unparsed', setAside: NOTHING });
+  });
+
+  it.each([
+    // The words may name the unit that is meant, which the rest does not.
+    'Title 42 (section 1983)',
+    'Title 29 (ERISA § 502)',
+    '42 U.S.C. ch. 21 (Title VII)',
+    '5 U.S.C. App. (Inspector General Act)',
+    'Fed. R. Civ. P. 5 (Social Security)',
+    'Fed. R. Civ. P. 6 (Supp.)',
+    'Title 42, as amended',
+  ])('is refused after anything but a section: %s', (input) => {
+    expect(parseCitation(input)).toMatchObject({ kind: 'unparsed', setAside: NOTHING });
+  });
+
+  it('that tells two rules apart is not set aside', () => {
+    expect(parseCitation('Fed. R. Civ. P. Supp. Rule 5 (Social Security)')).toMatchObject({
+      kind: 'rule',
+      set: 'SocialSecurity',
+      setAside: NOTHING,
+    });
+    expect(parseCitation('Pub. L. 96–456, § 4 (18 U.S.C. App.)')).toMatchObject({
+      kind: 'appendix_act',
+      setAside: NOTHING,
+    });
+  });
+});
+
+describe('what the answer says', () => {
+  const title = (number: string, heading: string, sections: readonly [string, string][]) =>
+    ({
+      kind: 'title',
+      identifier: `/us/usc/t${number}`,
+      num: number,
+      heading,
+      units: sections.map(([num, name]) => ({
+        kind: 'section',
+        identifier: `/us/usc/t${number}/s${num}`,
+        num,
+        heading: name,
+      })),
+    }) satisfies FixtureUnit;
+  const { lookup } = buildIndex([
+    ...CODE,
+    title('20', 'EDUCATION', [
+      ['1681', 'Sex'],
+      ['1682', 'Federal administrative enforcement; report to Congressional committees'],
+    ]),
+    title('21', 'FOOD AND DRUGS', [
+      ['360', 'Registration of producers of drugs or devices'],
+      ['360ff', 'Priority review to encourage treatments for rare pediatric diseases'],
+    ]),
+  ]);
+  const said = (input: string) => {
+    const { results } = resolveCitations([input], lookup, 25);
+    return results.map(({ guidance, outcome, units }) => [
+      outcome,
+      units.map(({ subdivision, unit }) => subdivision?.key ?? unit.key).join(' '),
+      guidance,
+    ]);
+  };
+  const CURRENT = 'The text is current through the release point.';
+
+  it.each([
+    [
+      '42 U.S.C. § 1983 (Civil Rights Act of 1871)',
+      '/us/usc/t42/s1983',
+      `(Civil Rights Act of 1871) was set aside. ${CURRENT}`,
+    ],
+    ['42 U.S.C. § 1983 et al.', '/us/usc/t42/s1983', `"et al" was set aside. ${CURRENT}`],
+    [
+      '26 U.S.C. § 501(c)(3), as amended',
+      '/us/usc/t26/s501/c/3',
+      `"as amended" was set aside. ${CURRENT}`,
+    ],
+    [
+      '20 U.S.C. § 1681 (Title IX), as amended (2018)',
+      '/us/usc/t20/s1681',
+      `(Title IX), "as amended", and (2018) were set aside. ${CURRENT}`,
+    ],
+    [
+      '20 U.S.C. § 1681 (Title IX) (2018)',
+      '/us/usc/t20/s1681',
+      `(Title IX) and (2018) were set aside. ${CURRENT}`,
+    ],
+    [
+      '42 U.S.C. §§ 1983 ff.',
+      '/us/usc/t42/s1983',
+      'Only the first section is returned. Call uscode_browse_titles with unit /us/usc/t42/ch21/schI for what follows.',
+    ],
+  ])('names all of it: %s', (input, key, guidance) => {
+    expect(said(input)).toEqual([['found', key, guidance]]);
+  });
+
+  it('refuses ff. where it can be the letters of a section number', () => {
+    const TWO_READINGS =
+      '"ff." can mean what follows § 360, or be part of § 360ff. Write 21 U.S.C. § 360 et seq. or 21 U.S.C. § 360ff.';
+    expect(said('21 U.S.C. § 360 ff.')).toEqual([['unparsed', '', TWO_READINGS]]);
+    expect(said('21 U.S.C. § 360 ff')).toEqual([['unparsed', '', TWO_READINGS]]);
+    expect(said('21 U.S.C. § 360(a) ff.')[0]?.[0]).toBe('subdivision_not_found');
+    expect(said('21 U.S.C. § 360ff')).toEqual([['found', '/us/usc/t21/s360ff', undefined]]);
+    expect(said('20 U.S.C. § 1681 ff.')[0]?.[0]).toBe('found');
+  });
+
+  it('says the same when a list is read one provision at a time', () => {
+    const read = (citation: string, maxUnits: number) => {
+      const answers: (string | undefined)[][] = [];
+      for (let left: readonly string[] = [citation]; left.length > 0; ) {
+        const { deferred, results } = resolveCitations(left, lookup, maxUnits);
+        answers.push(...results.map(({ guidance, outcome }) => [outcome, guidance]));
+        left = deferred;
+      }
+      return answers;
+    };
+    const words = '20 U.S.C. §§ 1681, 1682 (Title IX), as amended (2018)';
+    const aside = `(Title IX), "as amended", and (2018) were set aside. ${CURRENT}`;
+    expect(read(words, 25)).toEqual([
+      ['found', aside],
+      ['found', aside],
+    ]);
+    expect(read(words, 1)).toEqual(read(words, 25));
+    // The last number is the one that "ff." is about.
+    const letters = '21 U.S.C. §§ 360ff, 360 ff.';
+    expect(read(letters, 25).map(([outcome]) => outcome)).toEqual(['found', 'unparsed']);
+    expect(read(letters, 1)).toEqual(read(letters, 25));
+  });
+
+  it('keeps every other label a label', () => {
+    expect(said('42 U.S.C. § 1983 (former)')).toEqual([
+      [
+        'subdivision_not_found',
+        '/us/usc/t42/s1983',
+        '42 U.S.C. § 1983 has no labelled parts and does not print (former).',
+      ],
+    ]);
+  });
+});

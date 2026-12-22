@@ -42,24 +42,25 @@ The general and permanent statutes of the United States as the Office of the Law
 - **"This law changed nothing"** needs a look at the notice first: a law left out of the release point, or later than it, has not been applied yet. A law that only made freestanding provisions shows up in notes, not in source credits.
 - **A name with no hit** may be a nickname. OLRC does not print `HIPAA` or `Obamacare` as names. Search the act's formal title (`Patient Protection and Affordable Care Act`), or search the acronym in `text`.
 - **A name hit without `law`** (the Administrative Procedure Act) has no law OLRC credits in that note. Take it from a `historicalAndRevision` note of a section beneath, not from the source credit: when a title is re-enacted as a whole, the credit names the re-enacting law (Pub. L. 89–554 for 5 U.S.C. § 551).
+- **A name with a year or `Amendments` that you did not ask for is an amending law.** `Clean Water Act` returns the Clean Water Act of 1977, Pub. L. 95–217, and that law with § 404 returns nothing. Search the short name in `text` instead: the Code prints where the act is, `Clean Water Act [33 U.S.C. 1251 et seq.]`. The notes of 33 U.S.C. § 1251 name it, the Federal Water Pollution Control Act, June 30, 1948, ch. 758, and § 404 of that law is 33 U.S.C. § 1344.
 - **The `law` on a name can be the law that named the act, not the act.** The Sherman Act returns Pub. L. 94–435 of 1976. When its date is far from the act's, take the law from the first entry of the section's source credit.
 
 ## Workflows
 
-**From a section of an act to the Code.** Search the act's name with `in: "names"` and take `law`. Call `uscode_find_references` with that law and the section, `June 6, 1934, ch. 404, § 10`, and `in: "source_credit"`: it returns 15 U.S.C. § 78j. The subdivision usually keeps its letter, so § 10(b) is § 78j(b); confirm it in the text. Two rows mean that the act uses the number in more than one title: `cites` shows which. An amending law numbers its own sections, so `§ 1501(b)` of Pub. L. 111–148 is the section that added 26 U.S.C. § 5000A.
+**From a section of an act to the Code.** Search the act's name with `in: "names"` and take `law`. Call `uscode_find_references` with that law and the section, `June 6, 1934, ch. 404, § 10`, and `in: "source_credit"`: it returns 15 U.S.C. § 78j. The subdivision usually keeps its letter, so § 10(b) is § 78j(b); confirm it in the text. With more than one row, read `cites` before choosing. Either the subsections were codified apart (Pub. L. 111–148, § 1501(a) is 42 U.S.C. § 18091 and § 1501(b) is 26 U.S.C. § 5000A), or the law has divisions that each use the number (Pub. L. 116–260, § 101 returns sections from seven of them). An amending law numbers its own sections, not those of the act it amends.
 
 **Everything a law did.** Call `uscode_find_references` with the law and no section, and read rows by `foundIn`:
 
 | `foundIn` | The law |
 |:--|:--|
-| `source_credit` | enacted or amended the section |
-| `heading` | repealed, renumbered, or moved it |
-| `note` | is described there, or has a freestanding provision set out there |
+| `source_credit` | enacted, amended, or renumbered the section |
+| `heading` | repealed or moved it, and the number is still empty |
+| `note` | is described there, has a freestanding provision set out there, or repealed an earlier section with that number (`priorProvisions`) |
 | `text` | is only mentioned |
 
-Then read the `amendments` notes of the `source_credit` sections, which say subsection by subsection what changed.
+An answer without `heading` rows can still be a repeal: Pub. L. 117–228 repealed the old 28 U.S.C. § 1738C and enacted a new one, so the repeal is only in that section's `priorProvisions` note. Then read the `amendments` notes of the `source_credit` sections, which say subsection by subsection what changed.
 
-**Bring an old citation up to date.** `uscode_get_section` on `50 U.S.C. § 403-1(i)(1)` returns a transferred placeholder whose `pointsTo` is 50 U.S.C. § 3024. Read § 3024 with its `amendments` notes before giving a pinpoint: subsections were redesignated after the move, and the old (i)(1) is (h)(1) today. A repealed section can point on as well: 16 U.S.C. § 470f points to 54 U.S.C. § 306108. For a number with no placeholder, make the search that `guidance` hands over; it finds the revision note that lists the old number.
+**Bring an old citation up to date.** `uscode_get_section` on `50 U.S.C. § 403-1(i)(1)` returns a transferred placeholder whose `pointsTo` is 50 U.S.C. § 3024. Read § 3024 with its `amendments` notes before giving a pinpoint: subsections were redesignated after the move, and the old (i)(1) is (h)(1) today. A repealed section can point on as well: 16 U.S.C. § 470f points to 54 U.S.C. § 306108. A number can also have been given to a different section: 10 U.S.C. § 332 today is about friendly foreign countries, and its `priorProvisions` note says that the earlier § 332, on the use of the militia, is § 252 now. Read that note whenever the citation is older than the first law in the source credit, or the text does not fit what the citing document says. For a number with no placeholder, make the search that `guidance` hands over; it finds the revision note that lists the old number.
 
 **What a provision said before.** Read its `amendments` notes. When a note ends in "Prior to amendment, … read as follows", that is the former text. `priorProvisions` covers a different section that had the number earlier. When neither quotes the words, this source does not have them: name the law and its Statutes at Large page from `sourceCreditLaws`, where the change is printed.
 

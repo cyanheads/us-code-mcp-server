@@ -89,7 +89,7 @@ const shown = ({ characters, outline, text }: Unit) => ({
 });
 
 /** Numbers of the notes that were read. */
-const readNotes = ({ notes }: Unit): number[] =>
+const readNotes = ({ notes = [] }: Unit): number[] =>
   notes.flatMap(({ number, text }) => (text === undefined ? [] : number));
 
 describe('the text of a provision', () => {
@@ -155,8 +155,8 @@ describe('selected notes', () => {
   it('fill what the text leaves of 40,000 characters, and are never cut', async () => {
     const { guidance, units } = await resultOf('10 U.S.C. § 6', { notes: ['all'] });
     expect(units.map(readNotes)).toEqual([[1]]);
-    expect(units[0]?.notes.map(({ characters }) => characters)).toEqual([1000, 1, 5]);
-    expect(units[0]?.notes[0]?.text).toHaveLength(1000);
+    expect(units[0]?.notes?.map(({ characters }) => characters)).toEqual([1000, 1, 5]);
+    expect(units[0]?.notes?.[0]?.text).toHaveLength(1000);
     expect(guidance).toBe(
       'Selected notes without text on 10 U.S.C. § 6 did not fit in this answer: 2, 3. Select fewer by number.',
     );
@@ -198,7 +198,7 @@ describe('selected notes', () => {
     );
     const alone = await resultOf('10 U.S.C. § 8', { notes: ['1'] });
     expect(alone.guidance).toBeUndefined();
-    expect(alone.units[0]?.notes[0]?.text).toHaveLength(40_001);
+    expect(alone.units[0]?.notes?.[0]?.text).toHaveLength(40_001);
   });
 
   it('keep to 40,000 characters without the text as well', async () => {

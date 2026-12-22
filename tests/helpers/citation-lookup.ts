@@ -24,6 +24,12 @@ export interface FixtureBody {
 export type FixturePart =
   string | (FixtureBody & { readonly heading?: string; readonly label: string });
 
+/** A note under a unit. Notes are numbered from 1 in the order given. */
+export interface FixtureNote {
+  readonly text: string;
+  readonly topic?: string;
+}
+
 export interface FixtureUnit {
   readonly body?: FixtureBody;
   readonly heading: string;
@@ -31,6 +37,7 @@ export interface FixtureUnit {
   /** Given where it differs from the identifier: the address is shared, or there is none. */
   readonly key?: string;
   readonly kind: string;
+  readonly notes?: readonly FixtureNote[];
   readonly num?: string;
   /** Citations that a placeholder's codification note links. */
   readonly pointsTo?: readonly string[];
@@ -150,6 +157,18 @@ export function buildIndex(
   const byParent = Map.groupBy(units, (unit) => unit.parent);
   const bodies = new Map([...sources].map(([id, { body }]) => [id, layOut(body ?? {})] as const));
   const noRecords: readonly SectionRecord[] = [];
+  const notes = [...sources].flatMap(([unit, source]) =>
+    (source.notes ?? []).map((note, index) => ({ ...note, number: index + 1, unit })),
+  );
+  const notesByUnit = Map.groupBy(
+    notes.map(({ number, topic, unit }, index) => ({
+      id: index + 1,
+      number,
+      unit,
+      ...(topic !== undefined && { topic }),
+    })),
+    ({ unit }) => unit,
+  );
 
   return {
     addresses,
@@ -157,6 +176,8 @@ export function buildIndex(
     urlPaths,
     lookup: {
       children: (id) => byParent.get(id) ?? [],
+      noteContent: (id) => notes[id - 1],
+      notes: (id) => notesByUnit.get(id) ?? [],
       outline: (id) => bodies.get(id)?.outline ?? [],
       pointsTo: (id) =>
         (sources.get(id)?.pointsTo ?? []).map((citation) => ({

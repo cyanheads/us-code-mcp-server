@@ -13,7 +13,21 @@ function count(n: number, singular: string): string {
 
 /** Revision notes print an old section as `41:5`, or `46 App.:688`. */
 function revisionNotes(code: string, number: string, notes: number): string {
-  return `${count(notes, 'revision note')} ${notes === 1 ? 'lists' : 'list'} the old ${SECTION_SIGN} ${number}: call uscode_search_sections with in: "notes", query: "\\"${code}:${number}\\"", note_topics: ["historicalAndRevision"].`;
+  return `${count(notes, 'revision note')} ${notes === 1 ? 'lists' : 'list'} the old ${SECTION_SIGN} ${number}: call uscode_search_sections with in: "notes", query: "\\"${code}:${number}\\"", ${REVISION_TOPIC}.`;
+}
+
+const REVISION_TOPIC = 'note_topics: ["historicalAndRevision"]';
+
+/** `a`, `a and b`, or `a, b, and c`. */
+function join(items: readonly string[]): string {
+  if (items.length < 3) return items.join(' and ');
+  return `${items.slice(0, -1).join(', ')}, and ${items.at(-1)}`;
+}
+
+/** `(Title IX) and "as amended" were set aside`, to begin a sentence with. */
+export function wereSetAside(parts: readonly string[]): string {
+  const named = parts.map((part) => (part.startsWith('(') ? part : `"${part}"`));
+  return `${join(named)} ${parts.length === 1 ? 'was' : 'were'} set aside`;
 }
 
 function printedInside(printed: string, label: string, missing: string): string {
@@ -106,8 +120,46 @@ export const guidance = {
     return `The title 50 appendix was eliminated and its sections moved into title 50. Call uscode_search_sections with in: "notes", query: "\\"section ${number} of the former Appendix\\"".`;
   },
 
-  title5Appendix:
-    'The acts of the title 5 appendix were re-enacted in title 5. Call uscode_search_sections with in: "names" and the act\'s name.',
+  /** `acts` are the ones whose section with that number revision notes list. */
+  title5Appendix(
+    section: string | undefined,
+    acts: readonly { readonly name: string; readonly short: string }[],
+  ): string {
+    const moved = 'The acts of the title 5 appendix were re-enacted in title 5.';
+    const [act] = acts;
+    if (!act) {
+      return `${moved} Call uscode_search_sections with in: "names" and the act's name.`;
+    }
+    const number = `${SECTION_SIGN} ${section}`;
+    const query = acts.map(({ short }) => `"${short} ${number}"`).join(' OR ');
+    const which =
+      acts.length === 1
+        ? `One of them had a ${number}, the ${act.name}, which revision notes call ${act.short}`
+        : `Several had a ${number}, and the number after App. does not say which is meant. Revision notes call them ${join(acts.map(({ name, short }) => `${short} (${name})`))}`;
+    return `${moved} ${which}: call uscode_search_sections with in: "notes", query: ${JSON.stringify(query)}, ${REVISION_TOPIC}.`;
+  },
+
+  /** `notes` print the rules, in order. `note` prints the one that was asked for. */
+  habeasRules(
+    section: string,
+    rule: string | undefined,
+    note: number | undefined,
+    notes: readonly number[],
+  ): string {
+    const set = `Rules Governing Section ${section} ${section === '2254' ? 'Cases' : 'Proceedings'}`;
+    const place = `The Code prints the ${set} only in the notes of 28 U.S.C. ${SECTION_SIGN} ${section}, under headings that do not name them.`;
+    const call = `call uscode_get_section with citations: ["28 U.S.C. ${SECTION_SIGN} ${section}"],`;
+    const select = (numbers: readonly number[]) =>
+      `notes: [${numbers.map((number) => `"${number}"`).join(', ')}].`;
+    if (note !== undefined)
+      return `${place} Rule ${rule} is in note ${note}: ${call} ${select([note])}`;
+    if (notes.length === 0) return `${place} To read them, ${call} detail: "full", notes: ["all"].`;
+    const what =
+      rule === undefined
+        ? 'To read them,'
+        : `No note prints a Rule ${rule}. For the ones there are,`;
+    return `${place} ${what} ${call} ${select(notes)}`;
+  },
 
   appendixItem(appendixKey: string): string {
     return `That appendix item cannot be addressed by number. Call uscode_browse_titles with unit ${appendixKey}.`;
@@ -119,8 +171,21 @@ export const guidance = {
     return `Only the first section is returned. Call uscode_browse_titles with unit ${parentKey} for what follows.`;
   },
 
-  edition(parenthetical: string): string {
-    return `${parenthetical} was set aside. The text is current through the release point.`;
+  /** Letters after a number that can be `et seq.` or belong to it. */
+  followingOrNumber(code: string, number: string): string {
+    return `"ff." can mean what follows ${SECTION_SIGN} ${number}, or be part of ${SECTION_SIGN} ${number}ff. Write ${code} ${SECTION_SIGN} ${number} et seq. or ${code} ${SECTION_SIGN} ${number}ff.`;
+  },
+
+  /** An edition, a name, or a remark, as written. */
+  setAside(parts: readonly string[]): string {
+    return `${wereSetAside(parts)}. The text is current through the release point.`;
+  },
+
+  /** For an edition: `isReused` when the note says the number was another section's. */
+  priorProvisions(isReused: boolean): string {
+    return isReused
+      ? 'This number belonged to another section before, which the citation may mean: pass notes: ["priorProvisions"] to see where that section went.'
+      : 'OLRC has a note on what came before this section: pass notes: ["priorProvisions"] to read it.';
   },
 
   leftover(tail: string, citation: string): string {
@@ -139,6 +204,10 @@ export const guidance = {
 
   sectionOfAct(input: string): string {
     return `That cites a section of an act. Call uscode_find_references with "${input}" to find where it is codified.`;
+  },
+
+  wholeLaw(law: string): string {
+    return `That is a law, not a provision of the Code. Call uscode_find_references with "${law}" to list the sections it enacted, amended, or repealed.`;
   },
 
   unknownForm:

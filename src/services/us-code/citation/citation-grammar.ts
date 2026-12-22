@@ -10,6 +10,10 @@ import type { Scanner } from './scanner.js';
 /** The Code's name in all its spellings: `U.S.C.`, `USCA`, `U. S. C. S.`, `U.S. Code`. */
 export const CODE = String.raw`(?:u\.? ?s\.? ?c(?:ode|\.? ?[as](?![a-z])\.?|\.?)|united states code(?: annotated| service)?)(?![0-9a-z])`;
 export const APPENDIX = String.raw`app(?:endix|\.)?(?![a-z])`;
+/** `§`, `§§`, `sec.`, `sections`. */
+export const MARK = String.raw`(?:\u{a7} ?\u{a7}?|sec(?:tion)?s?\.?(?![a-z]))`;
+export const REGULATION =
+  /(?<![a-z])(?:c\. ?f\. ?r(?![a-z])|cfr(?![a-z])|fed\. ?reg(?![a-z])|code of federal regulations|federal register)/iu;
 
 /** I to V are the only roman numbers that appendix acts and reorganization plans use. */
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];

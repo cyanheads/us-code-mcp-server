@@ -7,6 +7,8 @@
 import { toRoman } from './citation-grammar.js';
 import { type RuleSet, ruleNumberOf, ruleSetOf } from './court-rules.js';
 import {
+  type ChapterPart,
+  formatChapter,
   formatCode,
   formatPath,
   formatRule,
@@ -16,14 +18,22 @@ import {
 import { guidance } from './guidance.js';
 import { parseCitation } from './parse-citation.js';
 import type { ParsedCitation, SectionItem } from './parsed-citation.js';
+import { countInPlanSection } from './plan-section.js';
 import { countUnmarked, findMisplaced } from './printed-labels.js';
-import { isSectionNumber, sectionNumbers, sortKey } from './section-number.js';
+import {
+  isSectionNumber,
+  listNames,
+  SECTION_NUMBER_SOURCE,
+  sectionNumbers,
+  sortKey,
+} from './section-number.js';
 import {
   type SectionRange,
   type SectionRecord,
   SectionTable,
   suggestRange,
 } from './section-table.js';
+import { listSetAside } from './set-aside.js';
 import {
   childIndices,
   matchKeyPath,
@@ -62,17 +72,33 @@ export interface PlaceholderTarget {
   readonly key?: string;
 }
 
+/** A note under a unit. */
+export interface CitationNote {
+  readonly id: number;
+  /** Number callers select it by, from 1. */
+  readonly number: number;
+  /** OLRC's topic: `priorProvisions`. */
+  readonly topic?: string;
+}
+
 /** The reads the resolver needs. All are synchronous and come from one index. */
 export interface CitationLookup {
   /** Units directly under a unit, in document order. */
   children(unitId: number): readonly CitationUnit[];
+  /** Text of a note, by its `id`. */
+  noteContent(noteId: number): { readonly text: string } | undefined;
+  /** Notes directly under a unit, in document order. */
+  notes(unitId: number): readonly CitationNote[];
   /** Marked subdivisions of a unit, in document order. Empty when it has none. */
   outline(unitId: number): readonly OutlineEntry[];
   /** Where a placeholder points. Empty when it points nowhere. */
   pointsTo(unitId: number): readonly PlaceholderTarget[];
   /** How many stored references cite a section number, whether or not the section exists. */
   referenceCount(title: string, sectionNumber: string): number;
-  /** Hits of the notes search `"<title>:<number>"` on topic `historicalAndRevision`. */
+  /**
+   * Hits of the notes search `"<title>:<number>"` on topic `historicalAndRevision`. For the acts of
+   * the former title 5 appendix the notes print a short name in place of a title: `FACA \u{a7} 10`.
+   */
   revisionNoteCount(title: string, sectionNumber: string): number;
   /**
    * Every section number of a title. Empty for a title without any. The resolver builds a lookup
@@ -160,6 +186,28 @@ const RULE_TITLES = {
   SocialSecurity: '28a',
 } satisfies Record<RuleSet, string>;
 
+/** Acts that the title 5 appendix held, by the short names its revision notes use. */
+const TITLE_5_ACTS = [
+  { short: 'FACA', name: 'Federal Advisory Committee Act' },
+  { short: 'IGA', name: 'Inspector General Act of 1978' },
+  { short: 'EGA', name: 'Ethics in Government Act of 1978' },
+] as const;
+
+/** Start of the last segment of an identifier: `sch` in `/us/usc/t42/ch21/schVI`. */
+const PART_SEGMENTS = {
+  division: 'd',
+  part: 'pt',
+  subchapter: 'sch',
+  subpart: 'spt',
+} satisfies Record<ChapterPart['kind'], string>;
+
+const HABEAS_RULE = /^Rule (\d{1,2})\. /gm;
+/** `A prior section 332`, `Prior sections 8038 to 8040`, `Another section 2247`. */
+const PRIOR_SECTIONS = new RegExp(
+  `(?:prior|another|other) sections? (${SECTION_NUMBER_SOURCE}(?:(?:, and |, or |, | and | or | to )${SECTION_NUMBER_SOURCE})*)`,
+  'giu',
+);
+
 /** A key nests at most eight levels of subdivision, and never needs more tries than this. */
 const MAX_KEY_LEVELS = 12;
 
@@ -198,13 +246,15 @@ class Resolver {
       case 'title':
         return this.#title(parsed.title);
       case 'chapter':
-        return this.#chapter(parsed.title, parsed.chapter);
+        return this.#chapter(parsed);
       case 'appendix':
         return this.#appendix(parsed);
       case 'appendix_act':
         return this.#appendixAct(parsed);
       case 'plan':
-        return this.#plan(parsed.number, parsed.year);
+        return this.#plan(parsed);
+      case 'habeas_rule':
+        return this.#habeasRule(parsed);
       case 'rule':
         return this.#rule(parsed);
       default:
@@ -221,7 +271,9 @@ class Resolver {
       case 'regulation':
         return guidance.regulation;
       case 'law':
-        return guidance.sectionOfAct(parsed.input.trim());
+        return parsed.wholeLaw === undefined
+          ? guidance.sectionOfAct(parsed.input.trim())
+          : guidance.wholeLaw(parsed.wholeLaw);
       case 'unknown_form':
         return guidance.unknownForm;
       default:
@@ -233,7 +285,7 @@ class Resolver {
   #result(
     input: string,
     { guidance: own, outcome, units }: Resolution,
-    { edition, etSeq, note }: ParsedCitation['setAside'],
+    { edition, etSeq, note, words = [] }: ParsedCitation['setAside'],
     last: boolean,
   ): ResolvedCitation {
     const all = [...own];
@@ -243,8 +295,23 @@ class Resolver {
       const parent = this.#parent(first.unit);
       if (parent) all.push(guidance.etSeq(parent.key));
     }
-    if (edition !== undefined) all.push(guidance.edition(edition));
+    const parts = edition === undefined ? words : [...words, edition];
+    if (parts.length > 0) all.push(guidance.setAside(parts));
+    if (edition !== undefined) all.push(...this.#priorProvisions(units));
     return { input, outcome, units, ...(all.length > 0 && { guidance: all.join(' ') }) };
+  }
+
+  /** For an edition: what a note says about the time before a unit had its number. */
+  #priorProvisions(units: readonly ResolvedUnit[]): string[] {
+    const isReused = units.flatMap(({ unit }) => {
+      const note = this.#lookup.notes(unit.id).find(({ topic }) => topic === 'priorProvisions');
+      if (!note) return [];
+      const text = this.#lookup.noteContent(note.id)?.text ?? '';
+      const own = sectionNumbers(unit.identifier ?? '')?.numbers ?? [];
+      const lists = [...text.matchAll(PRIOR_SECTIONS)].map(([, list = '']) => list);
+      return [own.some((number) => lists.some((list) => listNames(list, number)))];
+    });
+    return isReused.length > 0 ? [guidance.priorProvisions(isReused.includes(true))] : [];
   }
 
   #parent({ parent }: CitationUnit): CitationUnit | undefined {
@@ -530,6 +597,12 @@ class Resolver {
         yield single(this.#noSuchTitle(title));
         continue;
       }
+      if (isLast && setAside.ff && this.#endsInLetters(item, table)) {
+        const number = item.kind === 'range' ? item.to : item.number;
+        const lines = [guidance.followingOrNumber(formatCode(title), number)];
+        yield single({ outcome: 'unparsed', units: [], guidance: lines });
+        continue;
+      }
       let range: SectionRange | undefined;
       if (item.kind === 'range') {
         range = item;
@@ -581,6 +654,13 @@ class Resolver {
     }
   }
 
+  /** Whether `ff` after an item makes another section number of the title, as in \u{a7} 360ff. */
+  #endsInLetters(item: SectionItem, table: SectionTable): boolean {
+    if (item.kind === 'section' && item.path.length > 0) return false;
+    const number = `${item.kind === 'range' ? item.to : item.number}ff`;
+    return isSectionNumber(number) && table.names(number);
+  }
+
   #noSuchRange(title: string, { from, to }: SectionRange, table: SectionTable): Resolution {
     const [missing] = this.#noSuchSection(title, from, table, true).guidance;
     return this.#notFound(
@@ -624,15 +704,42 @@ class Resolver {
     return unit ? this.#units([{ unit, matchedBy: 'number' }], title) : this.#noSuchTitle(title);
   }
 
-  #chapter(title: string, chapter: string): Resolution {
+  #chapter({
+    below = [],
+    chapter,
+    title,
+  }: Extract<ParsedCitation, { readonly kind: 'chapter' }>): Resolution {
     const root = this.#titleUnit(title);
     if (!root) return this.#noSuchTitle(title);
     const segment = `/ch${chapter.toLowerCase()}`;
-    const units = this.#unitsOfKind(root, 'chapter')
-      .filter(({ identifier }) => identifier?.toLowerCase().endsWith(segment))
-      .map((unit): ResolvedUnit => ({ unit, matchedBy: 'number' }));
-    if (units.length === 0) return this.#notFound(guidance.noSuchUnit(root.key));
-    return this.#units(units, `${title} U.S.C. ch. ${chapter}`);
+    let units = this.#unitsOfKind(root, 'chapter').filter(({ identifier }) =>
+      identifier?.toLowerCase().endsWith(segment),
+    );
+    let holder = root;
+    for (const part of below) {
+      if (units.length === 1 && units[0]) holder = units[0];
+      units = units.flatMap((unit) => this.#partsOf(unit, part));
+    }
+    if (units.length === 0) return this.#notFound(guidance.noSuchUnit(holder.key));
+    return this.#units(
+      units.map((unit) => ({ unit, matchedBy: 'number' })),
+      formatChapter(title, chapter, below),
+    );
+  }
+
+  /** Units of a kind and number inside another, the nearest ones when a level was left out. */
+  #partsOf(unit: CitationUnit, { kind, number }: ChapterPart): CitationUnit[] {
+    const segment = `/${PART_SEGMENTS[kind]}${number}`.toLowerCase();
+    let level = [unit];
+    while (level.length > 0) {
+      const inside = level.flatMap(({ id }) => this.#lookup.children(id));
+      const found = inside.filter(
+        (each) => each.kind === kind && each.identifier?.toLowerCase().endsWith(segment),
+      );
+      if (found.length > 0) return found;
+      level = inside.filter((each) => !PROVISION_KINDS.has(each.kind));
+    }
+    return [];
   }
 
   #appendix({
@@ -646,7 +753,12 @@ class Resolver {
     if (item === undefined && section === undefined) {
       return this.#units([{ unit: root, matchedBy: 'number' }], formatCode(title));
     }
-    if (title === '5a') return this.#notFound(guidance.title5Appendix);
+    if (title === '5a') {
+      const acts = TITLE_5_ACTS.filter(
+        ({ short }) => section !== undefined && this.#lookup.revisionNoteCount(short, section) > 0,
+      );
+      return this.#notFound(guidance.title5Appendix(section, acts));
+    }
     if (title === '50a') {
       return this.#notFound(guidance.title50Appendix(section ?? String(item)));
     }
@@ -702,14 +814,48 @@ class Resolver {
     });
   }
 
-  #plan(number: number, year: string): Resolution {
+  #plan({ number, section, year }: Extract<ParsedCitation, { readonly kind: 'plan' }>): Resolution {
     // OLRC's identifiers number the plans of 1939 and 1940 from I to V, and later ones from 1.
     const units = [String(number), toRoman(number)]
       .filter((form) => form !== undefined)
       .flatMap((form) => this.#lookup.unitsByIdentifier(`/us/usc/t5a/reorgPlan/${year}/${form}`))
       .map((unit): ResolvedUnit => ({ unit, matchedBy: 'number' }));
     if (units.length === 0) return this.#notFound(guidance.noSuchUnit('/us/usc/t5a'));
-    return this.#units(units, `Reorganization Plan No. ${number} of ${year}`);
+    const [found] = units;
+    if (!section || !found) {
+      return this.#units(units, `Reorganization Plan No. ${number} of ${year}`);
+    }
+    const { number: sectionNumber, path } = section;
+    const text = this.#lookup.text(found.unit.id);
+    const count = countInPlanSection(text, sectionNumber, path);
+    const label = `\u{a7} ${sectionNumber}`;
+    const line =
+      count === undefined
+        ? guidance.noLabels(nameOf(found), label)
+        : guidance.enclosing(
+            label + formatPath(path.slice(0, count)),
+            nameOf(found),
+            formatPath(path.slice(count)),
+          );
+    const outcome = count === undefined ? 'subdivision_not_found' : 'enclosing_provision';
+    return { outcome, units, guidance: [line] };
+  }
+
+  /** The rules have no unit of their own. The note that prints the one asked for is looked up. */
+  #habeasRule({
+    rule,
+    section,
+  }: Extract<ParsedCitation, { readonly kind: 'habeas_rule' }>): Resolution {
+    const printed = this.#table('28')
+      .named(section)
+      .flatMap((unitId) => this.#lookup.notes(unitId))
+      .flatMap(({ id, number }) => {
+        const text = this.#lookup.noteContent(id)?.text ?? '';
+        return [...text.matchAll(HABEAS_RULE)].map((match) => ({ note: number, rule: match[1] }));
+      });
+    const note = printed.find((each) => each.rule === rule)?.note;
+    const notes = printed.map((each) => each.note);
+    return this.#notFound(guidance.habeasRules(section, rule, note, notes));
   }
 
   #rule({ path, rule, set }: Extract<ParsedCitation, { readonly kind: 'rule' }>): Resolution {
@@ -816,18 +962,18 @@ function formatItems(title: string, items: readonly SectionItem[], plural: boole
 }
 
 /**
- * Citations that stand for the rest of one, with what was set aside from it. The edition goes with
- * each of them. A closing `note` or `et seq.` is about the last provision of the whole citation.
+ * Citations that stand for the rest of one, with what was set aside from it. Words and the edition go
+ * with each of them. A closing `note` or `et seq.` is about the last provision of the whole citation.
  */
 function close(
   citations: readonly string[],
-  { edition, etSeq, note }: ParsedCitation['setAside'],
+  setAside: ParsedCitation['setAside'],
   endsCitation: boolean,
 ): string[] {
   return citations.map((citation, position) => {
     const isLast = endsCitation && position === citations.length - 1;
-    const closing = [edition, isLast && note && 'note', isLast && etSeq && 'et seq.'];
-    return [citation, ...closing].filter(Boolean).join(' ');
+    const closing = isLast ? setAside : { ...setAside, etSeq: false, note: false };
+    return [citation, ...listSetAside(closing)].join(' ');
   });
 }
 
@@ -839,8 +985,11 @@ export interface ResolvedBatch {
   readonly results: readonly ResolvedCitation[];
 }
 
+/** Most answers of one call. A list of numbers that do not exist holds no provision to stop at. */
+const MAX_RESULTS = 200;
+
 /**
- * Answers citations in order until `maxUnits` provisions are taken. An ambiguous citation is never
+ * Answers citations in order until `maxUnits` provisions are taken, or 200 citations answered. An ambiguous citation is never
  * split: when it does not fit it is left whole for the next call, unless it comes first, in which
  * case it is answered whole so that every call makes progress.
  */
@@ -854,7 +1003,10 @@ export function resolveCitations(
   let taken = 0;
   for (const [position, citation] of citations.entries()) {
     for (const { result, remainder } of resolver.answer(parseCitation(citation))) {
-      const isFull = taken >= maxUnits || (taken > 0 && taken + result.units.length > maxUnits);
+      const isFull =
+        results.length >= MAX_RESULTS ||
+        taken >= maxUnits ||
+        (taken > 0 && taken + result.units.length > maxUnits);
       if (isFull) {
         return { results, deferred: [...remainder(), ...citations.slice(position + 1)] };
       }

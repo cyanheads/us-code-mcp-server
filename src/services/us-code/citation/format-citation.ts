@@ -50,6 +50,29 @@ export function formatSection(title: string, section: SectionNumbers | string): 
   return `${formatCode(title)} ${mark} ${formatSectionNumbers(section)}`;
 }
 
+/** A unit below a chapter. */
+export interface ChapterPart {
+  readonly kind: 'division' | 'part' | 'subchapter' | 'subpart';
+  readonly number: string;
+}
+
+const PART_CITATION = {
+  division: 'div.',
+  part: 'pt.',
+  subchapter: 'subch.',
+  subpart: 'subpt.',
+} satisfies Record<ChapterPart['kind'], string>;
+
+/** `42 U.S.C. ch. 7, subch. XVIII, pt. A` */
+export function formatChapter(
+  title: string,
+  chapter: string,
+  below: readonly ChapterPart[] = [],
+): string {
+  const parts = below.map(({ kind, number }) => `${PART_CITATION[kind]} ${number}`);
+  return [`${title} U.S.C. ch. ${chapter}`, ...parts].join(', ');
+}
+
 /** Citation of a rule. */
 export function formatRule(set: RuleSet, rule: string): string {
   return RULE_CITATION[set](rule);
@@ -99,7 +122,7 @@ export function formatCitation(unit: UnitAddress): string | undefined {
     }
     case 'chapter': {
       const chapter = /\/ch([^/]+)$/.exec(identifier ?? '')?.[1];
-      return chapter && `${title} U.S.C. ch. ${chapter}`;
+      return chapter && formatChapter(title, chapter);
     }
     case 'title':
     case 'appendix':

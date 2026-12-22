@@ -14,10 +14,33 @@ export function foldDashes(text: string): string {
   return text.replace(DASHES, '\u{2013}');
 }
 
+/** Leaves off the punctuation that closes a text. */
+export function trimClosing(text: string): string {
+  let end = text.length;
+  while (end > 0 && ' .,;'.includes(text.charAt(end - 1))) end--;
+  return text.slice(0, end);
+}
+
 /**
- * NFC, single spaces, U+2013 for every dash with no spaces around it, no quotation marks, and no
- * closing punctuation. Abbreviations lose their last period with it (`U.S.C.` at the end of a
- * citation), so the parsers treat a closing period as optional.
+ * Where the parenthesis that closes a text opens, with the ones inside it passed over. Undefined
+ * when the text does not end with one, or it never opens.
+ */
+export function openingOfLast(text: string): number | undefined {
+  if (!text.endsWith(')')) return;
+  let depth = 0;
+  for (let at = text.length - 1; at >= 0; at--) {
+    const char = text.charAt(at);
+    if (char === ')') depth++;
+    else if (char === '(' && --depth === 0) return at;
+  }
+  return;
+}
+
+/**
+ * NFC, single spaces, U+2013 for every dash with no spaces around it, no quotation marks, no
+ * closing punctuation, and no parentheses around the whole. A label such as `(5a)` keeps its own.
+ * Abbreviations lose their last period too (`U.S.C.` at the end of a citation), so the parsers treat
+ * a closing period as optional.
  */
 export function normalizeCitation(input: string): string {
   const text = foldDashes(input.normalize('NFC'))
@@ -25,8 +48,8 @@ export function normalizeCitation(input: string): string {
     .replace(SPACES, ' ')
     .replace(/ ?\u{2013} ?/gu, '\u{2013}');
   let start = 0;
-  let end = text.length;
-  while (start < end && ' ,;'.includes(text.charAt(start))) start++;
-  while (end > start && ' .,;'.includes(text.charAt(end - 1))) end--;
-  return text.slice(start, end);
+  while (start < text.length && ' ,;'.includes(text.charAt(start))) start++;
+  const citation = trimClosing(text.slice(start));
+  const inner = openingOfLast(citation) === 0 ? trimClosing(citation.slice(1, -1)).trimStart() : '';
+  return inner.includes(' ') ? inner : citation;
 }

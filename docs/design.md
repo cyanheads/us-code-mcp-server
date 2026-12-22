@@ -140,11 +140,11 @@ Messages say what is happening, how far along it is, and how long is left, for e
 ```ts
 z.object({
   citations: z.array(z.string().min(1)).min(1).max(200)
-    .describe('Citations, keys, or statute URLs. One call returns up to 25 provisions; any beyond that come back in deferred.'),
+    .describe('Citations, keys, or statute URLs. One call returns up to 25 provisions, or answers up to 200 citations; the rest come back in deferred.'),
   detail: z.enum(['auto', 'outline', 'full']).default('auto')
-    .describe('auto: text inline up to 40,000 characters per provision, an outline above that. outline: structure and status only, no text or source credit, for checking that citations exist. full: the whole text and every selected note whatever the size, one provision per call.'),
+    .describe('auto: text inline up to 40,000 characters per provision, an outline above that. outline: structure, status, and the number of notes, for checking that citations exist. full: the whole text and every selected note whatever the size, one provision per call.'),
   notes: z.array(z.string()).default([])
-    .describe('Notes to return in full: "all", note numbers from a previous answer, or topics such as amendments, effectiveDate, effectiveDateOfAmendment, shortTitleOfAmendment, codification, priorProvisions, or miscellaneous. An effective date can be under either of its two topics. Omitted, notes are only listed.'),
+    .describe('Notes to return in full: "all", note numbers from a previous answer, or topics such as amendments, effectiveDate, effectiveDateOfAmendment, shortTitleOfAmendment, codification, priorProvisions, or miscellaneous. An effective date can be under either of its two topics. Omitted, notes are only listed, and with detail outline only counted.'),
 })
 ```
 
@@ -181,17 +181,18 @@ z.object({
 | `sourceCredit?` | string | The source credit as printed: enactment and amendment history |
 | `sourceCreditLaws?` | `[{ law?, provision?, date?, url?, statutesAtLarge: string[], statutesAtLargeUrl? }]` | Its laws, in OLRC's order. `law` is `Pub. L. 111–203` or `June 6, 1934, ch. 404`, and `uscode_find_references` accepts it as a target. The URL opens the first page. Absent on court rules |
 | `pointsTo?` | `[{ citation, key?, from: 'heading' \| 'codification_note' }]` | On placeholders: where OLRC's own heading or note points |
-| `notes` | `[{ number, topic?, group?, heading?, characters, text? }]` | Every note, listed. `text` only on selected notes |
+| `noteCount` | integer | Notes under the unit |
+| `notes?` | `[{ number, topic?, group?, heading?, characters, text? }]` | Every note, listed. `text` only on selected notes. Absent with `outline` unless `notes` asks for some: a list of 167 notes is 50 KB, and an outline checks up to 25 citations |
 | `unmatchedNotes?` | string[] | Selectors that matched nothing |
 
 **Selection and size rules:**
 
-1. Expand citations in order until 25 provisions are taken (1 with `detail: 'full'`). The rest go to `deferred` as given, and a range stops where the page fills: its remainder is deferred as one range, `42 U.S.C. §§ 81 to 20000`, never as a list. `42 U.S.C. §§ 1 to 20000` alone names 8,482 records. An ambiguous citation is never split; one that would pass the limit is deferred whole, unless it comes first. What is deferred resolves to what the original would have: a single `§` stays single, an edition goes with every piece, and `note` or `et seq.` with the last.
+1. Expand citations in order until 25 provisions are taken (1 with `detail: 'full'`), or 200 citations are answered, which stops a long list of numbers that do not exist. The rest go to `deferred` as given, and a range stops where the page fills: its remainder is deferred as one range, `42 U.S.C. §§ 81 to 20000`, never as a list. `42 U.S.C. §§ 1 to 20000` alone names 8,482 records. An ambiguous citation is never split; one that would pass the limit is deferred whole, unless it comes first. What is deferred resolves to what the original would have: a single `§` stays single, an edition goes with every piece, and `note` or `et seq.` with the last.
 2. With `auto`, a provision's inline text and selected notes together hold at most 40,000 characters. Text is placed first; text over the budget becomes `outline` and uses none of it. Selected notes then take what is left, in order, each whole. A note that does not fit keeps `characters` without `text`, with guidance to select fewer by number. 25 provisions therefore hold at most 1,000,000 characters.
 3. A part with no smaller part is returned whole when it is the call's only provision: an unlabelled section (3 exceed 40,000; the largest is Reorganization Plan No. 3 of 1967, 105,419), a subdivision without children (largest 7 U.S.C. 136w–8(b)(3)(B), 120,505), or one selected note (largest 26 U.S.C. 141 note 7, 171,989). In a larger batch, such a part returns `characters` only, with guidance to request it alone.
 4. `context` is outside the budget. It holds the levels above one selected subdivision, 13,961 characters at the largest sampled.
 5. `full` ignores the budget. Its largest real answer is 42 U.S.C. 1395ww with all notes, 840,865 characters.
-6. `outline` omits `text`, `context`, `sourceCredit`, and footnotes to the text, and lists direct children. Notes that were selected are still returned.
+6. `outline` omits `text`, `context`, `sourceCredit`, and footnotes to the text, lists direct children, and counts the notes. When `notes` selects some, all are listed and those are returned.
 7. Hierarchy units (title, chapter, …) are accepted. They return heading, status, and notes, and guidance naming `uscode_browse_titles`. Eleven of them print text of their own, such as the appellate forms (`/us/usc/t28a/courtRules/App/1A`), and return it like any provision.
 8. `subdivision_not_found` returns the closest level that exists: its outline when it has labelled children, its text when it has none.
 
@@ -214,13 +215,19 @@ z.object({
 | title 53 | `Title 53 is reserved and has no sections.` |
 | no such title | `The Code has titles 1 to 54. Call uscode_browse_titles with no unit to list them.` |
 | title 50 appendix section | `The title 50 appendix was eliminated and its sections moved into title 50. Call uscode_search_sections with in: "notes", query: "\"section <n> of the former Appendix\"".` |
-| title 5 appendix act | `The acts of the title 5 appendix were re-enacted in title 5. Call uscode_search_sections with in: "names" and the act's name.` |
+| title 5 appendix section, listed in revision notes | `The acts of the title 5 appendix were re-enacted in title 5. One of them had a § <n>, the <act>, which revision notes call <short>: call uscode_search_sections with in: "notes", query: "\"<short> § <n>\"", note_topics: ["historicalAndRevision"].` When several acts have the number, all are named and the query joins them with OR |
+| other title 5 appendix act | `The acts of the title 5 appendix were re-enacted in title 5. Call uscode_search_sections with in: "names" and the act's name.` |
 | appendix of a title without one | For title 46, that the appendix was eliminated when the title was enacted into positive law; otherwise `The current Code has no appendix to title <t>.` Either adds the revision-note search when that finds the old number |
 | no such chapter, rule, plan, or key; a hierarchy unit | Names `uscode_browse_titles` with the unit to look in |
 | other appendix item | `That appendix item cannot be addressed by number. Call uscode_browse_titles with unit <appendix key>.` |
 | note citation | `The citation points to a note under this section. Notes are listed; pass notes with a topic or number to read one.` |
 | et seq. | `Only the first section is returned. Call uscode_browse_titles with unit <parent key> for what follows.` |
-| edition | `<parenthetical> was set aside. The text is current through the release point.` |
+| `ff.` after a number that also exists with those letters | `"ff." can mean what follows § <n>, or be part of § <n>ff. Write <t> U.S.C. § <n> et seq. or <t> U.S.C. § <n>ff.` The outcome is `unparsed` |
+| edition, name, or remark | `<parenthetical> was set aside. The text is current through the release point.` Several are listed in one sentence, and one without parentheses is quoted: `(Title IX), "as amended", and (2018) were set aside.` |
+| edition, and a `priorProvisions` note that says the number was another section's | `This number belonged to another section before, which the citation may mean: pass notes: ["priorProvisions"] to see where that section went.` |
+| edition, and any other `priorProvisions` note | `OLRC has a note on what came before this section: pass notes: ["priorProvisions"] to read it.` |
+| habeas rule | `The Code prints the Rules Governing Section <2254 Cases, or 2255 Proceedings> only in the notes of 28 U.S.C. § <section>, under headings that do not name them. Rule <n> is in note <number>: call uscode_get_section with citations: ["28 U.S.C. § <section>"], notes: ["<number>"].` Without a rule number, or with one that no note prints, the call selects every note that prints a rule |
+| section of a reorganization plan | The enclosing-provision string with `§ 2(a)` as `<printed>` when the plan prints the section, and `<plan> has no labelled parts and does not print § <n>.` when it does not |
 | selected notes over the budget | `Selected notes without text on <provision> did not fit in this answer: <numbers>. Select fewer by number.` |
 | one selected note over 40,000 characters | `Note <n> on <provision> has <count> characters. Request it alone, with this citation only and notes: ["<n>"].` |
 | a part over the budget without a smaller part | `<provision> has <count> characters and no smaller part. Request it alone to read it.` |
@@ -229,9 +236,10 @@ z.object({
 | no title number | `Add the title number, for example 42 U.S.C. § <n>.` |
 | no title number, digits on both sides of a dash | `For a public law, write Pub. L. <n> and call uscode_find_references. For a section, add the title number.` |
 | section of an act | `That cites a section of an act. Call uscode_find_references with "<input>" to find where it is codified.` |
+| law without a section | `That is a law, not a provision of the Code. Call uscode_find_references with "<law>" to list the sections it enacted, amended, or repealed.` |
 | unknown form | `Not read as a citation. To find a law by name, call uscode_search_sections with in: "names"; for a section of that law, then call uscode_find_references with its law value and the section, for example "Pub. L. 93-112, § 504". To search by words, use in: "text".` |
 
-"Section of an act" covers any law form that `uscode_find_references` accepts. The revision-note row is given only when that search has at least one hit. The search rows hand over calls that work: `"41:5"` leads to 41 U.S.C. § 6101, `"40:276a"` to 40 U.S.C. § 3142, and `"section 501 of the former Appendix"` to 50 U.S.C. § 3901.
+"Section of an act" covers any law form that `uscode_find_references` accepts. The revision-note row is given only when that search has at least one hit. The search rows hand over calls that work: `"41:5"` leads to 41 U.S.C. § 6101, `"40:276a"` to 40 U.S.C. § 3142, `"section 501 of the former Appendix"` to 50 U.S.C. § 3901, and `"FACA § 10"` to 5 U.S.C. § 1009. Of 6,593 `priorProvisions` notes, 3,665 say that the number was another section's; the others tell where similar provisions stood, or speak of a section of an act, so the text of the note decides which of the two rows applies.
 
 **Errors:** `index_building`, `index_unavailable`.
 
@@ -253,15 +261,15 @@ z.object({
 
 `text` leaves out repealed, transferred, and other placeholders, which hold no statutory text. `notes` and `names` cover them, since 6% of short-title notes sit on a placeholder. Each row carries `status`.
 
-**Output:** `release`; `hits: [{ …unit summary, positiveLaw, snippet?, note?: { number, topic?, heading? }, name?, law? }]`; `nextOffset?`. In `text` and `notes`, `snippet` is up to 32 tokens with matches wrapped in `«»`. In `names`, `name` is the law's name as printed and `law` the law OLRC credits with it, in the form `uscode_find_references` accepts; `snippet` is absent. A note hit is one row per note, and `key` plus `note.number` reads it through `uscode_get_section`.
+**Output:** `release`; `hits: [{ …unit summary, positiveLaw, snippet?, note?: { number, topic?, heading? }, name?, law? }]`; `nextOffset?`. In `text` and `notes`, `snippet` is up to 32 words with matches wrapped in `«»`. In `names`, `name` is the law's name as printed and `law` the law OLRC credits with it, in the form `uscode_find_references` accepts; `snippet` is absent. A note hit is one row per note, and `key` plus `note.number` reads it through `uscode_get_section`.
 
 **Enrichment:** `totalCount` (exact), `effectiveQuery`, `matches: { text, notes, names }` (exact counts for the same query and scope, whatever `in` and `note_topics` say, so that the three compare; trailer render `Matches: <n> in text, <n> in notes, <n> in names`), `notice?`.
 
-**Query translation** (`search-query.ts`, over the word list of the index): normalize quotes and dashes, split into terms, quote every term for FTS5 so no caller character reaches the FTS grammar, and join with AND. An upper-case `AND` is dropped, and an upper-case `NOT` before a term is a minus. An upper-case `OR` joins only two terms that both stand right beside it, so `clean air OR water` is `"clean" AND ("air" OR "water")`, and in `clean -air OR water` it joins nothing. Every `-term` is collected and excluded from the whole query: `(…) NOT ("x" OR "y")`. `1395w-4` becomes the phrase `"1395w 4"`. `effectiveQuery` gives the same query when it is sent again.
+**Query translation** (`search-query.ts`, over the word list of the index): normalize quotes and dashes, split into terms, quote every term for FTS5 so no caller character reaches the FTS grammar, and join with AND. An upper-case `AND` is dropped, and an upper-case `NOT` before a term is a minus. An upper-case `OR` joins only two terms that both stand right beside it, so `clean air OR water` is `"clean" AND ("air" OR "water")`, and in `clean -air OR water` it joins nothing. Every `-term` is collected and excluded from the whole query: `(…) NOT ("x" OR "y")`. `1395w-4` becomes the phrase `"1395w 4"`. The star of a phrase counts on either side of its closing mark: `"tax fra*"` is `"tax fra"*`. `effectiveQuery` gives the same query when it is sent again.
 
 A trailing `*` needs three characters before it. The search indexes hold stems (`regul` for "regulation"), so a prefix is looked up in the `words` table: up to 20 stems, it becomes one word for each; above that, FTS5's own prefix match on the stems, or on each longer start where the prefix would be stemmed itself (`dis*` to `di`) or would reach a word that starts otherwise (`mai*` and "may", stored as `mai`). The result is the same set of texts as every word written out, and `con*` takes 0.1 s instead of 1 s.
 
-One search takes at most 50 different terms, 10 of them with a `*`. FTS5 weighs every hit against every term on the main thread: 50 common words joined with OR take 2 to 3 s of CPU, 4,000 take 45. Too many terms, too short a prefix, only exclusions, or no indexable character throw `invalid_query`, each with its own message.
+One search takes at most 50 different terms, 10 of them with a `*`, and 100 words with those in phrases counted. FTS5 weighs every hit against every term on the main thread: 50 common words joined with OR take 2 to 3 s of CPU, 4,000 take 45, and one phrase of 4,000 takes 80. Too many terms, too short a prefix, only exclusions, or no indexable character throw `invalid_query`, each with its own message.
 
 **Notices** (joined into one string):
 
@@ -273,7 +281,7 @@ One search takes at most 50 different terms, 10 of them with a `*`. FTS5 weighs 
 | Zero hits with `note_topics` | `Only notes with topic <topics> were searched. A topic is spelled in full: amendments, not amendment. Omit note_topics to search every note.` |
 | Zero hits and none of the above | `Nothing in the Code matches. Try other words, or the official name of the law.` |
 | `note_topics` with another `in` | `note_topics applies to in: "notes" only and was set aside.` |
-| `in` is not `names` and names match | `<n> names of laws match` or `1 name of a law matches`, then `. Call again with in: "names" to find the law itself.` |
+| Rows, `in` is not `names`, and names match | `<n> names of laws match` or `1 name of a law matches`, then `. Call again with in: "names" to find the law itself.` |
 | `in` is `names`, a hit on the first page has a `law` | `To list what a law changed, call uscode_find_references with its law value. Add a section number to find where that section is codified.` |
 | Query parses as a citation | `This reads as a citation. Call uscode_get_section with "<query>".` |
 | Query parses as a law | `To list the sections this law enacted, amended, or repealed, call uscode_find_references with "<query>".` |
@@ -282,7 +290,7 @@ One search takes at most 50 different terms, 10 of them with a `*`. FTS5 weighs 
 
 | reason | code | when | recovery |
 |:--|:--|:--|:--|
-| `invalid_query` | ValidationError | No searchable word, a prefix under three characters, or too many terms: over 50, or over 10 with a `*` | `Give 1 to 50 words to match, at most 10 of them with a * after three or more letters, or call uscode_browse_titles to look through a title.` |
+| `invalid_query` | ValidationError | No searchable word, a prefix under three characters, too many terms (over 50, or over 10 with a `*`), or over 100 words with those in phrases | `Give 1 to 50 words to match, at most 10 of them with a * after three or more letters, or call uscode_browse_titles to look through a title.` |
 | `within_not_found` | NotFound | `within` names no unit | `Call uscode_browse_titles with no unit to list titles, then pass a key it returns as within.` |
 | `limit_too_large` | ValidationError | Above the cap with clamping off | `Ask for 1500 rows or fewer and continue with offset.` |
 
@@ -349,6 +357,7 @@ At the root the notice reads `Title 53 is reserved and is not listed.` A section
 | Law and section with no rows, law has some | `<n> places name this law, none of them its § <s>. Drop the section to see them.` |
 | Section with no current unit | `No section has this number today. Provisions that still cite it are listed.` |
 | Section without the label | `<section> has no <label> marked today.` |
+| Words after a section that do not name it: an edition, a name, a remark, `note`, `et seq.` | `<parts> was set aside: only <citation> is looked up.` |
 | Title or subdivision of a law | `<parts> was set aside: a law is matched down to its sections, not its titles or subdivisions.` |
 | Zero rows with `in`, `within`, or `current_only`, more without | `<n> references without <in, within, current_only>. Omit it to see them.` |
 
@@ -360,27 +369,30 @@ The laws left out are the numbers after `except for` in `currentThrough`. A law 
 
 ## Citation Resolver
 
-Two pure modules plus a small reader interface, all under `src/services/us-code/citation/`. `parseCitation(input)` returns a discriminated union and touches no data. `resolveCitations(citations, lookup, maxUnits)` parses and answers a batch, and gives back what did not fit. It takes a `CitationLookup` (`unitsByIdentifier`, `unitByKey`, `unitByUrlPath`, `sectionRecords(title)`, `outline(unitId)`, `text(unitId)`, `children(unitId)`, `unitById(id)`, `pointsTo(id)`, `referenceCount(title, number)`, `revisionNoteCount(title, number)`), so tests run it against an in-memory fixture. `sectionRecords(title)` returns the same array on every call, because the resolver keeps one lookup table per array. `parseLawCitation(input)`, in its own file, reads the law forms of `uscode_find_references`; `parseCitation` calls it to recognize one.
+Two pure modules plus a small reader interface, all under `src/services/us-code/citation/`. `parseCitation(input)` returns a discriminated union and touches no data. `resolveCitations(citations, lookup, maxUnits)` parses and answers a batch, and gives back what did not fit. It takes a `CitationLookup` (`unitsByIdentifier`, `unitByKey`, `unitByUrlPath`, `sectionRecords(title)`, `outline(unitId)`, `text(unitId)`, `children(unitId)`, `unitById(id)`, `pointsTo(id)`, `notes(unitId)`, `noteContent(noteId)`, `referenceCount(title, number)`, `revisionNoteCount(title, number)`), so tests run it against an in-memory fixture. `sectionRecords(title)` returns the same array on every call, because the resolver keeps one lookup table per array. `parseLawCitation(input)`, in its own file, reads the law forms of `uscode_find_references`; `parseCitation` calls it to recognize one.
 
 ### Normalization
 
 1. NFC. Every space character (U+00A0, U+2000 to U+200B, U+202F) becomes one space.
 2. `-`, U+2010 to U+2015, and U+2212 become `–`, the form OLRC's identifiers use.
-3. Quotation marks are dropped. Trailing `,`, `;`, and sentence periods are dropped.
-4. Set aside, and reported in guidance: `et seq.`, a trailing `note`, and a trailing edition. An edition is a parenthetical after a space that holds a year from 1925 to 2099, `ed.`, `Supp.`, or `West`: `(2018)`, `(2018 ed.)`, `(2018 & Supp. IV 2022)`, `(West 2020)`.
+3. Quotation marks are dropped. Trailing `,`, `;`, and sentence periods are dropped, and so are parentheses around a whole citation.
+4. Set aside, and reported in guidance: `et seq.` (also `ff.`), a trailing `note` (also `nt.`), and a trailing edition. An edition is a parenthetical after a space that holds a year from 1925 to 2099, `ed.`, `Supp.` with a number, or `West`, and cites no section: `(2018)`, `(2018 ed.)`, `(2018 & Supp. IV 2022)`, `(West 2020)`.
+5. Set aside after a section or a key only: the name of an act and remarks, such as `(Title IX)`, `(ERISA § 502(a)(1)(B))`, `(FISA)`, `as amended`, `et al.` After a title, a chapter, or a rule such words can be what tells the unit that is meant (`Title 29 (ERISA § 502)`, `Fed. R. Civ. P. 5 (Social Security)`), so the citation is refused.
+
+A parenthetical is a name when it holds a word of three letters or more that is no label and no connective. It is not one when it cites the Code or a regulation, speaks of a part of the provision (`subsection`, `paragraph`, `sentence`, `note`, `App.`) or of another time (`former`, `repealed`), or holds a label outside the citation of an act's section. A single word of up to seven letters has the shape of a label, so it counts only when it opens with a capital and belongs to no numbering: `(FOIA)` does, `(XIII)` and `(AAA)` do not. No label in OLRC's markup has that form.
 
 ### Precedence
 
 First match wins:
 
-1. URLs. `https://uscode.house.gov/us/usc/…`: look the path up in `units.url_path`. `https://uscode.house.gov/view.xhtml?req=granuleid:USC-prelim-title42-section1983…` and `…req=(title:42 section:1983 edition:prelim)`: that title and section. The site answers 404 to this form today, but documents are full of it. `https://www.law.cornell.edu/uscode/text/42/1983`: the same. Any other URL is `unparsed`.
+1. URLs. `https://uscode.house.gov/us/usc/…`: look the path up in `units.url_path`. `https://uscode.house.gov/view.xhtml?req=granuleid:USC-prelim-title42-section1983…` and `…req=(title:42 section:1983 edition:prelim)`: that title and section. The site answers 404 to this form today, but documents are full of it. `https://www.law.cornell.edu/uscode/text/42/1983` and `https://www.govinfo.gov/link/uscode/42/1983`: the same. `https://www.govinfo.gov/content/pkg/USCODE-2022-title42/html/USCODE-2022-title42-chap21-subchapI-sec1983.htm`: the section, with the year as its edition. `https://www.law.cornell.edu/rules/frcp/rule_12`: the rule, also for `fre`, `frap`, `frcrmp`, and `frbp`. These three sites are read without a scheme too. A fragment that holds labels selects a subdivision (`#c_3`, `#substructure-location_c_3`, `#rule_12_b_6`), and any other fragment is named in guidance. Any other URL is `unparsed`.
 2. `/us/usc/…`: a key (with or without `~n`), then an OLRC identifier, then a section or rule identifier plus a subdivision path.
 3. Regulation forms (`C.F.R.`, `Fed. Reg.`) and law forms (`Pub. L. 93-112, § 504`): `unparsed`, each with its own guidance. The appendix-act citation `Pub. L. 96–456, § 4 (18 U.S.C. App.)` is the exception and resolves.
-4. Reorganization plans: `Reorganization Plan No. 2 of 1970`. Arabic and Roman numbers both match, since 1939 and 1940 plans use Roman.
+4. Reorganization plans: `Reorganization Plan No. 2 of 1970`. Arabic and Roman numbers both match, since 1939 and 1940 plans use Roman. A section, `Reorg. Plan No. 3 of 1970, § 2(a)`, is looked for in the plan's text, because OLRC marks up none of the 107 plans. Then the rules for habeas cases, which have no unit: `Rule 11 of the Rules Governing Section 2255 Proceedings`, `28 U.S.C. § 2254 Rule 9`, `28 U.S.C. foll. § 2254`.
 5. Supplemental rules: any form containing `Supp`, `Social Security`, `Soc. Sec.`, or `Admiralty` that ends in a label after `Rule`, `R.`, or the set's name (`Supp. R. Soc. Sec. 6`), or that starts with it (`Rule 6 of the Supplemental Rules for Social Security Actions`). A letter A to G selects the admiralty set, a number the Social Security set.
 6. Rule sets: `Fed. R. Civ. P.`/`FRCP`, `Fed. R. Crim. P.`/`FRCrP`, `Fed. R. Evid.`/`FRE`, `Fed. R. App. P.`/`FRAP`, `Fed. R. Bankr. P.`/`FRBP`, and the spelled-out names. A civil rule lettered A to G is an admiralty rule. A numbered civil rule is never a supplemental rule.
 7. Appendices: `18 U.S.C. App.`, `5a`, `Title 50 Appendix`, and for title 18 an item number, `App. 2` or `App. III`, optionally with `§ n`.
-8. Chapters: `42 U.S.C. ch. 21`, `chapter 21 of title 42`. Titles: `Title 42`, `42 U.S.C.`
+8. Chapters: `42 U.S.C. ch. 21`, `chapter 21 of title 42`, and the divisions, subchapters, parts, and subparts below them: `42 U.S.C. ch. 7, subch. XVIII, pt. A`, `part A of subchapter XVIII of chapter 7 of title 42`. When a level is left out the nearest units with the number count, which can be several. Titles: `Title 42`, `42 U.S.C.`
 9. Sections: `42 U.S.C. § 1983`, `42 USC 1983`, `42 U. S. C. 1983`, `42 U.S. Code § 1983`, `U.S.C.A.` and `U.S.C.S.`, `Title 5 section 552`, `Title 42, United States Code, Section 1983`, `section 552(a) of title 5`, `section 1983 of title 42, United States Code`, `I.R.C. § 501` and `Internal Revenue Code § 501` (title 26). `§`, `§§`, `sec.`, and `section(s)` are interchangeable and optional after a title number. A list takes commas, `and`, `or`. A range takes `to`, `through`, or a dash.
 
 ### Section numbers
@@ -521,7 +533,7 @@ Traps the reader must handle:
 | Footnote reference and note | `[^n]` in place, note moved to `footnotes`. A label repeated in one unit (6 cases) takes a letter: `[^1b]`. Footnotes on a number or heading, a hierarchy unit's included, are listed without a marker in the text |
 | `sup` | `^2`. Before U+2044 it is a numerator: bare, with a space after a whole number (`1 3⁄32`). About 2,800 `^1` look like a repeated footnote call and are printed as the source has them. `sub` prints bare |
 | `img` | `[image: 2254p1.eps]`. The Code's 51 images are file names only |
-| `ref`, `date`, `inline`, `b`, `i`, `span`, `a`, and any element not listed | Their text |
+| `ref`, `date`, `inline`, `b`, `i`, `span`, `a`, and any element not listed | Their text. `ref` is a link, and so is `a` with an `href` under `/us/`: OLRC writes 23,700 links to laws and sections in the tables of its notes that way. A link to a section that ends inside a number is left out, and the citation is read from its words: OLRC links `5701–570` of `5701–5707` in about 300 places |
 | `toc`, `colgroup` | Skipped. `toc` occurs only on hierarchy units, never inside a section or note |
 | `quotedContent` | Inline, or as subdivisions when it holds them. Quoted subdivisions whose label opens with `“` get no outline entry |
 
@@ -564,9 +576,9 @@ Read this way, a law and section lead to the Code: Pub. L. 93-112 § 504 to 29 U
 2. Any other note: a name after `cited as`.
 3. Section text: a name after `cited as`, or in a section headed `Short title`, after `known as` too. The Securities Exchange Act of 1934, the Fair Labor Standards Act, and the Social Security Act are named only there.
 
-A name is the quoted words after the phrase, and each further quoted name joined by `or` or `and`. Without quotes, and only after `may be` or `shall be` with `cited as` or `known as`, it is the capitalized run that ends in `Act`, `Code`, `Law`, `Rules`, or `Amendments`, with `of <year>` when present (`the Federal Food, Drug, and Cosmetic Act`).
+A name is the quoted words after the phrase, and each further quoted name joined by `or` or `and`. Without quotes, and only after `may be` or `shall be` with `cited as` or `known as`, or in a short-title note after `popularly known as` or `commonly known as`, it is the capitalized run that ends in `Act`, `Code`, `Law`, `Rules`, or `Amendments`, with `of <year>` when present (`the Federal Food, Drug, and Cosmetic Act`).
 
-`law` comes from the paragraph that holds the name, or the nearest earlier one, that opens with a law (`Pub. L. 88–352, § 1, …`, `Act July 14, 1955, ch. 360, …`, `Section 800 of Pub. L. 90–284, …`). For a name in section text it is the first law of the source credit. 7,201 names, 7,003 with a law.
+`law` comes from the paragraph that holds the name, or the nearest earlier one, that opens with a law (`Pub. L. 88–352, § 1, …`, `Act July 14, 1955, ch. 360, …`, `Section 800 of Pub. L. 90–284, …`). For a name in section text it is the first law of the source credit. 7,228 names, 7,015 with a law.
 
 ### Notes
 
@@ -593,12 +605,12 @@ What it leaves out:
 - `title N` followed by `Code of Federal Regulations`, `C.F.R.`, or `Appendix`.
 - The tail of a comma list that does not close with `and`, `or`, `to`, or `through`: `under section 14526, 75 percent of` cites one section. The tail is kept when `of this title` or `of title N` follows it.
 
-A range contributes its two ends. A citation is stored only when its number resolves in the index, so 4,313 candidates were dropped. In a hand check of 95 sampled citations one was wrong, and in a second of 60 one was, both of a kind now left out. The counts are of the build as shipped.
+A range contributes its two ends, in a link as well as in wording. A citation read from wording is stored only when its number resolves in the index. In a hand check of 95 sampled citations one was wrong, and in a second of 60 one was, both of a kind now left out. The counts are of the build as shipped.
 
 | | in text | in notes |
 |:--|--:|--:|
-| `link` | 90,727 | 171,343 |
-| `wording` | 54,554 | 103,640 |
+| `link` | 90,658 | 175,485 |
+| `wording` | 54,798 | 101,556 |
 
 Laws use links only: OLRC linked 403,830 of the 412,007 unit and public-law pairs its wording contains (98%).
 
@@ -644,7 +656,7 @@ Raise `SCHEMA_VERSION` for any change to what a build writes, parser fixes inclu
 
 `laws` holds one row per distinct provision at a place. `uscode_find_references` groups them by unit, place, and note and keeps the row with the lowest `at` among those with a provision, or among all when none has one; with a section it first keeps rows where `sections` contains `,<n>,`.
 
-Search selects the page of rowids by `bm25(fts, 4.0, 1.0)` (`bm25(name_fts)` for names), ties broken by rowid, and only then computes `snippet()`. Counting is a separate query.
+Search selects the page of rowids by `bm25(fts, 4.0, 1.0)` (`bm25(name_fts)` for names), ties broken by rowid, and only then reads the texts of that page, in one more scan filtered by those rowids. `highlight()` marks the matches, and `search-snippet.ts` picks up to 32 words around the first place with the most different words, starting at a sentence when one begins close by. SQLite's own `snippet()` compares every match in a row with every other, and joining the page to the FTS table by rowid opens the query again for each row: together they took 300 s of CPU for 1,500 long notes and 50 common words. Counting is a separate query.
 
 Building opens the file with `defensive: false`, since SQLite otherwise ignores `journal_mode=OFF`, and uses `page_size=8192`, `journal_mode=OFF`, `synchronous=OFF`, `cache_size=-65536`, `temp_store=MEMORY`, `locking_mode=EXCLUSIVE`, and one transaction per file. Each index is created by its own statement, because a worker can only stop between two. Readers open with `readOnly: true`.
 
@@ -659,7 +671,7 @@ The build as shipped, on a machine under heavy load from other work, so in CPU t
 | Bun 1.4.5 | 31 s | 228 MB | 667 MB |
 | Bun 1.4.4 | 33 s | 233 MB | 667 MB |
 
-All four write the same rows: 70,801 units (60,515 sections, 545 court rules, 107 plans, 9,634 hierarchy units), 170,498 notes, 420,264 references, 620,288 law rows, 7,201 names, 86,878 words, 159.8 million characters of text, and 149.5 million of notes. An independent reader that compares every character of the XML with the index finds only the 58 `Current through` notes left out, which the release line replaces.
+All four write the same rows: 70,801 units (60,515 sections, 545 court rules, 107 plans, 9,634 hierarchy units), 170,498 notes, 422,497 references, 638,145 law rows, 7,228 names, 86,878 words, 159.8 million characters of text, and 149.5 million of notes. An independent reader that compares every character of the XML with the index finds only the 58 `Current through` notes left out, which the release line replaces.
 
 The alternatives were compared earlier, on a quiet machine, with an index that lacked names, words, and the provisions of laws (sizes in MiB):
 
@@ -797,10 +809,11 @@ The download takes from 3 seconds to a few minutes with the connection, the buil
 | `uslm/uslm-reader.ts`, `uslm/uslm-node.ts` | One title file to units and element trees |
 | `uslm/render-text.ts`, `uslm/render-table.ts`, `uslm/text-writer.ts`, `uslm/unit-heading.ts`, `uslm/source-credit.ts`, `uslm/notes.ts` | Trees to text, outline, headings, credits, and notes |
 | `uslm/text-citations.ts`, `uslm/law-names.ts`, `uslm/law-links.ts` | Citations, names of laws, and provisions of laws read from wording |
-| `citation/parse-citation.ts`, `citation/parse-rule-citation.ts`, `citation/parse-code-url.ts`, `citation/parse-law-citation.ts` | Input to a parsed citation. They share `citation-grammar.ts`, `normalize-citation.ts`, `scanner.ts`, `label-run.ts`, and `court-rules.ts` |
-| `citation/resolve-citation.ts`, `citation/section-table.ts`, `citation/section-number.ts`, `citation/subdivision.ts`, `citation/printed-labels.ts`, `citation/guidance.ts` | Parsed citation to units, and what to do when there are none |
+| `citation/parse-citation.ts`, `citation/set-aside.ts`, `citation/parse-chapter.ts`, `citation/parse-plan-citation.ts`, `citation/parse-habeas-rule.ts`, `citation/parse-rule-citation.ts`, `citation/parse-code-url.ts`, `citation/parse-law-citation.ts` | Input to a parsed citation. They share `citation-grammar.ts`, `normalize-citation.ts`, `scanner.ts`, `label-run.ts`, and `court-rules.ts` |
+| `citation/resolve-citation.ts`, `citation/section-table.ts`, `citation/section-number.ts`, `citation/subdivision.ts`, `citation/printed-labels.ts`, `citation/plan-section.ts`, `citation/guidance.ts` | Parsed citation to units, and what to do when there are none |
 | `citation/format-citation.ts`, `citation/source-url.ts`, `citation/unit-address.ts` | Unit to its citation and page |
 | `search-query.ts`, `word-list.ts` | Query translation, and the words a prefix is looked up in |
+| `search-snippet.ts` | The words shown with a hit |
 | `types.ts` | Shared types |
 
 Tools: `src/mcp-server/tools/shared/{limits,release,scope,unit-summary}.ts`, `src/mcp-server/tools/definitions/{get-section,search-sections,browse-titles,find-references}.tool.ts`. Config: `src/config/server-config.ts`. Delete every echo definition and its tests.
@@ -946,7 +959,7 @@ Checked against the XML and the live site.
 | Four tools, no resources or prompts | Each user goal maps to one tool, and many clients expose only tools |
 | Resolver and reader are one tool | A resolver that returns only identifiers forces a second call. `detail: 'outline'` covers citation checking |
 | `uscode_find_references` also takes a law, and a section of one | "What did this act change" and "where is section 504 codified" are main questions for this audience. OLRC links 98% of law mentions, the credit prints the section numbers, and it costs 33 MB of index |
-| Names of laws are a third search corpus | People know a law by its name, and the note that gives it is buried in a notes search. 7,201 names cost 0.7 MB and carry the law that the next call needs |
+| Names of laws are a third search corpus | People know a law by its name, and the note that gives it is buried in a notes search. 7,228 names cost 0.7 MB and carry the law that the next call needs |
 | Repealing laws are read from placeholder headings | For most repeals nothing else names the law, so a law's effects would be listed without them |
 | Tool names carry a noun: `search_sections`, `browse_titles` | Renaming a tool after release breaks every client |
 | Citations read from wording are indexed and labelled | OLRC links 1.4% of title 26's own citations. A links-only list would read as complete and be badly wrong. The label lets a caller keep only OLRC's links |
@@ -961,7 +974,7 @@ Checked against the XML and the live site.
 | Notes are in full-text search | 75 MB and 6 s. Effective dates, former wording, and uncodified provisions exist only there |
 | One corpus per search | Relevance values from different indexes do not compare. The counts for all three are always shown |
 | Placeholders are left out of text search and kept in the others | Their headings say only `Repealed` or `Omitted`, but their notes carry short titles and disposition, so no switch is needed |
-| Text is stored uncompressed | Deflating saves 217 MB but gives up SQLite's `snippet()` |
+| Text is stored uncompressed | Deflating saves 217 MB but gives up SQLite's `highlight()` |
 | 40,000-character threshold | 0.5% of provisions exceed it, and 25 provisions stay at 1,000,000 characters |
 | The output nests eight levels at most | The definition linter checks no deeper, and clients cope better. So the source credit's laws are a list beside its text, a law's further Statutes at Large pages carry no link, and a note's footnotes sit with the provision's |
 | `~n` for repeated addresses | OLRC's site writes `-1`, which reads as a hyphenated section. Its URLs are still accepted |
