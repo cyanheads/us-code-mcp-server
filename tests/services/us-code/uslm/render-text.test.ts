@@ -437,6 +437,19 @@ describe('links and dates', () => {
     ]);
   });
 
+  it('are read from both elements OLRC writes them with, and not where they stay on the page', () => {
+    const { links, text } = renderUnit(
+      writtenSection(
+        '<content><p>See <a href="/us/pl/93/633">Pub. L. 93–633</a>,<a href="#TAB_1_0">(1)</a> and <ref href="/us/usc/t1/s1">section 1</ref>.</p></content>',
+      ),
+    );
+    expect(text).toContain('Pub. L. 93–633,(1) and section 1.');
+    expect(links.map(({ end, href, start }) => [href, text.slice(start, end)])).toEqual([
+      ['/us/pl/93/633', 'Pub. L. 93–633'],
+      ['/us/usc/t1/s1', 'section 1'],
+    ]);
+  });
+
   it('keep their places after characters that take two units and after held-back spaces', () => {
     const { dates, links, text } = renderUnit(
       writtenSection(

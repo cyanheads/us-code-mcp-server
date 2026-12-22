@@ -328,7 +328,6 @@ class IndexWriter {
           link.start,
           REFERENCE_BASIS.link,
         );
-        this.counts.linkedReferences++;
         continue;
       }
       const target = lawTarget(link.href);
@@ -459,16 +458,16 @@ class IndexWriter {
     db.exec('COMMIT');
     // One at a time, so that a worker told to stop does so between two of them.
     for (const statement of INDEXES) db.exec(statement);
-    this.#settleWordingReferences();
+    this.#settleReferences();
     buildWordList(db, SEARCHED_TEXTS);
     db.exec('ANALYZE');
   }
 
   /**
-   * Drops wording citations of sections that do not exist. `3114–3116` names a section or a range,
-   * and only the finished table can tell: a range is stored under its two ends.
+   * Stores a range under its two ends, and drops wording citations of sections that do not exist.
+   * `3114–3116` names a section or a range, and only the finished table can tell.
    */
-  #settleWordingReferences(): void {
+  #settleReferences(): void {
     const db = this.#db;
     const exists = db.prepare(
       `SELECT 1 FROM section_numbers WHERE title = ? AND lo = ?
@@ -479,31 +478,31 @@ class IndexWriter {
       const key = sortKey(number);
       return exists.get(title, key, title, key, key) !== undefined;
     };
-    const drop = db.prepare('DELETE FROM refs WHERE title = ? AND num = ? AND basis = 1');
+    const cites = 'title = ? AND num = ? AND basis = ?';
+    const drop = db.prepare(`DELETE FROM refs WHERE ${cites}`);
     const addEnd = db.prepare(
-      `INSERT INTO refs SELECT title, ?, path, unit, note, from_path, at, basis FROM refs
-       WHERE title = ? AND num = ? AND basis = 1`,
+      `INSERT INTO refs SELECT title, ?, path, unit, note, from_path, at, basis FROM refs WHERE ${cites}`,
     );
-    const keepStart = db.prepare(
-      `UPDATE refs SET num = ?, path = '' WHERE title = ? AND num = ? AND basis = 1`,
-    );
-    const cited = db
-      .prepare('SELECT DISTINCT title, num FROM refs WHERE basis = 1')
-      .all() as unknown as { num: string; title: string }[];
+    const keepStart = db.prepare(`UPDATE refs SET num = ?, path = '' WHERE ${cites}`);
+    const cited = db.prepare('SELECT DISTINCT title, num, basis FROM refs').all() as unknown as {
+      basis: number;
+      num: string;
+      title: string;
+    }[];
     db.exec('BEGIN');
-    for (const { num, title } of cited) {
+    for (const { basis, num, title } of cited) {
       if (resolves(title, num)) continue;
       const [, from = '', to = ''] = PLAIN_RANGE.exec(num) ?? [];
       if (Number(from) < Number(to) && resolves(title, from) && resolves(title, to)) {
-        addEnd.run(to, title, num);
-        keepStart.run(from, title, num);
-      } else drop.run(title, num);
+        addEnd.run(to, title, num, basis);
+        keepStart.run(from, title, num, basis);
+      } else if (basis === REFERENCE_BASIS.wording) drop.run(title, num, basis);
     }
     db.exec('COMMIT');
-    const { total } = db.prepare('SELECT count(*) AS total FROM refs WHERE basis = 1').get() as {
-      total: number;
-    };
-    this.counts.wordingReferences = total;
+    const count = db.prepare('SELECT count(*) AS total FROM refs WHERE basis = ?');
+    const totalOf = (basis: number) => (count.get(basis) as { total: number }).total;
+    this.counts.linkedReferences = totalOf(REFERENCE_BASIS.link);
+    this.counts.wordingReferences = totalOf(REFERENCE_BASIS.wording);
   }
 }
 

@@ -100,6 +100,13 @@ type OutlineDraft = [
   end: number,
 ];
 
+const TO_CODE = '/us/usc/';
+/**
+ * What follows a link that ends inside a number: OLRC links `5701\u{2013}570` of `5701\u{2013}5707`, and `17` of
+ * `17o`. Such a link names another section, and the citation is read from its words instead.
+ */
+const WORD_GOES_ON = /^[\p{L}\p{N}]/u;
+
 /** Markers of one text's footnotes: the printed number, with a letter when it was used before. */
 class FootnoteMarkers {
   readonly #byId = new Map<string, string>();
@@ -171,6 +178,8 @@ class TextRenderer {
       return;
     }
     switch (name) {
+      // OLRC links with `ref`, and in the tables of its notes with the `a` of XHTML.
+      case 'a':
       case 'ref':
         this.#reference(element);
         break;
@@ -212,7 +221,9 @@ class TextRenderer {
     const start = this.writer.anchor();
     this.children(element.children);
     const { href } = element.attributes;
-    if (href) this.links.push({ href, start, end: this.writer.length, entry: this.#entry });
+    // An `a` can also lead to a footnote of its table: `#TAB_1_0`.
+    if (href?.startsWith('/us/'))
+      this.links.push({ href, start, end: this.writer.length, entry: this.#entry });
   }
 
   #footnote(note: UslmElement): void {
@@ -302,16 +313,22 @@ export function renderText(nodes: readonly UslmNode[], options: RenderOptions = 
     const next = outline[index + 1];
     entry[3] = next && next[2] < entry[4] ? next[2] : entry[4];
   });
+  const { text } = writer;
   return {
-    text: writer.text,
+    text,
     footnotes,
     outline,
     dates: dates.map(({ date, start }) => ({ date, start: start.at })),
-    links: links.map(({ end, entry, href, start }) => ({
-      href,
-      start: start.at,
-      end,
-      ...(entry !== undefined && { entry }),
-    })),
+    links: links
+      .filter(
+        ({ end, href }) =>
+          !(href.startsWith(TO_CODE) && WORD_GOES_ON.test(text.slice(end, end + 2))),
+      )
+      .map(({ end, entry, href, start }) => ({
+        href,
+        start: start.at,
+        end,
+        ...(entry !== undefined && { entry }),
+      })),
   };
 }

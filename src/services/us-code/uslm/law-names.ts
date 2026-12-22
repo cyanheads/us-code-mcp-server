@@ -25,7 +25,10 @@ const NEXT_NAME = /(?:,? (?:or|and)|,)? ?(?:as )?(?:the |an? )?(?=[\u{201c}\u{20
 /** Up to `Act` or the like, with the year or the subject after it: `Federal Rules of Evidence`. */
 const UNQUOTED =
   /[A-Z][^.;:\u{201c}\u{201d}\u{2018}"\n]{3,140}?\b(?:Act|Amendments|Code|Law|Rules)\b(?: of \d{4}\b| of (?:the )?[A-Z]\w*(?:(?: of| and| the){0,3} [A-Z]\w*){0,6})?/uy;
-const UNQUOTED_CUE = /\b(?:may|shall) be (?:cited|known)(?: \w+){0,3} as (?:the )?$/;
+const UNQUOTED_CUE =
+  /\b(?:(?:may|shall) be (?:cited|known)(?: \w+){0,3}|(?:popularly|commonly) known) as (?:the )?$/;
+/** Before a further name without quotation marks: `the Weeks Law, and also as the Weeks Act`. */
+const NEXT_UNQUOTED = /(?:,? (?:or|and)|,)(?: also)? as (?:the )?(?=[A-Z])/uy;
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 /** `Pub. L. 88–352, § 1, …`, `Act July 14, 1955, ch. 360, …`, `Section 800 of Pub. L. 90–284, …` */
@@ -108,9 +111,15 @@ export function readLawNames(text: string, { givesShortTitle, source }: LawNameO
     }
     if (found || (source === 'note' && !givesShortTitle)) continue;
     if (!UNQUOTED_CUE.test(text.slice(Math.max(0, cue.index - 10), start))) continue;
-    UNQUOTED.lastIndex = start;
-    const unquoted = UNQUOTED.exec(text)?.[0];
-    if (unquoted) add(unquoted, cue.index);
+    for (let next: number | undefined = start; next !== undefined; ) {
+      UNQUOTED.lastIndex = next;
+      const unquoted = UNQUOTED.exec(text)?.[0];
+      if (!unquoted) break;
+      add(unquoted, cue.index);
+      NEXT_UNQUOTED.lastIndex = next + unquoted.length;
+      const link = NEXT_UNQUOTED.exec(text);
+      next = link ? link.index + link[0].length : undefined;
+    }
   }
   return [...names.values()];
 }

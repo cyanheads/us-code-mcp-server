@@ -83,6 +83,40 @@ describe('the words before a name', () => {
   });
 });
 
+describe('a popular name without quotation marks', () => {
+  it.each([
+    [
+      'This chapter is popularly known as the Federal Tort Claims Act.',
+      ['Federal Tort Claims Act'],
+    ],
+    [
+      'Act Mar. 1, 1911, ch. 186, 36 Stat. 961, is popularly known as the Weeks Law.',
+      ['Weeks Law'],
+    ],
+    [
+      'Pub. L. 87–331 is commonly known as the Sports Broadcasting Act of 1961.',
+      ['Sports Broadcasting Act of 1961'],
+    ],
+    [
+      'Act June 19, 1936, is popularly known as the Robinson-Patman Act, as the Robinson-Patman Antidiscrimination Act, and also as the Robinson-Patman Price Discrimination Act.',
+      [
+        'Robinson-Patman Act',
+        'Robinson-Patman Antidiscrimination Act',
+        'Robinson-Patman Price Discrimination Act',
+      ],
+    ],
+    ['This section is popularly known as the swampbuster provisions.', []],
+  ])('is read in a note on a short title: %s', (text, names) => {
+    expect(namesOf(inNote(text))).toEqual(names);
+  });
+
+  it('is left alone in any other note, which only mentions the law', () => {
+    expect(
+      inNote('Section 25A of act Dec. 24, 1919, popularly known as the Edge Act.', false),
+    ).toEqual([]);
+  });
+});
+
 describe('several names', () => {
   it('in one sentence are all read', () => {
     expect(
