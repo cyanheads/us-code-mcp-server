@@ -226,6 +226,14 @@ describe('a length that disagrees', () => {
     expect(onDisk()).toEqual(bytesOf(1000));
   });
 
+  it('writes nothing past the length the answer said', async () => {
+    olrc.zipFaults.push({ kind: 'headers', headers: { 'content-length': '300' } });
+    await download();
+    expect(progress.filter(({ done, total }) => done > total)).toEqual([]);
+    expect(progress.at(-1)).toEqual({ done: 1000, total: 1000 });
+    expect(onDisk()).toEqual(bytesOf(1000));
+  });
+
   it('never accepts a file whose length the server does not say', async () => {
     for (let attempt = 0; attempt < 5; attempt++) {
       olrc.zipFaults.push({ kind: 'headers', headers: { 'content-length': undefined } });

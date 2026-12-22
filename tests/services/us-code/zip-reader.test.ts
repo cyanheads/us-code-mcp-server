@@ -128,6 +128,18 @@ describe('a damaged entry', () => {
     await expect(packed({ name: 'usc02.xml', content: text, sizeBytes })).rejects.toThrow(ZipError);
   });
 
+  it('gives no more text than the recorded size', async () => {
+    const content = 'No person shall be a Senator. '.repeat(100_000);
+    await using reader = await ZipReader.open(
+      onDisk(zip([{ name: 'usc02.xml', content, sizeBytes: 1000 }])),
+    );
+    const [entry] = reader.entries;
+    if (!entry) throw new Error('The archive has one entry');
+    await expect(reader.readText(entry).next()).rejects.toThrow(
+      new ZipError('usc02.xml does not match the size and checksum the archive records.'),
+    );
+  });
+
   it('fails when its compressed bytes are not a deflate stream', async () => {
     const archive = zip([{ name: 'usc02.xml', content: text }]);
     await expect(readAll(damage(archive, LOCAL_HEADER_BYTES + 'usc02.xml'.length))).rejects.toThrow(

@@ -135,8 +135,9 @@ export class ZipReader implements AsyncDisposable {
   /**
    * Text of an entry, piece by piece.
    *
-   * @throws {ZipError} after the last piece when the size or the CRC-32 is not the recorded one, at
-   *   the damage when the compressed bytes cannot be read, and at once for an unknown method.
+   * @throws {ZipError} once the text is longer than recorded, after the last piece when it is shorter
+   *   or the CRC-32 is not the recorded one, at the damage when the compressed bytes cannot be read,
+   *   and at once for an unknown method.
    * @throws {TypeError} when the bytes are not UTF-8.
    */
   async *readText(entry: ZipEntry): AsyncGenerator<string, void, undefined> {
@@ -149,12 +150,15 @@ export class ZipReader implements AsyncDisposable {
     }
     const start = entry.offset + LOCAL_LENGTH + header.readUInt16LE(26) + header.readUInt16LE(28);
     const decoder = new TextDecoder('utf-8', { fatal: true });
+    const mismatch = () =>
+      new ZipError(`${entry.name} does not match the size and checksum the archive records.`);
     let checksum = 0;
     let size = 0;
     try {
       for await (const chunk of this.#bytes(entry, start)) {
         checksum = crc32(chunk, checksum);
         size += chunk.length;
+        if (size > entry.sizeBytes) throw mismatch();
         yield decoder.decode(chunk, { stream: true });
       }
     } catch (error) {
@@ -163,9 +167,7 @@ export class ZipReader implements AsyncDisposable {
     }
     const rest = decoder.decode();
     if (rest) yield rest;
-    if (size !== entry.sizeBytes || checksum !== entry.crc32) {
-      throw new ZipError(`${entry.name} does not match the size and checksum the archive records.`);
-    }
+    if (size !== entry.sizeBytes || checksum !== entry.crc32) throw mismatch();
   }
 
   #bytes(entry: ZipEntry, start: number): AsyncIterable<Buffer> {

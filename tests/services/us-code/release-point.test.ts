@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IndexProblem } from '@/services/us-code/index-problem.js';
 import { fetchDownloadPage, parseDownloadPage } from '@/services/us-code/release-point.js';
 import { FakeOlrc, PAGE_DATE, PAGE_URL, readPage } from '../../helpers/olrc.js';
+import { countWork } from '../../helpers/work-meter.js';
 
 const page = readPage('download.html');
 
@@ -76,6 +77,14 @@ describe('the page of a release point', () => {
       currentThrough,
       wording: 'published',
     });
+  });
+});
+
+describe('a damaged page', () => {
+  it('takes work that grows with its length', () => {
+    const work = (length: number) =>
+      countWork(() => parseDownloadPage(`${'<'.repeat(length)}${written({})}`));
+    expect(work(2000)).toBeLessThan(work(500) * 6);
   });
 });
 

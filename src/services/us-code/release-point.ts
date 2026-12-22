@@ -16,7 +16,7 @@ const ATTEMPT_LIMIT_MS = 15_000;
 const TOTAL_LIMIT_MS = 45_000;
 
 /** The all-titles file. The release point is everything after `@`, up to the extension. */
-const ALL_TITLES_LINK = /\bhref\s*=\s*(["'])([^"']*xml_uscAll@(\d+-[^/"']+?)\.zip)\1/gi;
+const ALL_TITLES_LINK = /\bhref\s*=\s*["']([^"']*xml_uscAll@(\d+-[^/"']+?)\.zip)["']/gi;
 const TITLE_LINK = /\bxml_usc(\d+a?)@[^/"']+?\.zip["']/gi;
 /**
  * The period that ends the sentence is not followed by a digit or a lower-case word (`Dec. 12`).
@@ -38,7 +38,7 @@ export interface PublishedRelease extends ReleaseInfo {
 /** Text of a page on one line, without markup. */
 function plainText(html: string): string {
   return html
-    .replace(/<[^>]*>/g, ' ')
+    .replace(/<[^<>]*>/g, ' ')
     .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/\s+/g, ' ');
 }
@@ -57,7 +57,7 @@ function describePoint(releasePoint: string): string {
  * @throws {IndexProblem} `link_missing` when it links no all-titles XML file on OLRC's host.
  */
 export function parseDownloadPage(html: string): PublishedRelease {
-  for (const [, , href = '', releasePoint = ''] of html.matchAll(ALL_TITLES_LINK)) {
+  for (const [, href = '', releasePoint = ''] of html.matchAll(ALL_TITLES_LINK)) {
     const url = URL.parse(href, PAGE_URL);
     if (url?.protocol !== 'https:' || url.host !== HOST) continue;
     const sentence = CURRENCY_SENTENCE.exec(plainText(html))?.[1]?.trim();

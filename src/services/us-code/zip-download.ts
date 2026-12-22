@@ -128,6 +128,11 @@ async function downloadRest(request: DownloadRequest, signal: AbortSignal): Prom
   onProgress({ done, total });
   for await (const chunk of response.body) {
     quiet.feed();
+    if (done + chunk.length > total) {
+      // What came is another file than the answer announced, so nothing of it can be continued.
+      await onDisk(rm(statePath, { force: true }));
+      throw serviceUnavailable(`The download went on after ${total} bytes.`);
+    }
     await onDisk(writeAt(file, chunk, done));
     done += chunk.length;
     onProgress({ done, total });
