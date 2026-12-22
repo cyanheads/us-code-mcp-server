@@ -75,7 +75,7 @@ export const ReleaseSchema = z.object({
 - A value above the tool's cap is served at the cap, with one `ctx.log.notice('Limit clamped', { tool, requested, applied })`, one `createCounter('uscode.limit.clamped', 'Requests whose limit was reduced to the cap', '{requests}').add(1, { tool })`, and a notice: `limit <requested> was reduced to <cap>, the most one call returns. Continue with offset <nextOffset>.` (the last sentence only when more rows remain).
 - With `USCODE_CLAMP_LIMITS=false` the same value throws `limit_too_large`.
 - `offset` is `z.number().int().min(0).default(0)`. `nextOffset` is present only while rows remain. An offset past the end returns no rows and a notice giving `totalCount`.
-- `totalCount` and `nextOffset` are the whole disclosure of a partial list. Do not call `ctx.enrich.truncated()`: it writes `notice` and would replace the composed one.
+- `totalCount` and `nextOffset` are the whole disclosure of a partial list. `ctx.enrich.truncated()` is not used: it writes `notice` and would replace the composed one.
 - Each tool composes its notices into one string and calls `ctx.enrich.notice()` once.
 
 | Tool | Default | Cap | Full page on real data |
@@ -247,7 +247,7 @@ z.object({
 
 ### `uscode_search_sections`
 
-**Description:** `Search the United States Code. in: "names" finds a law by its name, such as "Clean Air Act", and returns the section that prints the name and the public law or act behind it. in: "text" searches section headings and statutory text. in: "notes" searches OLRC's notes: amendment history, effective dates, prior wording, and uncodified provisions. All words must appear; OR between two words accepts either; use "quotes" for a phrase, a leading minus or NOT to exclude, and a trailing * for a prefix. Word endings are matched loosely. Scope with within, for example "Title 42" or "42 U.S.C. ch. 21". Results are ordered by BM25 relevance, with headings weighted four times the text.`
+**Description:** `Search the United States Code. in: "names" finds a law by its name, such as "Clean Air Act", and returns the section that prints the name, with the public law or act behind it where OLRC credits one. in: "text" searches section headings and statutory text. in: "notes" searches OLRC's notes: amendment history, effective dates, prior wording, and uncodified provisions. All words must appear; OR between two words accepts either; use "quotes" for a phrase, a leading minus or NOT to exclude, and a trailing * for a prefix. Word endings are matched loosely. Scope with within, for example "Title 42" or "42 U.S.C. ch. 21". Results are ordered by BM25 relevance, with headings weighted four times the text.`
 
 **Input:**
 
@@ -381,6 +381,8 @@ Two pure modules plus a small reader interface, all under `src/services/us-code/
 
 A parenthetical is a name when it holds a word of three letters or more that is no label and no connective. It is not one when it cites the Code or a regulation, speaks of a part of the provision (`subsection`, `paragraph`, `sentence`, `note`, `App.`) or of another time (`former`, `repealed`), or holds a label outside the citation of an act's section. A single word of up to seven letters has the shape of a label, so it counts only when it opens with a capital and belongs to no numbering: `(FOIA)` does, `(XIII)` and `(AAA)` do not. No label in OLRC's markup has that form.
 
+A parenthetical that can mean another provision is never set aside, as an edition or as a name, because the answer would then be the wrong provision under `found`. The citation is refused, and guidance quotes the parenthetical. That covers more of the citation (`(and 1983)`, `(through 1988)`: section numbers from 1925 to 2099 look like years), the provision's other address (`(now § 252)`, `(recodified at 1002)`, `(was 43)`), and the Internal Revenue Code of 1939, whose section numbers are not those of title 26. The Code of 1954 is the one that was renamed in 1986, so both of those years are title 26.
+
 ### Precedence
 
 First match wins:
@@ -452,7 +454,7 @@ A subdivision uses its section's URL, since `/us/usc/t26/s501/c/3/` is a 404. Th
 
 ### Resolver cases
 
-Each is a test. Units and labels were confirmed on `119-162not155` with a prototype. The prototype reported cases 8 and 12 as a missing subdivision and could not read cases 40 to 46; the outcomes here follow the rules above, and the units they name were checked in the data.
+Each is a test. The units and labels they name were checked against the data of `119-162not155`.
 
 | # | Input | Outcome | Unit |
 |:--|:--|:--|:--|
@@ -510,7 +512,7 @@ Each is a test. Units and labels were confirmed on `119-162not155` with a protot
 
 The zip stays on disk. `zip-reader.ts` reads the central directory and streams one entry at a time through `createInflateRaw()`, a fatal UTF-8 `TextDecoder` in stream mode, and a strict `sax` parser. It checks each entry's CRC-32 (`node:zlib` `crc32`) and size. ZIP64 or an unknown method throws.
 
-Set `strictEntities: true` and `maxTagDepth: 256` on the parser. Text longer than 65,536 characters between writes arrives as several `text` events, so the reader appends each one to the open text node and never treats an event as a whole node.
+The parser runs with `strictEntities: true` and `maxTagDepth: 256`. Text longer than 65,536 characters between writes arrives as several `text` events, so the reader appends each one to the open text node and never treats an event as a whole node.
 
 `UslmReader` keeps a stack of open hierarchy units and builds a node tree for one child at a time: one section, rule, plan, or note block. The tree is rendered, written, and dropped when it closes. Memory follows the largest single unit, not the file, so the 113,756,773-byte title 42 needs no special case.
 
@@ -768,7 +770,7 @@ An index is found and opened before any lock is taken, so a directory that can b
 
 A handler calls `acquire()` once and does all its reads synchronously on the object it gets, so an answer comes from one file and one release point. Two pages of a list can straddle a switch; each states its own release.
 
-Tested with the prototype: a Node 24.0.0 and a Bun 1.4.4 process started together on an empty directory, one built and both served. When the builder was killed with SIGKILL, the waiting process took over in about half a second. During a build the main thread's event loop was delayed 2 ms at the 99th percentile and 18 ms at most.
+Tested: a Node 24.0.0 and a Bun 1.4.4 process started together on an empty directory, one built and both served. When the builder was killed with SIGKILL, the waiting process took over in about half a second. During a build the main thread's event loop was delayed 2 ms at the 99th percentile and 18 ms at most.
 
 ### What a caller sees on first run
 
@@ -786,11 +788,11 @@ The download takes from 3 seconds to a few minutes with the connection, the buil
 
 - Default directory: `~/Library/Caches/us-code-mcp-server` (macOS), `$XDG_CACHE_HOME` or `~/.cache` + `/us-code-mcp-server` (Linux), `%LOCALAPPDATA%\us-code-mcp-server\Cache` (Windows). It survives npx cache clearing and upgrades.
 - The build runs in a worker thread, not a child process, because `process.execPath` is not a plain Node binary inside a desktop host.
-- Start it with `new Worker(new URL('./index-build.worker.js', import.meta.url))`. The worker imports relative paths only.
-- Node 24.0.0 prints one `ExperimentalWarning` for `node:sqlite` on stderr. Stdio uses stdout, so it is harmless. Do not suppress it.
+- It is started with `new Worker(new URL('./index-build.worker.js', import.meta.url))`. The worker imports relative paths only.
+- Node 24.0.0 prints one `ExperimentalWarning` for `node:sqlite` on stderr. Stdio uses stdout, so it is harmless, and it is not suppressed.
 - No repo script builds the index. An npm install cannot run one, and the server needs none.
-- Disk: about 670 MB for the index. A first build peaks near 780 MB, a refresh near 1.45 GB until a minute after it. Memory: a build peaks at 230 to 350 MB. State these in the README.
-- Dockerfile: set `ENV USCODE_INDEX_DIR=/usr/src/app/.mirror`, keep the existing `chown`, delete the commented mirror-script block and the `.cache` directory.
+- Disk: about 670 MB for the index. A first build peaks near 780 MB, a refresh near 1.45 GB until a minute after it. Memory: a build peaks at 230 to 350 MB.
+- The image sets `ENV USCODE_INDEX_DIR=/usr/src/app/.mirror` and gives that directory to the runtime user.
 
 ## Services and Files
 
@@ -816,9 +818,9 @@ The download takes from 3 seconds to a few minutes with the connection, the buil
 | `search-snippet.ts` | The words shown with a hit |
 | `types.ts` | Shared types |
 
-Tools: `src/mcp-server/tools/shared/{limits,release,scope,unit-summary}.ts`, `src/mcp-server/tools/definitions/{get-section,search-sections,browse-titles,find-references}.tool.ts`. Config: `src/config/server-config.ts`. Delete every echo definition and its tests.
+Tools: `src/mcp-server/tools/shared/{limits,release,scope,unit-summary}.ts`, `src/mcp-server/tools/definitions/{get-section,search-sections,browse-titles,find-references}.tool.ts`. Config: `src/config/server-config.ts`.
 
-**Dependencies:** add `sax ^2.0.0` (pure JavaScript, no dependencies, bundled types, Node 22 or later). Nothing else.
+**Dependencies:** beside the framework, its log formatter, and Zod, only `sax ^2.0.0` (pure JavaScript, no dependencies, bundled types, Node 22 or later).
 
 **`createApp()`** receives `name` and `title` (both `us-code-mcp-server`), `usageReporting: { endpoint: 'https://telemetry.cyanheads.com/v1/reports' }`, `instructions`, `skills: 'skills'` (the published skill also reaches clients that connect directly), `tools`, `setup`, and `teardown`. `teardown` aborts a download, terminates the worker, rolls back the lock, and closes connections.
 
@@ -829,10 +831,10 @@ Tools: `src/mcp-server/tools/shared/{limits,release,scope,unit-summary}.ts`, `sr
 | Env var | Default | Description |
 |:--|:--|:--|
 | `USCODE_INDEX_DIR` | Per platform, above | Where the index is kept. Processes may share one directory. Use a local disk |
-| `USCODE_REFRESH_HOURS` | `24` | Hours between checks for a new release point. `0` builds a missing index and never checks again |
+| `USCODE_REFRESH_HOURS` | `24` | Whole hours between checks for a new release point. `0` builds a missing index and never checks again |
 | `USCODE_CLAMP_LIMITS` | `true` | `false` rejects a `limit` above the cap instead of reducing it |
 
-All optional. A blank value is unset. Booleans parse with `z.stringbool()`, hours as a number from 0 to 8,760. Each goes in `server.json` for both transports, `manifest.json` (`mcp_config.env` and `user_config`), `.claude-plugin/plugin.json`, `.env.example`, and the README.
+All optional. A blank value is unset. Booleans parse with `z.stringbool()`, hours as a whole number from 0 to 8,760. Each is declared in `server.json` for both transports, `manifest.json` (`mcp_config.env` and `user_config`), `.claude-plugin/plugin.json`, `.codex-plugin/mcp.json` (`env_vars`), `.env.example`, and the README.
 
 ## Server Instructions
 
@@ -842,7 +844,7 @@ One paragraph, under 2,048 characters:
 
 ## Published Skill
 
-`skills/us-code-guide/SKILL.md`, written with the `add-skill` skill. It carries what descriptions cannot:
+`skills/us-code-guide/SKILL.md` carries what the tool descriptions cannot:
 
 - From a law's name to every section it touched: search `names`, then `uscode_find_references` with the `law` it returns. Rows in `source_credit` were enacted or amended, rows in `heading` were repealed, and rows in notes may be freestanding provisions of the act.
 - From a section of an act to the Code ("section 10(b) of the Exchange Act"): the name gives the law, the law and section give the Code section, and the subdivision usually keeps its letter. When a law amended an act, its own section number and the act's differ.
@@ -863,7 +865,7 @@ One paragraph, under 2,048 characters:
 | Bring `50 U.S.C. § 403-1(i)(1)` up to date | `uscode_get_section` returns the transferred placeholder pointing to § 3024. § 3024 with `notes: ["amendments", "referencesInText"]` shows Pub. L. 119–60 redesignated the subsection. `50 U.S.C. § 3024(h)(1)` is the current text |
 | A Social Security briefing schedule | `uscode_get_section` with `Social Security Supplemental Rule 3`, `4`, `6`, `7`, `8` and `42 U.S.C. § 405(g)`. The rules' source credit reads `eff. Dec. 1, 2022` |
 
-## Test Plan
+## Tests
 
 Fixtures are cut from the published zip of `119-162not155` into `tests/fixtures/uslm/`, one file per case, wrapped in the original root, `<meta>`, and enclosing hierarchy elements, content otherwise unchanged. Expected values are written as literals read from the XML.
 
@@ -895,11 +897,11 @@ Fixtures are cut from the published zip of `119-162not155` into `tests/fixtures/
 | `usc50-transfer.xml` | 50 U.S.C. 403–1, 858, 3024 | Transfer, redesignation |
 | `usc50a-eliminated.xml` | 50 U.S.C. App. | The whole stub |
 | `usc54-heading-footnote.xml` | 54 U.S.C. 308401, 308402 | Footnote on a heading |
-| `download.html`, `download-no-link.html`, `download-no-sentence.html` | The page, and edited copies | Discovery and its failures |
+| `../olrc/download.html`, `download-no-link.html`, `download-no-sentence.html` | The page, and edited copies | Discovery and its failures |
 
 | Suite | Asserts |
 |:--|:--|
-| `parse-citation`, `parse-law-citation`, `resolve-citation` | Every resolver case; every law form; fuzz with `fast-check` that parsing never throws and stays linear in input length |
+| `parse-citation`, `parse-law-citation`, `resolve-citation` | Every resolver case; every law form; in `tests/fuzz/`, with `fast-check`, that parsing never throws and stays linear in input length |
 | `section-number` | Ordering, `aa` after `z`, suffixes, case |
 | `source-url` | One literal per row of the Source URL table, and no URL for the excluded kinds |
 | `render-text`, `render-table`, `source-credit`, `notes` | Exact strings, outline slices equal to their text, `context` with flush text |
@@ -911,26 +913,6 @@ Fixtures are cut from the published zip of `119-162not155` into `tests/fixtures/
 | `index-manager` (fake fetch, fake timers, real files in a temp directory) | No network at start; 304; new point published while a reader holds the old index, which is deleted only after 60 s; missing link keeps serving; count drop refuses; resume after a cut download; a failed build leaves no `.build-` file; a read-only directory with an index serves and without one reports its cause; a corrupt index is rebuilt; a waiting process takes over; retry schedule; stale notice |
 | Tools, with `runToolContract` | Each outcome, guidance, and error; limits at the cap, at `1e20`, and with clamping off; paging to the end without gaps or repeats; the 40,000-character boundary; `content[]` holding every string of `structuredContent` |
 | Integration, on `dist/` | Real worker under Node and Bun; two processes on one directory; builder killed mid-build |
-
-Before the first release, run one full build on the live release point under Node and Bun, compare counts with the Measured section, run the character check in Text over every unit, and look up each law and section given in Laws. Then install the packed tarball with `npm exec` in an empty directory and the `.mcpb` through its extracted entry point, and call a tool in each.
-
-## Implementation Order
-
-**Wave 1: data.** Ends with `buildIndex` producing a correct index and the resolver passing every case.
-
-1. Config, types, schema; delete echo definitions.
-2. Fixtures.
-3. `section-number`, `parse-citation`, `parse-law-citation`, `format-citation`, `source-url`.
-4. `zip-reader`, `uslm/*`.
-5. `index-builder`, `us-code-index`, `resolve-citation`.
-6. A full build on the published zip, compared with the Measured section.
-
-**Wave 2: service and surface.**
-
-1. `release-point`, `zip-download`, the worker, `index-manager`; `setup` and `teardown`.
-2. Shared tool modules, then `uscode_browse_titles`, `uscode_get_section`, `uscode_search_sections`, `uscode_find_references`.
-3. Instructions, env vars in every manifest, Dockerfile, README, skill.
-4. Integration tests, the live build, and the packaged installs.
 
 ## Source Facts
 

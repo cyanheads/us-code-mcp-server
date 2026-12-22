@@ -35,8 +35,8 @@
   "mcpServers": "./.codex-plugin/mcp.json",
   "interface": {
     "displayName": "us-code-mcp-server",
-    "shortDescription": "Resolve US Code citations, read sections with notes and amendment history, and search statutes.",
-    "longDescription": "Look up federal statutes in the United States Code, as published by the House Office of the Law Revision Counsel. Paste a citation in any common form, down to the subsection, and read the text with its source credits, amendment history, and editorial notes. Search the Code by words, browse titles and chapters, and list the provisions elsewhere in the Code that cite a section. Every answer names the release point it is current through and whether the title is positive law.",
+    "shortDescription": "Resolve US Code citations, read sections with their notes and amendment history, search statutes, and find citing provisions via MCP. STDIO or Streamable HTTP.",
+    "longDescription": "Look up federal statutes in the United States Code, as published by the House Office of the Law Revision Counsel. Paste a citation in any common form, down to the subsection, and read the text with its source credits, amendment history, and editorial notes. Search the Code by words, browse titles and chapters, and list the provisions elsewhere in the Code that cite a section. Every answer names the release point it is current through, and sections and search results say whether their title is positive law.",
     "developerName": "cyanheads",
     "category": "research",
     "capabilities": [

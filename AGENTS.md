@@ -11,33 +11,21 @@
 
 ---
 
-## What's Next?
+## The Server
 
-When the user asks what's next or needs direction, suggest options based on the current project state. Common next steps:
-
-1. **Re-run the `setup` skill** — ensures CLAUDE.md, skills, structure, and metadata are populated and up to date with the current codebase
-2. **Run the `design-mcp-server` skill** — if the tool/resource surface hasn't been mapped yet, work through domain design
-3. **Add tools/resources/prompts** — scaffold new definitions using the `add-tool`, `add-app-tool`, `add-resource`, `add-prompt` skills
-4. **Add services** — scaffold domain service integrations using the `add-service` skill
-5. **Add tests** — scaffold tests for existing definitions using the `add-test` skill
-6. **Field-test definitions** — exercise tools/resources/prompts with real inputs using the `field-test` skill, get a report of issues and pain points
-7. **Run `devcheck`** — lint, format, typecheck, and security audit
-8. **Run the `security-pass` skill** — audit handlers for MCP-specific security gaps: output injection, scope blast radius, input sinks, tenant isolation
-9. **Run the `polish-docs-meta` skill** — finalize README, CHANGELOG, metadata, and agent protocol for shipping
-10. **Run the `maintenance` skill** — investigate changelogs, adopt upstream changes, and sync skills after `bun update --latest`
-
-Tailor suggestions to what's actually missing or stale — don't recite the full list every time.
+Four read-only tools over the United States Code: `uscode_get_section`, `uscode_search_sections`, `uscode_browse_titles`, `uscode_find_references`. No resources, prompts, auth scopes, or API key. `IndexManager` downloads one OLRC release point and builds a local SQLite index in a worker thread; tools answer only from that index. `docs/design.md` records the behavior and the decisions behind it; `skills/us-code-guide/SKILL.md` is what installing agents read. Update both when a tool's behavior changes.
 
 ---
 
 ## Core Rules
 
-- **Logic throws, framework catches.** Tool/resource handlers are pure — throw on failure, no `try/catch`. Plain `Error` is fine; the framework catches, classifies, and formats. Use error factories (`notFound()`, `validationError()`, etc.) when the error code matters.
+- **Logic throws, framework catches.** Tool handlers have no `try/catch`. Refusals use the tool's `errors[]` contract (`ctx.fail`) or a factory with `data: { reason }`.
 - **Use `ctx.log`** for request-scoped logging. No `console` calls.
-- **Use `ctx.state`** for tenant-scoped storage. Never access persistence directly.
-- **Need input the caller didn't supply?** `return ctx.requestInput(...)` and read `ctx.inputs` when the handler is re-entered. Never `await` for user input mid-handler.
 - **Secrets in env vars only** — never hardcoded.
-- **Cut noise.** Add only what earns its place: no speculative generality, no guards for states the framework already prevents (Zod-validated params, classified errors), no abstraction until a third caller proves it, no option nothing sets.
+- **Both surfaces carry the same data.** `format()` renders every output field; source text goes in `fenced()`, keys in `code()`, headings through `escapeMarkdownInline()`.
+- **Nothing is cut to fit a size.** A long provision returns an outline, and a list that continues returns `nextOffset`.
+- **Never fill in what OLRC does not print.** An absent field stays absent; no scores or invented rankings.
+- **Cut noise.** Add only what earns its place: no speculative generality, no guards for states the framework already prevents, no abstraction until a third caller proves it, no option nothing sets.
 - **Close the loop on issues.** When implementing work tracked by a GitHub issue, comment on the issue with what landed and close it. Do both — a comment without a close leaves stale issues open; a close without a comment leaves no record of what shipped. The comment is for future readers — state the concrete changes, not the conversation that produced them.
 
 ---
@@ -46,199 +34,105 @@ Tailor suggestions to what's actually missing or stale — don't recite the full
 
 ### Tool
 
-```ts
-import { tool, z } from '@cyanheads/mcp-ts-core';
+One file per tool in `src/mcp-server/tools/definitions/`; what tools share is in `tools/shared/`. The shape, cut from `browse-titles.tool.ts`:
 
-export const searchItems = tool('search_items', {
-  description: 'Search inventory items by query.',
-  annotations: { readOnlyHint: true },
+```ts
+export const browseTitlesTool = tool('uscode_browse_titles', {
+  title: 'uscode_browse_titles',
+  description: 'List the titles and appendices of the United States Code, or the next level down inside one: …',
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   input: z.object({
-    query: z.string().describe('Search terms'),
-    limit: z.number().int().min(1).max(100).default(10).describe('Max results (1–100)'),
+    unit: z.string().optional().describe('Unit to look into: …'),
+    limit: limitField(DEFAULT_ROWS, MAX_ROWS),
+    offset: offsetField(),
   }),
-  output: z.object({
-    items: z.array(z.object({
-      id: z.string().describe('Item ID'),
-      name: z.string().describe('Item name'),
-    })).describe('Matching items'),
-  }),
-  auth: ['inventory:read'],
-
-  async handler(input, ctx) {
-    const items = await findItems(input.query, input.limit);
-    ctx.log.info('Search completed', { query: input.query, count: items.length });
-    return { items };
+  output: z.object({ release: ReleaseSchema, /* … */ nextOffset: nextOffsetField() }),
+  enrichment: {
+    totalCount: z.number().int().describe('Units at this level, on all pages.'),
+    notice: z.string().optional().describe('What the list leaves out, or what to call next.'),
   },
-
-  // format() populates content[] — the markdown twin of structuredContent.
-  // Different clients read different surfaces (Claude Code → structuredContent,
-  // Claude Desktop → content[]); both must carry the same data.
-  // Enforced at lint time: every field in `output` must appear in the rendered text.
-  format: (result) => [{
-    type: 'text',
-    text: result.items.map(i => `**${i.id}**: ${i.name}`).join('\n'),
-  }],
-});
-```
-
-### Resource
-
-```ts
-import { resource, z } from '@cyanheads/mcp-ts-core';
-import { notFound } from '@cyanheads/mcp-ts-core/errors';
-
-export const itemData = resource('inventory://{itemId}', {
-  description: 'Fetch an inventory item by ID.',
-  params: z.object({ itemId: z.string().describe('Item identifier') }),
-  auth: ['inventory:read'],
-  async handler(params, ctx) {
-    const item = await ctx.state.get(`item/${params.itemId}`);
-    if (!item) throw notFound(`Item ${params.itemId} not found`, { itemId: params.itemId });
-    return item;
-  },
-});
-```
-
-### Prompt
-
-```ts
-import { prompt, z } from '@cyanheads/mcp-ts-core';
-
-export const reviewCode = prompt('review_code', {
-  description: 'Review code for issues and best practices.',
-  args: z.object({
-    code: z.string().describe('Code to review'),
-    language: z.string().optional().describe('Programming language'),
-  }),
-  generate: (args) => [
-    { role: 'user', content: { type: 'text', text: `Review this ${args.language ?? ''} code:\n${args.code}` } },
+  errors: [
+    {
+      reason: 'unit_not_found',
+      code: JsonRpcErrorCode.NotFound,
+      when: 'unit names nothing in the Code',
+      recovery: 'Name the title with a chapter ("42 U.S.C. ch. 21"), or call uscode_browse_titles with no unit to list titles and their keys.',
+    },
+    /* limit_too_large, index_building, index_unavailable: thrownBy 'service' */
   ],
+  async handler({ limit, offset, unit }, ctx) {
+    const page = { cap: MAX_ROWS, limit, offset };
+    const rows = clampLimit(page, 'uscode_browse_titles', ctx);
+    const index = await getIndexManager().acquire(ctx.signal);
+    // Reads after this are synchronous, so one answer comes from one release point.
+    /* … */
+  },
+  format: ({ children, release }) => [/* every field, then formatRelease(release) */],
 });
 ```
+
+Every tool's output starts with `release`, calls `acquire()` once, adds `staleNotices()`, composes its notices into one `ctx.enrich.notice()` call, and pages with `clampLimit` / `endPage`.
+
+### Service
+
+`src/index.ts` starts the index in `setup()` and stops it in `teardown()`; handlers reach it through the accessor:
+
+```ts
+setup(core) {
+  const { indexDir, refreshHours } = getServerConfig();
+  initIndexManager({ directory: indexDir, refreshHours, version: core.config.mcpServerVersion }).start();
+},
+async teardown() {
+  await getIndexManager().stop();
+},
+```
+
+`start()` returns at once and never rejects. The build runs in `index-build.worker.js`, which imports by relative path only.
 
 ### Server config
 
-```ts
-// src/config/server-config.ts — lazy-parsed, separate from framework config
-import { z } from '@cyanheads/mcp-ts-core';
-import { parseEnvConfig } from '@cyanheads/mcp-ts-core/config';
-
-const ServerConfigSchema = z.object({
-  apiKey: z.string().describe('External API key'),
-  maxResults: z.coerce.number().default(100),
-  verboseLogging: z.stringbool().default(false).describe('Enable verbose logging'),
-});
-
-let _config: z.infer<typeof ServerConfigSchema> | undefined;
-export function getServerConfig() {
-  _config ??= parseEnvConfig(ServerConfigSchema, {
-    apiKey: 'MY_API_KEY',
-    maxResults: 'MY_MAX_RESULTS',
-    verboseLogging: 'MY_VERBOSE_LOGGING',
-  });
-  return _config;
-}
-```
-
-`parseEnvConfig` maps Zod schema paths → env var names so errors name the variable (`MY_API_KEY`) not the path (`apiKey`). Throws `ConfigurationError`, which the framework prints as a clean startup banner when the call runs in `setup()`; a call at import, such as a module-scope `disabledTool()` gate, exits on the raw stack instead.
-
-For env booleans use `z.stringbool()`, never `z.coerce.boolean()` — `Boolean("false")` is `true`, so a coerced flag can't be disabled through the environment. `z.stringbool()` parses `true/false`, `1/0`, `yes/no`, `on/off`, `y/n`, and `enabled/disabled` (any case) and rejects anything else, so `=false` actually disables.
-
-### Server identity and instructions
-
-`createApp()` accepts optional identity fields forwarded to the SDK's `initialize` response and the server manifest (`/.well-known/mcp.json`):
+`src/config/server-config.ts` parses `USCODE_INDEX_DIR`, `USCODE_REFRESH_HOURS`, and `USCODE_CLAMP_LIMITS` lazily with `parseEnvConfig`, so an invalid value is reported by variable name. A blank value is unset:
 
 ```ts
-await createApp({
-  name: 'my-mcp-server',
-  title: 'My Server',                         // human-readable display name
-  websiteUrl: 'https://github.com/owner/repo', // canonical homepage URL
-  description: 'One-line description.',        // wins over MCP_SERVER_DESCRIPTION
-  icons: [{ src: 'https://example.com/icon.png', sizes: ['48x48'], mimeType: 'image/png' }],
-  instructions: 'Use shortcut alpha for the most common case.', // session-level context
-});
+refreshHours: z
+  .preprocess((value) => present(value) ?? 24, z.coerce.number().min(0).max(HOURS_PER_YEAR))
+  .describe('Hours between checks for a new release point. 0 never checks again.'),
+clampLimits: z
+  .preprocess((value) => present(value) ?? 'true', z.stringbool())
+  .describe('Whether a limit above the cap is reduced to it. When false it is rejected.'),
 ```
-
-`instructions` is optional server-level orientation, sent on every `initialize` as session-level context. Use it for deployment guidance (connection aliases, regional notes, scope hints) instead of repeating the same context across tool descriptions. Client adoption is uneven, but there's no downside when set.
-
-### Session posture and shutdown
-
-Two more `createApp()` options shape how the server runs rather than how it presents itself:
-
-```ts
-await createApp({
-  sessionMode: 'stateless',          // or { default: 'stateful', require: 'stateful' }
-  setup(core) { startMyWatcher(core.config); },
-  async teardown() { await stopMyWatcher(); },
-});
-```
-
-`sessionMode` declares the HTTP session posture in `src/` instead of leaving it to a deployment's `MCP_SESSION_MODE`, which still wins whenever it carries a meaningful value (an empty string and an unsubstituted `${…}` placeholder read as unset and fall through to the option). Add `require: 'stateful'` when a tool asks the caller for input mid-handler via `ctx.requestInput`: startup then fails with a `ConfigurationError` rather than serving a mode in which a 2025-era client can never answer the prompt. Stdio is never refused.
-
-`teardown(core)` is the `setup()` counterpart — release a watcher, socket, or non-`unref()`'d timer there. It runs after the transport stops and before the logger closes, on every shutdown path, and a signal-triggered shutdown then exits the process explicitly (0, or 1 if a step never settles within the framework's 10 s ceiling).
 
 ---
 
 ## Context
 
-Handlers receive a unified `ctx` object. Key properties:
+What the handlers here use:
 
 | Property | Description |
 |:---------|:------------|
-| `ctx.log` | Request-scoped logger — `.debug()`, `.info()`, `.notice()`, `.warning()`, `.error()`. Auto-correlates requestId, traceId, tenantId. Dual-sink: Pino **and** `notifications/message` to the client, so treat it as client-visible. |
-| `ctx.state` | Tenant-scoped KV — `.get(key)`, `.set(key, value, { ttl? })`, `.delete(key)`, `.getMany(keys)`, `.list(prefix, { cursor, limit })`. Accepts any JSON-serializable value; reads return its JSON form (a `Date` comes back as an ISO string). |
-| `ctx.requestInput` | Suspend and ask the caller for more input — `return ctx.requestInput({ inputRequests: { key: inputRequired.elicit({ message, requestedSchema }) } })`. Never returns; the handler is re-entered with the answers. Always present. |
-| `ctx.inputs` | The request's responses — `.accepted(key, schema)`, `.view(key)`, `.state()`, `.dropped` — limited to what the client declared (`elicitation` and its form/url modes, `sampling`, `roots`). Client-supplied: a consent gate trusts only a `ctx.state` record it stored when it asked, bound to the operation, caller, and target (see the `api-context` skill). |
-| `ctx.clientCapabilities` | What the client declared for this request, `undefined` when no view exists. Decides whether to ask for optional context (e.g. roots); never a reason to skip a consent prompt. |
-| `ctx.enrich` | Success-path agent context (empty-result notices, query echo, pagination totals) — `ctx.enrich(...)` or `.notice()` / `.total()` / `.echo()` / `.truncated()`. Reaches `structuredContent` and `content[]`; lands only when the definition declares an `enrichment` block (no-op otherwise). |
-| `ctx.content` | Non-text content blocks — `.image(data, mimeType)`, `.audio(data, mimeType)`, or `ctx.content(block)` for a raw block. Prepended to `content[]` after `format()`; never enters `structuredContent`. |
-| `ctx.signal` | `AbortSignal` for cancellation. |
-| `ctx.requestId` | Request ID — the one every log record of the call carries and its error envelope returns as `data.requestId`. |
-| `ctx.tenantId` | Tenant ID from JWT; `'default'` for stdio or HTTP with auth off. |
+| `ctx.log` | Request-scoped logger. Also sent to the client as `notifications/message`, so treat it as client-visible. |
+| `ctx.enrich` | Notices, `totalCount`, the effective query. Reaches both surfaces, and lands only when the tool declares an `enrichment` block. |
+| `ctx.fail` | Throws an entry of the tool's `errors[]` contract. |
+| `ctx.signal` | Passed to `acquire()`, so a cancelled call stops waiting for the index. |
+
+`ctx.state` and `ctx.requestInput` are unused: the server keeps nothing for a caller and never asks for input.
 
 ---
 
 ## Errors
 
-Handlers throw — the framework catches, classifies, and formats.
-
-**Recommended: typed error contract.** Declare `errors: [{ reason, code, when, recovery, retryable?, severity?, thrownBy? }]` on `tool()` / `resource()` to receive `ctx.fail(reason, …)` typed against the reason union. TypeScript catches typos at compile time, `data.reason` is auto-populated for observability, linter enforces conformance against the handler body. `recovery` is required (≥ 5 words, lint-validated) — the single source of truth for the agent's next move. The framework puts it on the wire whenever a failure carrying that `reason` arrives without a hint — a bare `ctx.fail('reason')` or a service throw with `data: { reason }` — as `data.recovery.hint`, mirrored into `content[]` text unless the message already contains it verbatim; override with an explicit `{ recovery: { hint: '...' } }` when dynamic runtime context matters. A declared `retryable` reaches the same failures the same way, as `data.retryable`, unless the throw sets its own. Every error envelope also carries `data.requestId`, the id the server's log records for that call carry, and `content[]` closes with `(reason … · request <id>)`. Mark an entry the service layer throws with `thrownBy: 'service'` so `error-contract-unthrown` skips it — lint-only metadata, nothing at runtime reads it. Baseline codes (`InternalError`, `ServiceUnavailable`, `Timeout`, `ValidationError`, `SerializationError`, `RequestCancelled`) bubble freely and don't need declaring.
+Handlers throw — the framework catches, classifies, and formats. Declare `errors[]` inline on each tool; `recovery` is what the caller does next, and `data.reason` is what it branches on.
 
 ```ts
-import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
-
-errors: [
-  { reason: 'no_match', code: JsonRpcErrorCode.NotFound,
-    when: 'No item matched the query',
-    recovery: 'Broaden the query or check the spelling and try again.' },
-],
-async handler(input, ctx) {
-  const item = await db.find(input.id);
-  if (!item) throw ctx.fail('no_match', `No item ${input.id}`);
-  return item;
+const index = await getIndexManager().acquire(ctx.signal);
+const target = readTarget(input, index);
+if (target.kind === 'refused') {
+  if (target.reason === 'target_unparsed') throw ctx.fail('target_unparsed', target.message);
+  /* … */
 }
 ```
 
-**Declare contracts inline on each tool.** The contract is part of the tool's public surface — one file should give the full picture. Don't extract a shared `errors[]` constant; per-tool repetition is the intended cost of locality.
-
-**Fallback (no contract entry fits):** throw via factories or plain `Error`.
-
-```ts
-// Error factories — explicit code
-import { notFound, serviceUnavailable } from '@cyanheads/mcp-ts-core/errors';
-throw notFound('Item not found', { itemId });
-throw serviceUnavailable('API unavailable', { url }, { cause: err });
-
-// Plain Error — framework auto-classifies from message patterns
-throw new Error('Item not found');           // → NotFound
-throw new Error('Invalid query format');     // → ValidationError
-
-// McpError — when no factory exists for the code
-import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
-throw new McpError(JsonRpcErrorCode.InitializationFailed, 'Connection failed', { pool: 'primary' });
-```
-
-See framework CLAUDE.md and the `api-errors` skill for the full auto-classification table, all available factories, and the contract reference.
+Errors thrown by shared modules and services (`limit_too_large`, `within_not_found`, `invalid_query`, `index_building`, `index_unavailable`) carry `data: { reason }` and are declared on each tool that can raise them with `thrownBy: 'service'`. A citation that does not resolve is a per-item `outcome` in `uscode_get_section`, not an error. No message names a filesystem path.
 
 ---
 
@@ -246,20 +140,57 @@ See framework CLAUDE.md and the `api-errors` skill for the full auto-classificat
 
 ```text
 src/
-  index.ts                              # createApp() entry point
-  config/
-    server-config.ts                    # Server-specific env vars (Zod schema)
-  services/
-    [domain]/
-      [domain]-service.ts               # Domain service (init/accessor pattern)
-      types.ts                          # Domain types
-  mcp-server/
-    tools/definitions/
-      [tool-name].tool.ts               # Tool definitions
-    resources/definitions/
-      [resource-name].resource.ts       # Resource definitions
-    prompts/definitions/
-      [prompt-name].prompt.ts           # Prompt definitions
+  index.ts                       # createApp(): tools, instructions, index start and stop
+  config/server-config.ts        # USCODE_* variables
+  mcp-server/tools/
+    definitions/*.tool.ts        # The four tools
+    shared/                      # limits, release block, scope inputs, unit rows
+  services/us-code/
+    index-manager.ts             # Lifecycle and acquire()
+    index-update.ts              # Page, download, build, checks, publication
+    index-builder.ts             # Zip to SQLite; schema.ts holds the DDL and SCHEMA_VERSION
+    us-code-index.ts             # Read-only queries
+    citation/                    # Parsing, resolving, formatting citations
+    uslm/                        # Reading OLRC's XML into units, text, notes, references
+tests/
+  config/ services/ tools/       # Unit project
+  fuzz/ smoke/ integration/      # One project each
+  helpers/                       # Index builds, tool calls, server processes
+  fixtures/                      # uslm/, olrc/, citation/
+skills/us-code-guide/            # Published skill
+docs/design.md                   # Behavior and decisions; docs/tree.md is generated
+```
+
+A change to the schema bumps `SCHEMA_VERSION`: the index is rebuilt, never migrated.
+
+---
+
+## Tests
+
+| Command | Runs |
+|:--------|:-----|
+| `bun run test` | Vitest on Bun |
+| `node node_modules/vitest/vitest.mjs run` | The same suite on Node |
+| `bun run test --project unit` | One project: `unit`, `smoke`, `integration`, `fuzz` |
+
+Run both runtimes for anything that touches SQLite, files, workers, or processes. `integration` runs the built `dist/`, so `bun run rebuild` first. No test reaches the network.
+
+`tests/fixtures/olrc/**` and `tests/fixtures/uslm/**` are marked `-text` and must stay byte for byte: never reformat them or change their line endings. `olrc/` holds OLRC's download page as published, plus two edited copies for the failure cases; `uslm/` holds cuts of the published XML. Expected values are literals read from those files.
+
+A tool test serves a real index of the fixtures and calls through `tests/helpers/tool-calls.ts`, which also checks that `content[]` holds every value of `structuredContent`:
+
+```ts
+serveIndex(() => packFixtures());
+
+it('has every title', async () => {
+  const { data } = await call(browseTitlesTool, {});
+  expect(data.children[0]?.citation).toBe('Title 1');
+});
+
+it('refuses a unit that is not there', async () => {
+  const { data } = await fail(browseTitlesTool, { unit: 'Title 99' });
+  expect(data.reason).toBe('unit_not_found');
+});
 ```
 
 ---
@@ -268,10 +199,10 @@ src/
 
 | What | Convention | Example |
 |:-----|:-----------|:--------|
-| Files | kebab-case with suffix | `search-docs.tool.ts` |
-| Tool/resource/prompt names | snake_case | `search_docs` |
-| Directories | kebab-case | `src/services/doc-search/` |
-| Descriptions | Single string or template literal, no `+` concatenation | `'Search items by query and filter.'` |
+| Files | kebab-case with suffix | `search-sections.tool.ts` |
+| Tool names | `uscode_` + verb and noun, snake_case | `uscode_search_sections` |
+| Directories | kebab-case | `src/services/us-code/` |
+| Descriptions | Single string or template literal, no `+` concatenation | `'Find where the Code cites a section.'` |
 
 ---
 
@@ -282,7 +213,7 @@ Two skill trees live at the project root, written for different readers:
 | Tree | For | Written by |
 |:-----|:----|:-----------|
 | `framework-skills/` | The agent developing this server — framework skills (`metadata.audience: external`) plus any development-time skills of the server's own | `init` and the `maintenance` sync (framework skills); you (your own) |
-| `skills/` | The agents that install the server and call its tools — tool chains, identifier sources, gates | You, deliberately, with the `add-skill` skill. Absent by default; usually none is needed |
+| `skills/` | The agents that install the server and call its tools — tool chains, identifier sources, gates. This server publishes `us-code-guide` | You, deliberately, with the `add-skill` skill |
 
 Development skills are modular instructions. Read them directly when a task matches — e.g., `framework-skills/add-tool/SKILL.md` when adding a tool. `bun run list-skills` prints the full registry. Their directory is deliberately not `skills/`: Claude Code and Codex auto-load a plugin's root `skills/`, so a server that ships `.claude-plugin/` or `.codex-plugin/` would hand them to every agent that installs it.
 
@@ -354,11 +285,14 @@ When you complete a skill's checklist, check the boxes and add a completion time
 | `bun run format` | Auto-fix formatting (safe fixes only) |
 | `bun run format:unsafe` | Also apply Biome's unsafe autofixes — review the diff; they can change behavior |
 | `bun run test` | Run tests (Vitest — use `bun run test`, not `bun test`) |
+| `bun run test:coverage` | Run tests with coverage |
 | `bun run start:stdio` | Production mode (stdio) |
 | `bun run start:http` | Production mode (HTTP) |
 | `bun run changelog:build` | Regenerate `CHANGELOG.md` from `changelog/*.md` |
 | `bun run changelog:check` | Verify `CHANGELOG.md` is in sync (used by devcheck) |
 | `bun run bundle` | Build, pack, and clean a `.mcpb` for one-click Claude Desktop install |
+| `bun run release:github` | Create the GitHub Release for the current version |
+| `bun run publish-mcp` | Publish `server.json` to the MCP Registry |
 
 **CI is one file.** `.github/workflows/codeql.yml` (scaffolded) is the only GitHub Actions workflow: CodeQL is GitHub-owned end to end, and the file runs only while the repo's CodeQL *default setup* is turned off. Verification — `devcheck`, tests, the release gates — runs locally; don't add a workflow that re-runs it.
 
@@ -414,31 +348,28 @@ Publish to npm, the MCP Registry, GHCR, and GitHub Releases with the `.mcpb` bun
 ```ts
 // Framework — z is re-exported, no separate zod import needed
 import { tool, z } from '@cyanheads/mcp-ts-core';
-import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
+import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 
-// Server's own code — via path alias
-import { getMyService } from '@/services/my-domain/my-service.js';
+// src/ imports its own code by relative path
+import { getIndexManager } from '../../../services/us-code/index-manager.js';
+
+// tests/ reach src/ through the @/ alias
+import { getSectionTool } from '@/mcp-server/tools/definitions/get-section.tool.js';
 ```
 
 ---
 
 ## Checklist
 
-- [ ] Zod schemas: all fields have `.describe()`, only JSON-Schema-serializable types (no `z.custom()`, `z.date()`, `z.bigint()`, `z.symbol()`, `z.void()`, `z.map()`, `z.set()`, `z.function()`, `z.nan()`; no `.transform()` in `output`, though one in `input` lists as its input type)
-- [ ] Optional nested objects: handler guards for empty inner values from form-based clients (`if (input.obj?.field && ...)`, not just `if (input.obj)`). When regex/length constraints matter, use `z.union([z.literal(''), z.string().regex(...).describe(...)])` — literal variants are exempt from `describe-on-fields`.
+- [ ] Zod schemas: all fields have `.describe()`, only JSON-Schema-serializable types
+- [ ] Optional text inputs treat a blank value as unset
 - [ ] JSDoc `@fileoverview` + `@module` on every file
-- [ ] `ctx.log` for logging, `ctx.state` for storage
-- [ ] Handlers throw on failure — error factories or plain `Error`, no try/catch
-- [ ] `format()` renders all data the LLM needs — different clients forward different surfaces (Claude Code → `structuredContent`, Claude Desktop → `content[]`); both must carry the same data
-- [ ] If wrapping external API: raw/domain/output schemas reviewed against real upstream sparsity/nullability before finalizing required vs optional fields
-- [ ] If wrapping external API: normalization and `format()` preserve uncertainty; do not fabricate facts from missing upstream data
-- [ ] If wrapping external API: tests include at least one sparse payload case with omitted upstream fields
-- [ ] Registered in `createApp()` arrays (directly or via barrel exports)
-- [ ] Tests use `createMockContext()` from `@cyanheads/mcp-ts-core/testing`
-- [ ] `plugin.json` + `mcp.json` (Agent Plugins 1.0.0 — read by Codex, GitHub Copilot, VS Code, Kiro) populated — `plugin.json` `name` = the unscoped repo name (lowercase `a-z`, `0-9`, `-`, `.` only); `version`, `description`, `author`, `homepage`, `repository`, `license`, `keywords` from `package.json`; no other top-level field, `extensions` included. `mcp.json` holds one `"type": "stdio"` entry keyed by the unscoped name, `npx -y <full package name>`, and the same fixed `env` as `.codex-plugin/mcp.json`. Neither file carries a user-supplied variable (no `""`, no `${…}` besides `${PLUGIN_ROOT}`/`${PLUGIN_DATA}`): keys reach Codex through `.codex-plugin/mcp.json` `env_vars`, which works only while `.codex-plugin/plugin.json` keeps `"mcpServers": "./.codex-plugin/mcp.json"`
-- [ ] `.codex-plugin/plugin.json` populated — `name`, `version`, `description`, `repository`, `license` from `package.json`; `interface.displayName` = the unscoped repo name (never the npm scope — `lint:packaging` enforces this); `interface.shortDescription` from `package.json` description
-- [ ] `.codex-plugin/mcp.json` updated — server name key is the unscoped repo name; every user-supplied variable (API key, contact email, instance URL) is listed in `env_vars` so Codex forwards it from the user's environment. Never write `"KEY": ""` into `env` — an empty value replaces the user's exported key and is read as unset
-- [ ] `.claude-plugin/plugin.json` populated — `name`, `version`, `description`, `author`, `repository`, `license`, `keywords` from `package.json`; inline `mcpServers` entry keyed by the unscoped repo name. Every user-supplied variable is declared under `userConfig` (`type`, `title`, `description`; `sensitive: true` for keys and tokens; `required: true` or `default: ""`) and referenced from `env` as `"KEY": "${user_config.<option>}"` — mirror the `user_config` block in `manifest.json`. Never write `"KEY": ""` into `env`
+- [ ] Handlers throw, with a declared `reason`; no `try/catch`
+- [ ] `format()` renders every output field
+- [ ] Upstream absence stays absent; a fixture covers the sparse case
+- [ ] Parsing of caller input stays linear in its length (fuzz tests)
+- [ ] A new env var is in `server.json` (both entries), `manifest.json` (`mcp_config.env` and `user_config`), `.claude-plugin/plugin.json` (`userConfig` and `env`), `.codex-plugin/mcp.json` (`env_vars`), `.env.example`, and the README
+- [ ] `plugin.json`, `mcp.json`, and the other plugin manifests hold fixed values only, never `""`
 - [ ] Any new root dev path has a root-anchored line in `.mcpbignore`; `bun run bundle` and `lint:packaging` pass
-- [ ] If the server publishes a skill in root `skills/`: `lint:packaging` passes, and `field-test` verified every gate and identifier claim in it against live tool behavior
-- [ ] `npm run devcheck` passes
+- [ ] Changed tool behavior is reflected in `docs/design.md`, the README, and `skills/us-code-guide`
+- [ ] `bun run devcheck` passes

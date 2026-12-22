@@ -39,14 +39,14 @@
     "index_dir": {
       "type": "string",
       "title": "Index directory",
-      "description": "Directory that holds the index, about 700 MB. Processes may share it. Use a local disk. Leave blank for the cache directory of the user.",
+      "description": "Directory that holds the index, about 670 MB. Processes may share it. Use a local disk. Leave blank for the cache directory of the user.",
       "required": false,
       "default": ""
     },
     "refresh_hours": {
       "type": "number",
       "title": "Hours between checks",
-      "description": "Hours between checks for a new release point of the Code. 0 builds a missing index and never checks again.",
+      "description": "Whole hours between checks for a new release point of the Code. 0 builds a missing index and never checks again.",
       "required": false,
       "default": 24,
       "min": 0,
