@@ -1,6 +1,6 @@
 /**
- * @fileoverview Tests for composing characters. Putting combining marks in order takes a runtime
- * the square of their number, so what reaches it is looked at as well as what comes back.
+ * @fileoverview Tests for composing characters: what comes back, and that every caller's text is
+ * composed within the limit of marks on one letter.
  * @module tests/services/us-code/compose-text.test
  */
 
@@ -40,7 +40,7 @@ describe('a text of a caller', () => {
   it.each([
     ['a search query', (text: string) => translateQuery(text, words)],
     ['a citation', (text: string) => parseCitation(text)],
-  ])('is never composed with a longer run of marks: %s', (_what, read) => {
+  ])('is composed within that limit: %s', (_what, read) => {
     const normalize = vi.spyOn(String.prototype, 'normalize');
     read(`harbor a${PAIR.repeat(5000)}`);
     const composed = normalize.mock.contexts.map(String);

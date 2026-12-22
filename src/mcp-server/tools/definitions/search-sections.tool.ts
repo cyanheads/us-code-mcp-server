@@ -32,7 +32,7 @@ import {
 } from '../shared/unit-summary.js';
 
 const DEFAULT_ROWS = 10;
-/** Marking the matches in long texts is most of what a large page costs, on the main thread. */
+/** Fewer than the other lists return, since the whole text of every hit is read for its snippet. */
 const MAX_ROWS = 500;
 
 const CORPORA = ['text', 'notes', 'names'] as const satisfies readonly SearchCorpus[];

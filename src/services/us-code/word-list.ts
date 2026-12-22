@@ -24,7 +24,7 @@ export interface WordList {
   termsForPrefix(prefix: string): readonly PrefixTerm[];
 }
 
-/** Up to this many stems, a prefix is written out as its words. FTS5 ranks slowly with hundreds. */
+/** Up to this many stems, a prefix is written out as its words. */
 const FEW_STEMS = 20;
 /** No word holds the last code point, and text compares by its UTF-8 bytes. */
 const LAST = '\u{10ffff}';

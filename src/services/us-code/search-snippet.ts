@@ -1,8 +1,6 @@
 /**
- * @fileoverview Chooses the words shown with a search hit. FTS5's own `snippet()` weighs each match
- * in a row against every other one, which takes minutes for a page of long notes and a query of
- * common words. `highlight()` marks the same matches in one pass, and this reads its result in
- * another.
+ * @fileoverview Chooses the words shown with a search hit. FTS5's `highlight()` marks the matches in
+ * the text, and this reads its result once.
  * @module services/us-code/search-snippet
  */
 

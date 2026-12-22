@@ -4,10 +4,7 @@
  * @module services/us-code/compose-text
  */
 
-/**
- * More marks on one letter than any language writes: the limit of Unicode's Stream-Safe Text
- * Format. Putting marks in order takes a runtime the square of their number.
- */
+/** The limit of Unicode's Stream-Safe Text Format is 30 marks, more than any language writes. */
 const LONG_RUN_OF_MARKS = /(\p{M}{30})\p{M}+/gu;
 
 /** The text in NFC, without the marks after the thirtieth on one letter. */

@@ -390,7 +390,6 @@ describe('search', () => {
     onTestFinished(() => prepare.mockRestore());
     expect(search(['amendments', 'effectiveDate'])).toEqual([2, 2]);
     expect(search(['codification', 'amendments', 'shortTitle'])).toEqual([1, 1]);
-    // More than SQLite takes as parameters of one statement.
     expect(search([...Array(300_000).fill('codification'), 'amendments'])).toEqual([1, 1]);
     expect(prepare).not.toHaveBeenCalled();
   });

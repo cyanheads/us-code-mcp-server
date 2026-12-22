@@ -263,7 +263,7 @@ describe('the scan', () => {
       const text = opening + run(piece, size);
       return countWork(() => read(text));
     };
-    // Four times the text takes four times the work. Quadratic work would take sixteen times.
+    // Four times the text takes four times the work.
     expect(work(length * 4) / work(length)).toBeLessThan(4.4);
   });
 

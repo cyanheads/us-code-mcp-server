@@ -40,16 +40,12 @@ const OPERATORS: ReadonlySet<string> = new Set(['AND', 'NOT', 'OR']);
 const PIECE = /(-?)(?:"([^"]*)"(\*?)|([^\s"]+)|")/gu;
 
 /**
- * Most different terms in a query, and most of them with a `*`. A search answers on the main thread,
- * and FTS5 weighs every hit against every term: 50 common words joined with OR take 2 to 4 s of CPU
- * on the whole Code, 4,000 take 45.
+ * Most different terms in a query, and most of them with a `*`. FTS5 weighs every hit against every
+ * term, so these and the words below bound what one search costs.
  */
 const MAX_TERMS = 50;
 const MAX_PREFIXES = 10;
-/**
- * Most words in all terms together. A phrase of 600 common words takes 6 s, one of 4,000 takes 80.
- * A prefix counts as the words it is written out as: `dis*` alone is 111.
- */
+/** Most words in all terms together. A prefix counts as the words it is written out as. */
 const MAX_WORDS = 100;
 /** Fewest characters in front of a `*`. Shorter ones match most of the Code. */
 const MIN_PREFIX_LENGTH = 3;

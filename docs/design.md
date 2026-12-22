@@ -80,7 +80,7 @@ export const ReleaseSchema = z.object({
 
 | Tool | Default | Cap | Full page on real data |
 |:--|:--|:--|:--|
-| `uscode_search_sections` | 10 | 500 | about 0.3 MB of JSON (606 bytes a row). Lower than the others because marking the matches in long texts takes seconds of CPU |
+| `uscode_search_sections` | 10 | 500 | about 0.3 MB of JSON (606 bytes a row). Lower than the others because the whole text of every hit is read for its snippet |
 | `uscode_find_references` | 25 | 1,500 | 1.13 MB for the most-cited recent law (753 bytes a row) |
 | `uscode_browse_titles` | 100 | 500 | 126 KB for the largest unit (2 U.S.C. chapter 4, 354 children) |
 
@@ -267,9 +267,9 @@ z.object({
 
 **Query translation** (`search-query.ts`, over the word list of the index): normalize quotes and dashes, split into terms, quote every term for FTS5 so no caller character reaches the FTS grammar, and join with AND. An upper-case `AND` is dropped, and an upper-case `NOT` before a term is a minus. An upper-case `OR` joins only two terms that both stand right beside it, so `clean air OR water` is `"clean" AND ("air" OR "water")`, and in `clean -air OR water` it joins nothing. Every `-term` is collected and excluded from the whole query: `(…) NOT ("x" OR "y")`. `1395w-4` becomes the phrase `"1395w 4"`. The star of a phrase counts on either side of its closing mark: `"tax fra*"` is `"tax fra"*`. `effectiveQuery` gives the same query when it is sent again.
 
-A trailing `*` needs three characters before it. The search indexes hold stems (`regul` for "regulation"), so a prefix is looked up in the `words` table: up to 20 stems, it becomes one word for each; above that, FTS5's own prefix match on the stems, or on each longer start where the prefix would be stemmed itself (`dis*` to `di`) or would reach a word that starts otherwise (`mai*` and "may", stored as `mai`). The result is the same set of texts as every word written out, and `con*` takes 0.1 s instead of 1 s.
+A trailing `*` needs three characters before it. The search indexes hold stems (`regul` for "regulation"), so a prefix is looked up in the `words` table: up to 20 stems, it becomes one word for each; above that, FTS5's own prefix match on the stems, or on each longer start where the prefix would be stemmed itself (`dis*` to `di`) or would reach a word that starts otherwise (`mai*` and "may", stored as `mai`). The result is the same set of texts as every word written out.
 
-One search takes at most 50 different terms, 10 of them with a `*`, and 100 words, where those in phrases count and a prefix counts as the words it is written out as (111 for `dis*`, 1 for `con*`). FTS5 weighs every hit against every term on the main thread, and `highlight()` copies its result at each match: the most expensive searches these caps let through take 2 to 4 s of CPU, 4,000 words joined with OR take 45, and one phrase of 4,000 takes 80. Too many terms or words, too short a prefix, only exclusions, or no indexable character throw `invalid_query`, each with its own message.
+One search takes at most 50 different terms, 10 of them with a `*`, and 100 words, where those in phrases count and a prefix counts as the words it is written out as (111 for `dis*`, 1 for `con*`). FTS5 weighs every hit against every term on the main thread, and with these caps and 500 rows a search of nothing but the most common words takes 2 to 4 s. Too many terms or words, too short a prefix, only exclusions, or no indexable character throw `invalid_query`, each with its own message.
 
 **Notices** (joined into one string):
 
@@ -373,7 +373,7 @@ Two pure modules plus a small reader interface, all under `src/services/us-code/
 
 ### Normalization
 
-1. NFC, with at most 30 combining marks on one letter: putting them in order takes the square of their number, and no language writes more. Every space character (U+00A0, U+2000 to U+200B, U+202F) becomes one space.
+1. NFC, with at most 30 combining marks on one letter, the limit of Unicode's Stream-Safe Text Format. Every space character (U+00A0, U+2000 to U+200B, U+202F) becomes one space.
 2. `-`, U+2010 to U+2015, and U+2212 become `–`, the form OLRC's identifiers use.
 3. Quotation marks are dropped. Trailing `,`, `;`, and sentence periods are dropped, and so are parentheses around a whole citation.
 4. Set aside, and reported in guidance: `et seq.` (also `ff.`), a trailing `note` (also `nt.`), and a trailing edition. An edition is a parenthetical after a space that holds a year from 1925 to 2099, `ed.`, `Supp.` with a number, or `West`, and cites no section: `(2018)`, `(2018 ed.)`, `(2018 & Supp. IV 2022)`, `(West 2020)`.
@@ -383,7 +383,7 @@ A parenthetical is a name when it holds a word of three letters or more that is 
 
 A parenthetical that can mean another provision is never set aside, as an edition or as a name, because the answer would then be the wrong provision under `found`. The citation is refused, and guidance quotes the parenthetical. That covers more of the citation (`(and 1983)`, `(through 1988)`: section numbers from 1925 to 2099 look like years), the provision's other address (`(now § 252)`, `(recodified at 1002)`, `(was 43)`), and the Internal Revenue Code of 1939, whose section numbers are not those of title 26. The Code of 1954 is the one that was renamed in 1986, so both of those years are title 26.
 
-At most 300 characters are set aside from one citation. Each provision of a list is answered with them, so a longer text would come back up to 200 times. A citation with more is refused.
+At most 300 characters are set aside from one citation, because each provision of a list is answered with them. A citation with more is refused.
 
 ### Precedence
 
@@ -660,7 +660,7 @@ Raise `SCHEMA_VERSION` for any change to what a build writes, parser fixes inclu
 
 `laws` holds one row per distinct provision at a place. `uscode_find_references` groups them by unit, place, and note and keeps the row with the lowest `at` among those with a provision, or among all when none has one; with a section it first keeps rows where `sections` contains `,<n>,`.
 
-Search selects the page of rowids by `bm25(fts, 4.0, 1.0)` (`bm25(name_fts)` for names), ties broken by rowid, and only then reads the texts of that page, in one more scan filtered by those rowids. `highlight()` marks the matches, and `search-snippet.ts` picks up to 32 words around the first place with the most different words, starting at a sentence when one begins close by. SQLite's own `snippet()` compares every match in a row with every other, and joining the page to the FTS table by rowid opens the query again for each row: together they took 300 s of CPU for 1,500 long notes and 50 common words. Counting is a separate query.
+Search selects the page of rowids by `bm25(fts, 4.0, 1.0)` (`bm25(name_fts)` for names), ties broken by rowid, and only then reads the texts of that page, in one more scan filtered by those rowids. `highlight()` marks the matches, and `search-snippet.ts` picks up to 32 words around the first place with the most different words, starting at a sentence when one begins close by. SQLite's own `snippet()` is not used, and the page is not joined to the FTS table by rowid, so that each text is read once and the query is opened once. Counting is a separate query.
 
 Building opens the file with `defensive: false`, since SQLite otherwise ignores `journal_mode=OFF`, and uses `page_size=8192`, `journal_mode=OFF`, `synchronous=OFF`, `cache_size=-65536`, `temp_store=MEMORY`, `locking_mode=EXCLUSIVE`, and one transaction per file. Each index is created by its own statement, because a worker can only stop between two. Readers open with `readOnly: true`.
 
@@ -948,9 +948,9 @@ Checked against the XML and the live site.
 | Repealing laws are read from placeholder headings | For most repeals nothing else names the law, so a law's effects would be listed without them |
 | Tool names carry a noun: `search_sections`, `browse_titles` | Renaming a tool after release breaks every client |
 | Citations read from wording are indexed and labelled | OLRC links 1.4% of title 26's own citations. A links-only list would read as complete and be badly wrong. The label lets a caller keep only OLRC's links |
-| Full index before serving, no title-by-title start | Partial counts mislead, and the build is 20 s |
+| Full index before serving, no title-by-title start | Partial counts mislead, and the build takes well under a minute |
 | Calls wait up to 25 s for a missing index | An agent cannot sleep, so the server's wait does it. 25 s fits inside common 60 s client timeouts |
-| Whole rebuild for each release point | 109 MB and 20 s every week or two, against in-place edits that can leave two points mixed |
+| Whole rebuild for each release point | 109 MB and well under a minute every week or two, against in-place edits that can leave two points mixed |
 | New file per release point and a renamed pointer | Readers never see a half-built index, and the old file outlives its last reader by a minute |
 | A SQLite write lock as the build lock | The system releases it when a process dies, on every platform, with no heartbeat |
 | Own store on `node:sqlite` | See Storage. One built-in driver, no native install |

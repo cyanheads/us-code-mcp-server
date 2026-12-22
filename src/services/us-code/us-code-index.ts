@@ -149,8 +149,8 @@ function excerpt(text: string, at: number): string {
 }
 
 /**
- * Texts of the rows in `hits` with the matches marked. The plus sign keeps FTS5 from opening the
- * whole query again for each row, which makes a page cost the product of its rows and terms.
+ * Texts of the rows in `hits` with the matches marked. The plus sign makes FTS5 read all rows in
+ * one scan, where it would otherwise open the query for each.
  */
 const markedTexts = (table: 'note_fts' | 'text_fts'): string =>
   `SELECT rowid AS id, highlight(${table}, 1, '${HIT_START}', '${HIT_END}') AS marked FROM ${table} WHERE ${table} MATCH ? AND +rowid IN (SELECT id FROM hits)`;

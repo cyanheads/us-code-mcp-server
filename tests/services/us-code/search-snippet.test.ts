@@ -98,7 +98,6 @@ describe('a snippet', () => {
   });
 
   it('is found in one pass over a text that is all hits', () => {
-    // Comparing each hit with every other would take minutes here, and the test would time out.
     const text = `${'«the» «of» '.repeat(200_000)}«end»`;
     expect(countWords(snippetOf(text))).toBe(32);
   });
