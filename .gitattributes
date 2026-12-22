@@ -11,6 +11,10 @@
 *.mcpb binary
 *.sqlite binary
 
+# Published files, kept byte for byte
+tests/fixtures/olrc/** -text linguist-vendored
+tests/fixtures/uslm/** -text linguist-vendored
+
 # Machine-generated files - collapse in PR diffs, exclude from language stats
 bun.lock linguist-generated
 CHANGELOG.md linguist-generated
