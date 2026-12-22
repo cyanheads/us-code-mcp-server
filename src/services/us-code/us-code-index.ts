@@ -15,7 +15,7 @@ import { isSectionNumber, sortKey } from './citation/section-number.js';
 import type { SectionRecord } from './citation/section-table.js';
 import { sourceUrl } from './citation/source-url.js';
 import { childIndices, type OutlineEntry, subdivisionKeys } from './citation/subdivision.js';
-import { LAW_PLACE, SCHEMA_VERSION } from './schema.js';
+import { LAW_PLACE, REFERENCE_BASIS, SCHEMA_VERSION } from './schema.js';
 import { chooseSnippet, HIT_END, HIT_START } from './search-snippet.js';
 import type {
   ContextLevel,
@@ -93,7 +93,8 @@ const SNIPPET_BEFORE = 120;
 const SNIPPET_AFTER = 160;
 
 /** Order of places inside one unit: the way they are printed. */
-const PLACE_ORDER = `CASE place WHEN ${LAW_PLACE.heading} THEN 0 WHEN ${LAW_PLACE.text} THEN 1 WHEN ${LAW_PLACE.sourceCredit} THEN 2 ELSE 3 END`;
+const placeOrder = (column: string): string =>
+  `CASE ${column} WHEN ${LAW_PLACE.heading} THEN 0 WHEN ${LAW_PLACE.text} THEN 1 WHEN ${LAW_PLACE.sourceCredit} THEN 2 ELSE 3 END`;
 const PLACE_CODES = {
   heading: LAW_PLACE.heading,
   note: LAW_PLACE.note,
@@ -562,7 +563,7 @@ export class UsCodeIndex implements CitationLookup, WordList {
     }
     const links = this.#all<{ num: string; path: string; title: string }>(
       `SELECT r.title, r.num, r.path FROM notes n
-       JOIN refs r INDEXED BY refs_note_links ON r.note = n.id AND r.basis = 0
+       JOIN refs r INDEXED BY refs_note_links ON r.note = n.id AND r.basis = ${REFERENCE_BASIS.link}
        WHERE n.unit = ? AND n.topic IN (${DISPOSITION_TOPICS}) ORDER BY n.id, r.at`,
       unitId,
     );
@@ -600,41 +601,34 @@ export class UsCodeIndex implements CitationLookup, WordList {
     }
   }
 
-  #searchText({ match, within }: SearchRequest, { limit, offset }: PageRequest): SearchHit[] {
-    const scope = between('rowid', within, unitRange);
+  #searchText(request: SearchRequest, { limit, offset }: PageRequest): SearchHit[] {
+    const source = searchSource('text', request);
     return this.#all<{ id: number; marked: string }>(
       `WITH hits AS MATERIALIZED (
-         SELECT rowid AS id, bm25(text_fts, 4.0, 1.0) AS score FROM text_fts
-         WHERE text_fts MATCH ?${scope.sql} ORDER BY score, rowid LIMIT ? OFFSET ?)
+         SELECT rowid AS id, bm25(text_fts, 4.0, 1.0) AS score ${source.sql}
+         ORDER BY score, rowid LIMIT ? OFFSET ?)
        SELECT id, marked FROM hits JOIN (${markedTexts('text_fts')}) USING (id)
        ORDER BY hits.score, id`,
-      match,
-      ...scope.values,
+      ...source.values,
       limit,
       offset,
-      match,
+      request.match,
     ).map(({ id, marked }) => ({ unit: this.#summaryOf(id), ...snippetOf(marked) }));
   }
 
-  #searchNotes(
-    { match, noteTopics, within }: SearchRequest,
-    { limit, offset }: PageRequest,
-  ): SearchHit[] {
-    const scope = between('f.rowid', within, noteRange);
-    const topics = topicCondition(noteTopics);
+  #searchNotes(request: SearchRequest, { limit, offset }: PageRequest): SearchHit[] {
+    const source = searchSource('notes', request);
     return this.#all<Omit<NoteRow, 'characters' | 'grp'> & { marked: string; unit: number }>(
       `WITH hits AS MATERIALIZED (
-         SELECT f.rowid AS id, bm25(note_fts, 4.0, 1.0) AS score FROM note_fts f${topics.sql && ' CROSS JOIN notes n ON n.id = f.rowid'}
-         WHERE note_fts MATCH ?${scope.sql}${topics.sql} ORDER BY score, f.rowid LIMIT ? OFFSET ?)
+         SELECT f.rowid AS id, bm25(note_fts, 4.0, 1.0) AS score ${source.sql}
+         ORDER BY score, f.rowid LIMIT ? OFFSET ?)
        SELECT id, n.unit, n.number, n.topic, n.heading, marked
        FROM hits JOIN (${markedTexts('note_fts')}) USING (id) JOIN notes n USING (id)
        ORDER BY hits.score, id`,
-      match,
-      ...scope.values,
-      ...topics.values,
+      ...source.values,
       limit,
       offset,
-      match,
+      request.match,
     ).map(({ marked, unit, ...note }) => ({
       unit: this.#summaryOf(unit),
       note: noteReference(note),
@@ -642,8 +636,8 @@ export class UsCodeIndex implements CitationLookup, WordList {
     }));
   }
 
-  #searchNames({ match, within }: SearchRequest, { limit, offset }: PageRequest): SearchHit[] {
-    const scope = between('n.unit', within, unitRange);
+  #searchNames(request: SearchRequest, { limit, offset }: PageRequest): SearchHit[] {
+    const source = searchSource('names', request);
     return this.#all<{
       heading: string | null;
       law: string | null;
@@ -653,13 +647,12 @@ export class UsCodeIndex implements CitationLookup, WordList {
       unit: number;
     }>(
       `WITH hits AS MATERIALIZED (
-         SELECT f.rowid AS id, bm25(name_fts) AS score FROM name_fts f${scope.sql && ' CROSS JOIN names n ON n.id = f.rowid'}
-         WHERE name_fts MATCH ?${scope.sql} ORDER BY score, f.rowid LIMIT ? OFFSET ?)
+         SELECT f.rowid AS id, bm25(name_fts) AS score ${source.sql}
+         ORDER BY score, f.rowid LIMIT ? OFFSET ?)
        SELECT m.name, m.law, m.unit, o.number, o.topic, o.heading
        FROM hits CROSS JOIN names m ON m.id = hits.id LEFT JOIN notes o ON o.id = m.note
        ORDER BY hits.score, hits.id`,
-      match,
-      ...scope.values,
+      ...source.values,
       limit,
       offset,
     ).map(({ heading, law, name, number, topic, unit }) => ({
@@ -671,35 +664,9 @@ export class UsCodeIndex implements CitationLookup, WordList {
   }
 
   /** Exact number of hits. */
-  searchCount(corpus: SearchCorpus, { match, noteTopics, within }: SearchRequest): number {
-    switch (corpus) {
-      case 'text': {
-        const scope = between('rowid', within, unitRange);
-        return this.#count(
-          `SELECT count(*) AS total FROM text_fts WHERE text_fts MATCH ?${scope.sql}`,
-          match,
-          ...scope.values,
-        );
-      }
-      case 'notes': {
-        const scope = between('f.rowid', within, noteRange);
-        const topics = topicCondition(noteTopics);
-        return this.#count(
-          `SELECT count(*) AS total FROM note_fts f${topics.sql && ' CROSS JOIN notes n ON n.id = f.rowid'} WHERE note_fts MATCH ?${scope.sql}${topics.sql}`,
-          match,
-          ...scope.values,
-          ...topics.values,
-        );
-      }
-      case 'names': {
-        const scope = between('n.unit', within, unitRange);
-        return this.#count(
-          `SELECT count(*) AS total FROM name_fts f${scope.sql && ' CROSS JOIN names n ON n.id = f.rowid'} WHERE name_fts MATCH ?${scope.sql}`,
-          match,
-          ...scope.values,
-        );
-      }
-    }
+  searchCount(corpus: SearchCorpus, request: SearchRequest): number {
+    const { sql, values } = searchSource(corpus, request);
+    return this.#count(`SELECT count(*) AS total ${sql}`, ...values);
   }
 
   /* ---------------------------------- References --------------------------------- */
@@ -743,7 +710,7 @@ export class UsCodeIndex implements CitationLookup, WordList {
     ).map(({ at, basis, from_path, heading, note, number, path, topic, unit }) => ({
       unit: this.#summaryOf(unit),
       foundIn: note === null ? 'text' : 'note',
-      basis: basis === 0 ? 'link' : 'wording',
+      basis: basis === REFERENCE_BASIS.link ? 'link' : 'wording',
       cites: `${formatSection(target.title, target.sectionNumber)}${formatPath(path)}`,
       snippet: excerpt(readText(note === null ? 'text' : 'note', note ?? unit), at),
       ...(from_path && { subdivision: formatPath(from_path.replace(/~\d+/g, '')) }),
@@ -809,9 +776,9 @@ export class UsCodeIndex implements CitationLookup, WordList {
            min(iif(l.provision IS NULL, ${AFTER_ANY_TEXT}, 0) + l.at)
          FROM laws l CROSS JOIN units u ON u.id = l.unit WHERE ${sql}
          GROUP BY l.unit, l.place, l.note
-         ORDER BY l.unit, ${PLACE_ORDER.replace('place', 'l.place')}, l.note LIMIT ? OFFSET ?)
+         ORDER BY l.unit, ${placeOrder('l.place')}, l.note LIMIT ? OFFSET ?)
        SELECT p.*, n.number, n.topic, n.heading FROM places p LEFT JOIN notes n ON n.id = p.note
-       ORDER BY p.unit, ${PLACE_ORDER.replace('place', 'p.place')}, p.note`,
+       ORDER BY p.unit, ${placeOrder('p.place')}, p.note`,
       ...values,
       limit,
       offset,
@@ -896,6 +863,37 @@ function topicCondition(topics: readonly string[] | undefined): Condition {
     sql: ` AND lower(n.topic) IN (${topics.map(() => '?').join(', ')})`,
     values: topics.map((topic) => topic.toLowerCase()),
   };
+}
+
+/** The FROM and WHERE clauses of a search, which a page of hits and its count share. */
+function searchSource(
+  corpus: SearchCorpus,
+  { match, noteTopics, within }: SearchRequest,
+): Condition {
+  switch (corpus) {
+    case 'text': {
+      const scope = between('rowid', within, unitRange);
+      return {
+        sql: `FROM text_fts WHERE text_fts MATCH ?${scope.sql}`,
+        values: [match, ...scope.values],
+      };
+    }
+    case 'notes': {
+      const scope = between('f.rowid', within, noteRange);
+      const topics = topicCondition(noteTopics);
+      return {
+        sql: `FROM note_fts f${topics.sql && ' CROSS JOIN notes n ON n.id = f.rowid'} WHERE note_fts MATCH ?${scope.sql}${topics.sql}`,
+        values: [match, ...scope.values, ...topics.values],
+      };
+    }
+    case 'names': {
+      const scope = between('n.unit', within, unitRange);
+      return {
+        sql: `FROM name_fts f${scope.sql && ' CROSS JOIN names n ON n.id = f.rowid'} WHERE name_fts MATCH ?${scope.sql}`,
+        values: [match, ...scope.values],
+      };
+    }
+  }
 }
 
 /** Whether citations of sections are stored for a place. Headings and credits only name laws. */

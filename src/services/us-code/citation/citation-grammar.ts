@@ -1,6 +1,7 @@
 /**
- * @fileoverview Pieces of grammar that several citation forms share. The pattern sources are
- * compiled with the `i`, `u`, and `y` flags, and read text that `normalizeCitation` has passed.
+ * @fileoverview What several citation forms share: pieces of pattern, readers for roman numbers and
+ * subdivision paths, and the answer for text left unread. The patterns are compiled with the `i`
+ * and `u` flags, and `y` where a `Scanner` takes them. They read what `normalizeCitation` returns.
  * @module services/us-code/citation/citation-grammar
  */
 

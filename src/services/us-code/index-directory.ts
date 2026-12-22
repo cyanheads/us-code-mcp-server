@@ -1,8 +1,8 @@
 /**
- * @fileoverview The files of the index directory: the finished index, the pointer that names it, and
- * what an update leaves on the way. Processes share the directory, so each file is replaced by a
- * rename and only the holder of the build lock writes. Every name carries the schema version, which
- * keeps servers of two versions out of each other's files.
+ * @fileoverview The files of the index directory: the finished index, the pointer that names it,
+ * and what an update leaves on the way. Processes share the directory, so each file is replaced by
+ * a rename and only the holder of the build lock writes. Every name carries the schema version,
+ * which keeps servers of two versions out of each other's files.
  * @module services/us-code/index-directory
  */
 
@@ -84,7 +84,7 @@ const RejectionSchema = z.object({
 });
 
 /** A release point whose build failed its checks. */
-export type Rejection = Readonly<z.infer<typeof RejectionSchema>>;
+type Rejection = Readonly<z.infer<typeof RejectionSchema>>;
 
 /** A release point as part of a file name. */
 const fileSafe = (releasePoint: string): string => releasePoint.replace(/[^\w.-]/g, '_');
@@ -99,8 +99,8 @@ export class BuildLock implements Disposable {
 
   /**
    * Takes the lock, or returns nothing while another holder has it. The lock is SQLite's write lock
-   * on an empty database. Nothing else may open the file: closing any descriptor of it would release
-   * the lock on POSIX systems.
+   * on an empty database. Nothing else may open the file: closing any descriptor of it would
+   * release the lock on POSIX systems.
    *
    * @throws {Error} from SQLite when the file cannot be opened or created.
    */
@@ -162,7 +162,9 @@ export class IndexDirectory {
     return this.#read(POINTER, IndexPointerSchema);
   }
 
-  /** Changes whenever the pointer is replaced. Cheaper than reading it, and absent when that fails. */
+  /**
+   * Changes whenever the pointer is replaced. Cheaper than reading it, and absent when that fails.
+   */
   pointerStamp(): string | undefined {
     try {
       const { ino, mtimeMs } = statSync(join(this.#path, POINTER));
@@ -271,7 +273,8 @@ export class IndexDirectory {
 
   /**
    * Deletes what stopped processes left. Only for the holder of the lock, and only when the pointer
-   * was not replaced within the last minute: a process may still be reading the file it named before.
+   * was not replaced within the last minute: a process may still be reading the file it named
+   * before.
    */
   removeLeftovers(): void {
     const inUse = this.readPointer()?.file;

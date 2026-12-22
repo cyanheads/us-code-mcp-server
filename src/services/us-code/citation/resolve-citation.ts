@@ -238,7 +238,7 @@ class Resolver {
   #sectionUnit(unitId: number): ResolvedUnit | undefined {
     const unit = this.#lookup.unitById(unitId);
     if (!unit) return;
-    const read = unit.identifier === undefined ? undefined : sectionNumbers(unit.identifier);
+    const read = sectionNumbers(unit.identifier ?? '');
     if (read?.range) return { unit, matchedBy: 'range_placeholder' };
     return { unit, matchedBy: (read?.numbers.length ?? 1) > 1 ? 'listed_placeholder' : 'number' };
   }
@@ -248,17 +248,17 @@ class Resolver {
   }
 
   #noSuchSection(title: string, number: string, table: SectionTable, plural: boolean): Resolution {
-    const { from, to } = { from: number, to: undefined, ...suggestRange(number) };
     const nearest = table.nearest(number, (unitId) => {
       const unit = this.#lookup.unitById(unitId);
-      const read = unit?.identifier === undefined ? undefined : sectionNumbers(unit.identifier);
+      const read = sectionNumbers(unit?.identifier ?? '');
       return read ? formatSectionNumbers(read) : (unit?.num ?? '');
     });
     const references = this.#lookup.referenceCount(title, number);
     const notes = this.#lookup.revisionNoteCount(title, number);
     const lines = [guidance.noSuchSection(title, number, nearest, references)];
     if (notes > 0) lines.push(guidance.oldNumber(title, number, notes));
-    if (!plural && to !== undefined) lines.push(guidance.maybeRange(title, from, to));
+    const range = plural ? undefined : suggestRange(number);
+    if (range) lines.push(guidance.maybeRange(title, range.from, range.to));
     return this.#notFound(...lines);
   }
 
@@ -457,7 +457,7 @@ class Resolver {
     }
     const nowhere = this.#notFound(guidance.appendixItem(root.key));
     if (title !== '18a') return nowhere;
-    // The Code prints no item numbers. The acts stand in the order of the numbers they are cited by.
+    // The Code prints no item numbers. The acts stand in the order in which they are numbered.
     const acts = this.#lookup.children(root.id).filter(({ kind }) => kind !== 'courtRules');
     const act = item === undefined ? undefined : acts[item - 1];
     if (item !== undefined && !act) return nowhere;
@@ -491,7 +491,7 @@ class Resolver {
     return select(this.#lookup, units, path, units[0]?.unit.citation ?? act.key);
   }
 
-  /** Sections of an appendix act with this number. A placeholder there has only its printed number. */
+  /** Sections of an appendix act with this number. Its placeholders have only printed numbers. */
   #actSections(actId: number, section: string): ResolvedUnit[] {
     const key = sortKey(section);
     return this.#lookup.children(actId).flatMap((unit): ResolvedUnit[] => {

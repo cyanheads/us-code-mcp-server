@@ -1,7 +1,7 @@
 /**
- * @fileoverview Reads citations of the rules for habeas corpus cases, which are cited by the section
- * of title 28 they follow. No unit of the Code holds them, so the reading leads to guidance only and
- * can be generous.
+ * @fileoverview Reads citations of the rules for habeas corpus cases, which are cited by the
+ * section of title 28 they follow. No unit of the Code holds them, so the reading leads to guidance
+ * only and can be generous.
  * @module services/us-code/citation/parse-habeas-rule
  */
 

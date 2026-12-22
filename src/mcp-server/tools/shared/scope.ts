@@ -10,7 +10,7 @@ import { resolveCitations } from '../../../services/us-code/citation/resolve-cit
 import type { ResolvedCitation } from '../../../services/us-code/citation/resolved-citation.js';
 import type { UnitScope } from '../../../services/us-code/types.js';
 import type { UsCodeIndex } from '../../../services/us-code/us-code-index.js';
-import { nameUnit } from './unit-summary.js';
+import { listKeys, nameUnit } from './unit-summary.js';
 
 export const withinField = () =>
   z
@@ -81,8 +81,7 @@ export function readScope(within: string | undefined, index: UsCodeIndex): Scope
     notices.push(`within goes down to whole sections, so all of ${name} was covered.`);
   }
   if (units.length > 1) {
-    const list = units.map((unit) => `${unit.key} (${unit.heading})`).join('; ');
-    notices.push(`within names ${units.length} units, all of them covered: ${list}.`);
+    notices.push(`within names ${units.length} units, all of them covered: ${listKeys(units)}.`);
   }
   return { name, notices, units: units.flatMap(({ id }) => index.scope(id) ?? []) };
 }

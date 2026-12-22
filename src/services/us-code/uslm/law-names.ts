@@ -4,6 +4,8 @@
  * @module services/us-code/uslm/law-names
  */
 
+import { MONTH_PREFIX } from './law-links.js';
+
 /** A name and the law OLRC credits with it. */
 export interface LawName {
   /** Key of the law. Only names in notes carry it: `117-228`, `1934-06-06/404`. */
@@ -11,7 +13,7 @@ export interface LawName {
   readonly name: string;
 }
 
-export interface LawNameOptions {
+interface LawNameOptions {
   /** Whether the text exists to give a name, so that `known as` counts and not only `cited as`. */
   readonly givesShortTitle: boolean;
   /** Where the text is from. A paragraph of a note opens with the law it is about. */
@@ -32,8 +34,10 @@ const NEXT_UNQUOTED = /(?:,? (?:or|and)|,)(?: also)? as (?:the )?(?=[A-Z])/uy;
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 /** `Pub. L. 88–352, § 1, …`, `Act July 14, 1955, ch. 360, …`, `Section 800 of Pub. L. 90–284, …` */
-const PARAGRAPH_LAW =
-  /^\s*[\u{201c}[(]{0,3}(?:(?:sub)?(?:title|division|section|chapter|part)s?\b.{0,80}? of (?:the )?)?(?:pub\. l\. (\d+)\u{2013}(\d+)|(?:acts? (?:of )?)?(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.? (\d{1,2}), (\d{4}), ch\. (\w+))/iu;
+const PARAGRAPH_LAW = new RegExp(
+  String.raw`^\s*[\u{201c}[(]{0,3}(?:(?:sub)?(?:title|division|section|chapter|part)s?\b.{0,80}? of (?:the )?)?(?:pub\. l\. (\d+)\u{2013}(\d+)|(?:acts? (?:of )?)?(${MONTH_PREFIX})[a-z]*\.? (\d{1,2}), (\d{4}), ch\. (\w+))`,
+  'iu',
+);
 
 function paragraphLaw(paragraph: string): string | undefined {
   const [, congress, number, month, day = '', year, chapter] =
@@ -64,7 +68,9 @@ function closingQuote(text: string, start: number, opening: string): number | un
   return first;
 }
 
-/** Law of the paragraph around rising offsets, or of the nearest earlier one that opens with a law. */
+/**
+ * Law of the paragraph around rising offsets, or of the nearest earlier one that opens with a law.
+ */
 function lawTracker(text: string): (at: number) => string | undefined {
   let lineStart = 0;
   let law: string | undefined;

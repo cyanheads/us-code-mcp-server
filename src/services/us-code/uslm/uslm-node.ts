@@ -1,5 +1,6 @@
 /**
- * @fileoverview The small tree one provision or note block is held in while it is rendered.
+ * @fileoverview The small tree one provision or note block is held in while it is rendered, the
+ * kinds of unit, and the helpers that read the tree and its strings.
  * @module services/us-code/uslm/uslm-node
  */
 
@@ -12,7 +13,9 @@ export interface UslmElement {
 
 export type UslmNode = UslmElement | string;
 
-/** Kinds that hold other units. An element is a unit only when all its ancestors are among these. */
+/**
+ * Kinds that hold other units. An element is a unit only when all its ancestors are among these.
+ */
 export const HIERARCHY_KINDS: ReadonlySet<string> = new Set([
   'title',
   'appendix',

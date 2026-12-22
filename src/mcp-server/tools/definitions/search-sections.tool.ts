@@ -11,7 +11,14 @@ import { parseLawCitation } from '../../../services/us-code/citation/parse-law-c
 import { getIndexManager } from '../../../services/us-code/index-manager.js';
 import { translateQuery } from '../../../services/us-code/search-query.js';
 import type { SearchCorpus } from '../../../services/us-code/types.js';
-import { clampLimit, endPage, limitField, nextOffsetField, offsetField } from '../shared/limits.js';
+import {
+  clampLimit,
+  endPage,
+  formatNextOffset,
+  limitField,
+  nextOffsetField,
+  offsetField,
+} from '../shared/limits.js';
 import { formatRelease, ReleaseSchema, releaseOf, staleNotices } from '../shared/release.js';
 import { readScope, type Scope, withinField } from '../shared/scope.js';
 import {
@@ -137,7 +144,7 @@ function nextStepNotices(
 export const searchSectionsTool = tool('uscode_search_sections', {
   title: 'uscode_search_sections',
   description:
-    'Search the United States Code. in: "names" finds a law by its name, such as "Clean Air Act", and returns the section that prints the name and the public law or act behind it. in: "text" searches section headings and statutory text. in: "notes" searches OLRC\'s notes: amendment history, effective dates, prior wording, and uncodified provisions. All words must appear; OR between two words accepts either; use "quotes" for a phrase, a leading minus or NOT to exclude, and a trailing * for a prefix. Word endings are matched loosely. Scope with within, for example "Title 42" or "42 U.S.C. ch. 21". Results are ordered by BM25 relevance, with headings weighted four times the text.',
+    'Search the United States Code. in: "names" finds a law by its name, such as "Clean Air Act", and returns the section that prints the name, with the public law or act behind it where OLRC credits one. in: "text" searches section headings and statutory text. in: "notes" searches OLRC\'s notes: amendment history, effective dates, prior wording, and uncodified provisions. All words must appear; OR between two words accepts either; use "quotes" for a phrase, a leading minus or NOT to exclude, and a trailing * for a prefix. Word endings are matched loosely. Scope with within, for example "Title 42" or "42 U.S.C. ch. 21". Results are ordered by BM25 relevance, with headings weighted four times the text.',
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
 
   input: z.object({
@@ -306,8 +313,7 @@ export const searchSectionsTool = tool('uscode_search_sections', {
       if (snippet !== undefined) lines.push(fenced(snippet));
       lines.push('');
     }
-    if (nextOffset !== undefined) lines.push(`Next page: offset ${nextOffset}`, '');
-    lines.push(formatRelease(release));
+    lines.push(...formatNextOffset(nextOffset), formatRelease(release));
     return [{ type: 'text', text: lines.join('\n') }];
   },
 });

@@ -24,6 +24,7 @@ import {
   formatNotice,
   formatUnitFacts,
   formatUnitName,
+  toUnitRow,
   unitFields,
 } from '../shared/unit-summary.js';
 
@@ -342,13 +343,9 @@ function readUnit(index: UsCodeIndex, resolved: ResolvedUnit, request: ReadReque
   return {
     guidance: [...guidance, ...noteGuidance],
     unit: {
-      key: summary.key,
-      kind: summary.kind,
-      ...(summary.citation !== undefined && { citation: summary.citation }),
-      heading: summary.heading,
-      status: summary.status,
-      ...(summary.sourceUrl !== undefined && { sourceUrl: summary.sourceUrl }),
+      ...toUnitRow(summary),
       title: { ...title },
+      // The enclosing units one by one, in place of the single line a row gives.
       location: summary.ancestors.map((ancestor) => ({ ...ancestor })),
       matchedBy,
       ...(subdivision !== undefined && {

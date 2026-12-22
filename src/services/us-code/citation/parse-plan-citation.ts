@@ -17,11 +17,13 @@ import type { CitationReading } from './parsed-citation.js';
 import { Scanner } from './scanner.js';
 import { SECTION_NUMBER_SOURCE } from './section-number.js';
 
+/** `5 U.S.C. App.`, which can stand before a plan, or after it in parentheses. */
+const TITLE_5_APPENDIX = `5 ?${CODE},? ?${APPENDIX}`;
 const PLAN = new RegExp(
-  String.raw`(?:5 ?${CODE},? ?${APPENDIX},? ?)?reorg(?:anization|\.)? ?plan (?:no\.? ?)?(${SMALL_NUMBER}) of (\d{4})(?!\d)`,
+  String.raw`(?:${TITLE_5_APPENDIX},? ?)?reorg(?:anization|\.)? ?plan (?:no\.? ?)?(${SMALL_NUMBER}) of (\d{4})(?!\d)`,
   'iuy',
 );
-const IN_APPENDIX = new RegExp(String.raw` \(5 ?${CODE},? ?${APPENDIX}\)`, 'iuy');
+const IN_APPENDIX = new RegExp(String.raw` \(${TITLE_5_APPENDIX}\)`, 'iuy');
 const SECTION = new RegExp(`,? ?${MARK} ?(${SECTION_NUMBER_SOURCE})`, 'iuy');
 const OF = / of (?:the )?/iuy;
 
@@ -33,8 +35,8 @@ function readSection(
 }
 
 /**
- * Reads `Reorganization Plan No. 3 of 1970`, `Reorg. Plan No. 3 of 1970, \u{a7} 2(a)`, or `section 2 of
- * Reorganization Plan No. 3 of 1970`. Undefined when the text names no plan.
+ * Reads `Reorganization Plan No. 3 of 1970`, `Reorg. Plan No. 3 of 1970, \u{a7} 2(a)`, or
+ * `section 2 of Reorganization Plan No. 3 of 1970`. Undefined when the text names no plan.
  */
 export function readPlanCitation(text: string): CitationReading | undefined {
   const scanner = new Scanner(text);

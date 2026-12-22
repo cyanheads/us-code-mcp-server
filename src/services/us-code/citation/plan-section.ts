@@ -1,6 +1,7 @@
 /**
- * @fileoverview Finds a section in the text of a reorganization plan. OLRC marks up none of them, and
- * prints each under a line of its own: `Sec. 2. Transfers`, `Secs. 101\u{2013}105. [Repealed.]`.
+ * @fileoverview Finds a section in the text of a reorganization plan. OLRC marks up none of them,
+ * and prints each under a line of its own: `Sec. 2. Transfers`,
+ * `Secs. 101\u{2013}105. [Repealed.]`.
  * @module services/us-code/citation/plan-section
  */
 

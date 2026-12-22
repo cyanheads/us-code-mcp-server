@@ -21,7 +21,7 @@ export interface DownloadProgress {
   readonly total: number;
 }
 
-export interface DownloadRequest {
+interface DownloadRequest {
   readonly fetch: typeof globalThis.fetch;
   /** Called when an answer arrives and after each piece. */
   readonly onProgress: (progress: DownloadProgress) => void;
@@ -35,7 +35,9 @@ export interface DownloadRequest {
 }
 
 const DownloadStateSchema = z.object({
-  /** Absent when the server gave none that `If-Range` accepts. The file then cannot be continued. */
+  /**
+   * Absent when the server gave none that `If-Range` accepts. The file then cannot be continued.
+   */
   etag: z.string().optional(),
   totalBytes: z.number().int().positive(),
 });
@@ -58,7 +60,10 @@ async function readPartialFile({
   }
 }
 
-/** Waits for a step on disk. Its failure becomes a problem here, where no network error can be meant. */
+/**
+ * Waits for a step on disk. Its failure becomes a problem here, where no network error can be
+ * meant.
+ */
 async function onDisk<Result>(step: Promise<Result>): Promise<Result> {
   try {
     return await step;
@@ -74,8 +79,8 @@ function continuedTotal(response: Response, from: number): number | undefined {
 }
 
 /**
- * Writes at a position rather than appending. Servers of two schema versions may fetch the same file
- * at once, and then write the same bytes to the same places.
+ * Writes at a position rather than appending. Servers of two schema versions may fetch the same
+ * file at once, and then write the same bytes to the same places.
  */
 async function writeAt(file: FileHandle, chunk: Uint8Array, position: number): Promise<void> {
   for (let at = 0; at < chunk.length; ) {
@@ -136,8 +141,8 @@ async function downloadRest(request: DownloadRequest, signal: AbortSignal): Prom
 /**
  * Downloads a file, continuing what an earlier call left.
  *
- * @throws {IndexProblem} `download_unfinished` when the attempts or the time run out, and the problem
- *   of the disk when the file cannot be written.
+ * @throws {IndexProblem} `download_unfinished` when the attempts or the time run out, and the
+ *   problem of the disk when the file cannot be written.
  * @throws the reason of `signal` once it aborts.
  */
 export async function downloadZip(request: DownloadRequest): Promise<void> {

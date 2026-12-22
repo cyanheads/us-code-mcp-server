@@ -10,7 +10,9 @@ const SECTION_ITEM = new RegExp(String.raw`(?:(${NUMBER})|\([^()]{0,40}\)|\[[^[\
 const SEPARATOR = / ?(?:(?:, |\u{2013}| )?(?:and |or |to |through |formerly )|, ?|\u{2013}| )?/uy;
 const PLAIN_RANGE = /^(\d+)\u{2013}(\d+)$/u;
 
-const MONTH = String.raw`(?:Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)[a-z]*\.?`;
+/** How a month's name starts, as a law prints it. */
+export const MONTH_PREFIX = '(?:Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)';
+const MONTH = String.raw`${MONTH_PREFIX}[a-z]*\.?`;
 const PRINTED_LAW = new RegExp(
   String.raw`(?:Pub(?:lic|\.) ?L(?:aw|\.) (?:No\. )?|P\.L\. )\d+\u{2013}\d+|(?:[Aa]cts? (?:of )?)?${MONTH} \d{1,2}, ?\d{4}(?:, ch\. \w+)?`,
   'u',
@@ -39,7 +41,9 @@ const LOOK_BACK = 160;
 export interface LawTarget {
   /** Day of an act, which is part of its name. */
   readonly date?: string;
-  /** `117-228`, or `1934-06-06/404` for an act. An act that OLRC links without a chapter is a date. */
+  /**
+   * `117-228`, or `1934-06-06/404` for an act. An act that OLRC links without a chapter is a date.
+   */
   readonly law: string;
 }
 
@@ -90,6 +94,15 @@ export function trimProvision(words: string): string {
 }
 
 /**
+ * The two ends of `922–929`, when they rise. Where it stands alone, `3114–3116` may also be the
+ * number of one section.
+ */
+export function risingRange(number: string): readonly [string, string] | undefined {
+  const [, from, to] = PLAIN_RANGE.exec(number) ?? [];
+  return from && to && Number(from) < Number(to) ? [from, to] : undefined;
+}
+
+/**
  * Section numbers in a provision, lower-case, each between commas: `,922,929a,` for `title IX,
  * §§ 922(b), (c), 929A`. Of a range, the two ends.
  */
@@ -103,8 +116,8 @@ export function provisionSections(provision: string): string | undefined {
       const item = SECTION_ITEM.exec(provision);
       if (!item) break;
       if (item[1]) {
-        const [, from, to] = (plural && PLAIN_RANGE.exec(item[1])) || [];
-        if (from && to && Number(from) < Number(to)) numbers.add(from).add(to);
+        const range = plural ? risingRange(item[1]) : undefined;
+        if (range) numbers.add(range[0]).add(range[1]);
         else numbers.add(item[1].toLowerCase());
       }
       SEPARATOR.lastIndex = SECTION_ITEM.lastIndex;

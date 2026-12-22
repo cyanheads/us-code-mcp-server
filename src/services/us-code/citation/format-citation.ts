@@ -85,8 +85,8 @@ export function formatPath(path: readonly string[] | string): string {
 }
 
 /**
- * Printed form of a law's key: `Pub. L. 117\u{2013}228` for `117-228`, and `June 6, 1934, ch. 404` for
- * `1934-06-06/404`.
+ * Printed form of a law's key: `Pub. L. 117\u{2013}228` for `117-228`, and `June 6, 1934, ch. 404`
+ * for `1934-06-06/404`.
  */
 export function formatLaw(law: string): string {
   const act = /^(\d{4})-(\d{2})-(\d{2})\/(.+)$/.exec(law);

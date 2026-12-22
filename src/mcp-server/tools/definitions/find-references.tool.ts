@@ -25,7 +25,6 @@ import type { ResolvedUnit } from '../../../services/us-code/citation/resolved-c
 import { listSetAside } from '../../../services/us-code/citation/set-aside.js';
 import { getIndexManager } from '../../../services/us-code/index-manager.js';
 import type {
-  LawReferenceTarget,
   ReferenceFilter,
   ReferencePlace,
   ReleaseInfo,
@@ -33,7 +32,14 @@ import type {
 } from '../../../services/us-code/types.js';
 import type { UsCodeIndex } from '../../../services/us-code/us-code-index.js';
 import { lawUrl } from '../../../services/us-code/uslm/source-credit.js';
-import { clampLimit, endPage, limitField, nextOffsetField, offsetField } from '../shared/limits.js';
+import {
+  clampLimit,
+  endPage,
+  formatNextOffset,
+  limitField,
+  nextOffsetField,
+  offsetField,
+} from '../shared/limits.js';
 import { formatRelease, ReleaseSchema, releaseOf, staleNotices } from '../shared/release.js';
 import { readScope, withinField } from '../shared/scope.js';
 import {
@@ -42,6 +48,7 @@ import {
   formatNoteReference,
   formatNotice,
   formatUnitRow,
+  listKeys,
   NoteReferenceSchema,
   toUnitRow,
   unitRowFields,
@@ -127,7 +134,7 @@ type Target =
 /** Address of a section and what is below it. Placeholders for several numbers do not match. */
 const SECTION_KEY = /^\/us\/usc\/t(\d{1,2})\/s([^/~ .]+)(?:~\d+)?(?:\/(.+))?$/i;
 
-/** A key or a URL of a section as a citation, so that a number without a section is read as well. */
+/** A section's key or URL as a citation, so that a number without a section is read as well. */
 function readAddress(reading: ParsedCitation, index: UsCodeIndex): ParsedCitation {
   if (reading.kind !== 'key' && reading.kind !== 'url') return reading;
   const address =
@@ -150,9 +157,6 @@ function lawTarget(law: LawCitation): Target {
     info: { kind: 'law', citation: law.citation + section, ...(url !== undefined && { url }) },
   };
 }
-
-const describeUnits = (units: readonly { readonly heading: string; readonly key: string }[]) =>
-  units.map(({ heading, key }) => `${key} (${heading})`).join('; ');
 
 /** What the Code has under a section number and path today. */
 function locate(
@@ -222,7 +226,7 @@ function sectionTarget(
       key: subdivision?.key ?? unit.key,
     }));
     notices.push(
-      `${citation} names ${units.length} provisions: ${describeUnits(choices)}. The references do not say which is meant.`,
+      `${citation} names ${units.length} provisions: ${listKeys(choices)}. The references do not say which is meant.`,
     );
   }
 
@@ -317,13 +321,12 @@ function editionNotice(
   );
   if (isLeftOut)
     return `${citation} is left out of this release point, so its changes are not here.`;
-  const [congress = Number.NaN, number = Number.NaN] = /^\d+-\d+$/.test(law)
-    ? law.split('-').map(Number)
-    : [];
+  // An act known by its date has no number to compare, and neither comparison holds for it.
+  const [, congress, number] = /^(\d+)-(\d+)$/.exec(law) ?? [];
   const [, lastCongress, lastNumber] = /^(\d+)-(\d+)/.exec(releasePoint) ?? [];
   const isLater =
-    congress > Number(lastCongress) ||
-    (congress === Number(lastCongress) && number > Number(lastNumber));
+    Number(congress) > Number(lastCongress) ||
+    (Number(congress) === Number(lastCongress) && Number(number) > Number(lastNumber));
   return isLater
     ? `${citation} is later than this release point, so its changes are not here.`
     : undefined;
@@ -359,8 +362,8 @@ function sectionNotices(
     }
   }
   if (total === 0 && filters.length > 0) {
-    const unfiltered = index.sectionReferenceCounts(section, {}).total;
-    all.push(...[filterNotice(filters, unfiltered)].filter((notice) => notice !== undefined));
+    const filtered = filterNotice(filters, index.sectionReferenceCounts(section, {}).total);
+    if (filtered !== undefined) all.push(filtered);
   }
   return all;
 }
@@ -376,8 +379,7 @@ function lawNotices(law: LawCitation, { filters, index, total }: ListState): str
   if (edition !== undefined) all.push(edition);
   if (total > 0) return all;
 
-  const target = toLawTarget(law);
-  const filtered = filterNotice(filters, index.lawReferenceCounts(target, {}).total);
+  const filtered = filterNotice(filters, index.lawReferenceCounts(law, {}).total);
   if (filtered !== undefined) return [...all, filtered];
   // Every filter is off here, so that no place that names the law is missed.
   const whole = index.lawReferenceCounts({ law: law.law }, {}).total;
@@ -393,11 +395,6 @@ function lawNotices(law: LawCitation, { filters, index, total }: ListState): str
   }
   return all;
 }
-
-const toLawTarget = ({ law, section }: LawCitation): LawReferenceTarget => ({
-  law,
-  ...(section !== undefined && { section }),
-});
 
 /* ------------------------------------ Definition ------------------------------------ */
 
@@ -539,8 +536,8 @@ export const findReferencesTool = tool('uscode_find_references', {
             index.sectionReferences(target.section, filter, window),
           ]
         : [
-            index.lawReferenceCounts(toLawTarget(target.law), filter),
-            index.lawReferences(toLawTarget(target.law), filter, window),
+            index.lawReferenceCounts(target.law, filter),
+            index.lawReferences(target.law, filter, window),
           ];
 
     const { nextOffset, notices } = endPage(page, references.length, counts.total);
@@ -617,8 +614,7 @@ export const findReferencesTool = tool('uscode_find_references', {
         '',
       );
     }
-    if (nextOffset !== undefined) lines.push(`Next page: offset ${nextOffset}`, '');
-    lines.push(formatRelease(release));
+    lines.push(...formatNextOffset(nextOffset), formatRelease(release));
     return [{ type: 'text', text: lines.join('\n') }];
   },
 });

@@ -1,6 +1,6 @@
 /**
- * @fileoverview Finds a subdivision path in a unit's outline, says where the path stops when it goes
- * past it, and makes the keys subdivisions are addressed by.
+ * @fileoverview Finds a subdivision path in a unit's outline, says where the path stops when it
+ * goes past it, and makes the keys subdivisions are addressed by.
  * @module services/us-code/citation/subdivision
  */
 
@@ -94,6 +94,11 @@ export function matchKeyPath(
   if (match.kind === 'past_markup') return match;
   const indices = match.indices.filter(inside);
   return indices.length > 0 ? { kind: 'found', indices } : undefined;
+}
+
+/** The innermost label of the entry at a position: `3` for the path `c/3`. */
+export function labelAt(outline: readonly OutlineEntry[], index: number): string {
+  return outline[index]?.[0].split('/').at(-1) ?? '';
 }
 
 /** Outermost entries inside a level, or at the top of the unit when no level is given. */

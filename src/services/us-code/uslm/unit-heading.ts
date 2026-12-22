@@ -8,7 +8,7 @@ import { plainText } from './uslm-node.js';
 import type { UslmUnit } from './uslm-reader.js';
 
 /** What a unit is called. */
-export interface UnitName {
+interface UnitName {
   readonly heading: string;
   /** Printed number: `§ 1983`, `CHAPTER 21`, `Rule 12`. */
   readonly label?: string;

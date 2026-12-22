@@ -1,6 +1,6 @@
 /**
- * @fileoverview Page inputs of the list tools: `limit`, which is reduced to a tool's cap with a
- * notice, and `offset`.
+ * @fileoverview Paging of the list tools: the `limit` input, which is reduced to a tool's cap with a
+ * notice, the `offset` input, and where a list continues.
  * @module mcp-server/tools/shared/limits
  */
 
@@ -43,6 +43,11 @@ export const nextOffsetField = () =>
     .describe(
       'Pass as offset, with the same arguments, for the next rows. Absent on the last page.',
     );
+
+/** `nextOffset` as `format()` writes it: a line and a blank one, or nothing on the last page. */
+export function formatNextOffset(nextOffset: number | undefined): string[] {
+  return nextOffset === undefined ? [] : [`Next page: offset ${nextOffset}`, ''];
+}
 
 /** A page as a caller asks for it, and the most rows its tool returns. */
 export interface PageInput {

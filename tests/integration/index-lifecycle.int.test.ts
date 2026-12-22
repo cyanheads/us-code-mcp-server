@@ -9,18 +9,12 @@
  * @module tests/integration/index-lifecycle.int.test
  */
 
-import {
-  type ChildProcessWithoutNullStreams,
-  execFileSync,
-  spawn,
-  spawnSync,
-} from 'node:child_process';
+import { type ChildProcessWithoutNullStreams, execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, statSync, symlinkSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { delimiter, join } from 'node:path';
-import { createInterface } from 'node:readline';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -37,6 +31,7 @@ import {
 import type { IndexProcessEvent } from '../helpers/index-process.js';
 import { FakeOlrc, HeldZip, POINT, readPage } from '../helpers/olrc.js';
 import { until } from '../helpers/real-io.js';
+import { Lines, programs, RUNTIMES, type Runtime } from '../helpers/server-process.js';
 import { temporaryDirectory } from '../helpers/temporary-directory.js';
 import { titleFile } from '../helpers/uslm.js';
 import { zip } from '../helpers/zip.js';
@@ -44,28 +39,6 @@ import { zip } from '../helpers/zip.js';
 const repository = fileURLToPath(new URL('../..', import.meta.url));
 const helper = (name: string) => join(repository, 'tests/helpers', name);
 
-type Runtime = 'bun' | 'node';
-
-/**
- * Where a runtime is installed. `bun run` puts a `node` that is Bun in front of the real one, so each
- * candidate is asked what it is.
- */
-function findRuntime(runtime: Runtime): string | undefined {
-  const question = 'console.log(process.versions.bun ? "bun" : "node")';
-  return (process.env.PATH ?? '')
-    .split(delimiter)
-    .map((folder) => join(folder, runtime))
-    .filter((program) => existsSync(program))
-    .find((program) => spawnSync(program, ['-e', question]).stdout.toString().trim() === runtime);
-}
-const programs: Record<Runtime, string | undefined> = {
-  bun: findRuntime('bun'),
-  node: findRuntime('node'),
-};
-const RUNTIMES = (['node', 'bun'] as const).map((runtime) => ({
-  isMissing: programs[runtime] === undefined,
-  runtime,
-}));
 const isAnyMissing = RUNTIMES.some(({ isMissing }) => isMissing);
 
 /** Sections of each title of the small zip. */
@@ -101,37 +74,6 @@ function smallPage(): string {
 }
 
 const smallZip = zipOf(SECTIONS);
-
-/** Lines a process has written, and those it will write. */
-class Lines {
-  readonly all: string[] = [];
-  readonly #isOver: Promise<unknown>;
-  readonly #waiting = new Set<() => void>();
-
-  constructor(stream: NodeJS.ReadableStream) {
-    const lines = createInterface({ input: stream });
-    lines.on('line', (line) => {
-      this.all.push(line);
-      for (const look of this.#waiting) look();
-    });
-    this.#isOver = once(lines, 'close');
-  }
-
-  /** The first line that something can be made of. */
-  find<Found>(read: (line: string) => Found | undefined): Promise<Found> {
-    const { promise, reject, resolve } = Promise.withResolvers<Found>();
-    const look = () => {
-      for (const line of this.all) {
-        const found = read(line);
-        if (found !== undefined) return resolve(found);
-      }
-    };
-    this.#waiting.add(look);
-    look();
-    this.#isOver.then(() => reject(new Error(`The process ended after:\n${this.all.join('\n')}`)));
-    return promise;
-  }
-}
 
 function run(
   runtime: Runtime,

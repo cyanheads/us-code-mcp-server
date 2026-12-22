@@ -39,8 +39,8 @@ export function openingOfLast(text: string): number | undefined {
 /**
  * NFC, single spaces, U+2013 for every dash with no spaces around it, no quotation marks, no
  * closing punctuation, and no parentheses around the whole. A label such as `(5a)` keeps its own.
- * Abbreviations lose their last period too (`U.S.C.` at the end of a citation), so the parsers treat
- * a closing period as optional.
+ * Abbreviations lose their last period too (`U.S.C.` at the end of a citation), so the parsers
+ * treat a closing period as optional.
  */
 export function normalizeCitation(input: string): string {
   const text = foldDashes(input.normalize('NFC'))

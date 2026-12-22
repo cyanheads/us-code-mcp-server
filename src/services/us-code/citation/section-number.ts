@@ -5,8 +5,8 @@
  */
 
 /**
- * `<digits><letters>`, then up to three `-<digits><letters>` suffixes. OLRC uses one suffix at most.
- * The other two let `300aa-1-300aa-34`, a range written with a dash, be read as one token.
+ * `<digits><letters>`, then up to three `-<digits><letters>` suffixes. OLRC uses one suffix at
+ * most. The other two let `300aa-1-300aa-34`, a range written with a dash, be read as one token.
  * Dashes are U+2013, the form OLRC's identifiers use. Compile it with the `u` flag.
  */
 export const SECTION_NUMBER_SOURCE = String.raw`\d{1,20}[A-Za-z]{0,10}(?:\u{2013}\d{1,20}[A-Za-z]{0,10}){0,3}(?![0-9A-Za-z])`;
@@ -20,7 +20,7 @@ export function isSectionNumber(value: string): boolean {
   return SECTION_NUMBER.test(value);
 }
 
-/** Length before content, so that longer runs sort after shorter ones in a plain text comparison. */
+/** Length before content, so that longer runs sort after shorter ones when compared as text. */
 function field(value: string): string {
   return String(value.length).padStart(2, '0') + value;
 }

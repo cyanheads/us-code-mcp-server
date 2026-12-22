@@ -1,6 +1,6 @@
 /**
- * @fileoverview Reads a chapter and the units below it, from either end: `ch. 7, subch. XVIII, pt. A`
- * or `part A of subchapter XVIII of chapter 7`.
+ * @fileoverview Reads a chapter and the units below it, from either end:
+ * `ch. 7, subch. XVIII, pt. A` or `part A of subchapter XVIII of chapter 7`.
  * @module services/us-code/citation/parse-chapter
  */
 

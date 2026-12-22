@@ -18,7 +18,7 @@ import {
   TABLES,
 } from './schema.js';
 import type { BuildProgress, BuildResult, ReleaseInfo } from './types.js';
-import { lawTarget, linkedProvision, provisionSections } from './uslm/law-links.js';
+import { lawTarget, linkedProvision, provisionSections, risingRange } from './uslm/law-links.js';
 import { type LawName, readLawNames } from './uslm/law-names.js';
 import { renderNotes } from './uslm/notes.js';
 import { type RenderedText, renderText } from './uslm/render-text.js';
@@ -85,13 +85,14 @@ interface UnitRow extends UnitAncestor {
 /** Title 26 is not positive law, and cites its own sections by bare number all the same. */
 const SELF_CITING_TITLE = '26';
 
-/** Notes that quote the Code itself, where `of this title` keeps its meaning inside quotation marks. */
+/**
+ * Notes that quote the Code itself, where `of this title` keeps its meaning inside quotation marks.
+ */
 const CODE_QUOTING_TOPICS: ReadonlySet<string> = new Set(['amendments', 'priorProvisions']);
 /** Notes that cite editions of the Code from before a title was re-enacted. */
 const SUPERSEDED_TOPIC = 'historicalAndRevision';
 const SHORT_TITLE_TOPICS: ReadonlySet<string> = new Set(['shortTitle', 'shortTitleOfAmendment']);
 
-const PLAIN_RANGE = /^(\d+)\u{2013}(\d+)$/u;
 const SECTION_LINK = /^\/us\/usc\/t(\d+a?)\/s([^/]+)(?:\/(.*))?$/;
 
 /** What the three search indexes hold. Each has a `docsize` row for every text it was given. */
@@ -104,6 +105,29 @@ const SEARCHED_TEXTS = [
 const json = (values: readonly unknown[]): string | null =>
   values.length > 0 ? JSON.stringify(values) : null;
 
+/** One statement for each table a build fills. The tables must exist. */
+function prepareInserts(db: DatabaseSync) {
+  const insert = (table: string, columns: number | string): StatementSync =>
+    db.prepare(
+      typeof columns === 'number'
+        ? `INSERT INTO ${table} VALUES(${Array(columns).fill('?').join(',')})`
+        : `INSERT INTO ${table}(${columns}) VALUES(${columns.replace(/\w+/g, '?')})`,
+    );
+  return {
+    law: insert('laws', 7),
+    name: insert('names', 5),
+    nameFts: insert('name_fts', 'rowid,name'),
+    note: insert('notes', 8),
+    noteFts: insert('note_fts', 'rowid,heading,text'),
+    number: insert('section_numbers', 5),
+    reference: insert('refs', 8),
+    text: insert('texts', 7),
+    textFts: insert('text_fts', 'rowid,heading,text'),
+    title: insert('titles', 4),
+    unit: insert('units', 18),
+  };
+}
+
 class IndexWriter {
   readonly counts = {
     linkedReferences: 0,
@@ -114,20 +138,7 @@ class IndexWriter {
     wordingReferences: 0,
   };
   readonly #db: DatabaseSync;
-  readonly #insert: Record<
-    | 'law'
-    | 'name'
-    | 'nameFts'
-    | 'note'
-    | 'noteFts'
-    | 'number'
-    | 'reference'
-    | 'text'
-    | 'textFts'
-    | 'title'
-    | 'unit',
-    StatementSync
-  >;
+  readonly #insert: ReturnType<typeof prepareInserts>;
   /** Rows of the current title. */
   #rows = new Map<number, UnitRow>();
 
@@ -135,25 +146,7 @@ class IndexWriter {
     this.#db = db;
     db.exec(BUILD_PRAGMAS);
     db.exec(TABLES);
-    const insert = (table: string, columns: number | string): StatementSync =>
-      db.prepare(
-        typeof columns === 'number'
-          ? `INSERT INTO ${table} VALUES(${Array(columns).fill('?').join(',')})`
-          : `INSERT INTO ${table}(${columns}) VALUES(${columns.replace(/\w+/g, '?')})`,
-      );
-    this.#insert = {
-      law: insert('laws', 7),
-      name: insert('names', 5),
-      nameFts: insert('name_fts', 'rowid,name'),
-      note: insert('notes', 8),
-      noteFts: insert('note_fts', 'rowid,heading,text'),
-      number: insert('section_numbers', 5),
-      reference: insert('refs', 8),
-      text: insert('texts', 7),
-      textFts: insert('text_fts', 'rowid,heading,text'),
-      title: insert('titles', 4),
-      unit: insert('units', 18),
-    };
+    this.#insert = prepareInserts(db);
   }
 
   /** Stores everything a unit holds. Units arrive when they close, so after those inside them. */
@@ -492,10 +485,10 @@ class IndexWriter {
     db.exec('BEGIN');
     for (const { basis, num, title } of cited) {
       if (resolves(title, num)) continue;
-      const [, from = '', to = ''] = PLAIN_RANGE.exec(num) ?? [];
-      if (Number(from) < Number(to) && resolves(title, from) && resolves(title, to)) {
-        addEnd.run(to, title, num, basis);
-        keepStart.run(from, title, num, basis);
+      const range = risingRange(num);
+      if (range && resolves(title, range[0]) && resolves(title, range[1])) {
+        addEnd.run(range[1], title, num, basis);
+        keepStart.run(range[0], title, num, basis);
       } else if (basis === REFERENCE_BASIS.wording) drop.run(title, num, basis);
     }
     db.exec('COMMIT');

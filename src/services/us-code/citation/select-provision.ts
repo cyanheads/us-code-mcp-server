@@ -11,6 +11,7 @@ import { countUnmarked, findMisplaced } from './printed-labels.js';
 import type { Resolution, ResolvedUnit } from './resolved-citation.js';
 import {
   childIndices,
+  labelAt,
   matchPath,
   type OutlineEntry,
   type PathMatch,
@@ -147,9 +148,7 @@ export function answerPath(
       return guidance.placeholder(name, unit.status, [...new Set(targets)]);
     }
     const level = subdivision?.label ?? name;
-    const siblings = childIndices(outline, parent).map(
-      (index) => `(${outline[index]?.[0].split('/').at(-1)})`,
-    );
+    const siblings = childIndices(outline, parent).map((index) => `(${labelAt(outline, index)})`);
     return siblings.length > 0
       ? guidance.noSuchLabel(name, formatPath(labels), level, siblings)
       : guidance.noLabels(level, `(${labels[depth]})`);

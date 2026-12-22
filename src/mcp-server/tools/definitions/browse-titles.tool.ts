@@ -10,7 +10,14 @@ import type { ResolvedUnit } from '../../../services/us-code/citation/resolved-c
 import { getIndexManager } from '../../../services/us-code/index-manager.js';
 import type { UnitSummary } from '../../../services/us-code/types.js';
 import type { UsCodeIndex } from '../../../services/us-code/us-code-index.js';
-import { clampLimit, endPage, limitField, nextOffsetField, offsetField } from '../shared/limits.js';
+import {
+  clampLimit,
+  endPage,
+  formatNextOffset,
+  limitField,
+  nextOffsetField,
+  offsetField,
+} from '../shared/limits.js';
 import { formatRelease, ReleaseSchema, releaseOf, staleNotices } from '../shared/release.js';
 import { findUnits, given } from '../shared/scope.js';
 import {
@@ -20,6 +27,7 @@ import {
   formatUnitFacts,
   formatUnitName,
   labelField,
+  listKeys,
   toUnitRow,
   unitRowFields,
 } from '../shared/unit-summary.js';
@@ -72,11 +80,14 @@ function choose(input: string, units: readonly ResolvedUnit[]): Choice | undefin
   if (!unit) return;
   const others = units
     .filter((other) => other !== unit)
-    .map((other) => `${other.subdivision?.key ?? other.unit.key} (${other.unit.heading})`);
+    .map(({ subdivision, unit }) => ({
+      heading: unit.heading,
+      key: subdivision?.key ?? unit.key,
+    }));
   const notices =
     others.length > 0
       ? [
-          `"${input}" names ${units.length} units. This is ${unit.unit.key} (${unit.unit.heading}). Pass a key for another: ${others.join('; ')}.`,
+          `"${input}" names ${units.length} units. This is ${unit.unit.key} (${unit.unit.heading}). Pass a key for another: ${listKeys(others)}.`,
         ]
       : [];
   return { notices, unit };
@@ -94,7 +105,7 @@ function leafNotice(index: UsCodeIndex, { subdivision, unit }: ResolvedUnit): st
 }
 
 /** Name, facts, and counts of a unit. */
-function formatBrowsed(unit: Browsed): string[] {
+function formatBrowsed(unit: Browsed): readonly [name: string, facts: string] {
   const name = formatUnitName(unit);
   return [
     unit.label === undefined ? name : `${escapeMarkdownInline(unit.label)} · ${name}`,
@@ -257,7 +268,7 @@ export const browseTitlesTool = tool('uscode_browse_titles', {
   format: ({ ancestors, children, index, nextOffset, release, unit }) => {
     const lines: string[] = [];
     if (unit) {
-      const [name = '', facts = ''] = formatBrowsed(unit);
+      const [name, facts] = formatBrowsed(unit);
       lines.push(`## ${name}`, facts);
       if (unit.location !== '') lines.push(`In ${escapeMarkdownInline(unit.location)}`);
       lines.push('');
@@ -266,12 +277,12 @@ export const browseTitlesTool = tool('uscode_browse_titles', {
       lines.push('Enclosing units:', ...ancestors.map((unit) => `- ${formatAncestor(unit)}`), '');
     }
     for (const child of children) {
-      const [name = '', facts = ''] = formatBrowsed(child);
+      const [name, facts] = formatBrowsed(child);
       const place = child.location === '' ? '' : ` · in ${escapeMarkdownInline(child.location)}`;
       lines.push(`- ${name}`, `  ${facts} · sections: ${child.sectionCount}${place}`);
     }
     if (children.length > 0) lines.push('');
-    if (nextOffset !== undefined) lines.push(`Next page: offset ${nextOffset}`, '');
+    lines.push(...formatNextOffset(nextOffset));
     if (index) {
       const problem =
         index.lastProblem === undefined

@@ -5,7 +5,7 @@
  */
 
 import { isBefore, isNext, isNumbered, isSameKind, opensRun } from './label-run.js';
-import { childIndices, type OutlineEntry } from './subdivision.js';
+import { childIndices, labelAt, type OutlineEntry } from './subdivision.js';
 
 /** Words that make the parenthesis after them a cross-reference. */
 const REFERENCE_WORD =
@@ -155,10 +155,6 @@ function parentOf(outline: readonly OutlineEntry[], index: number): number | und
   const end = outline[index]?.[4] ?? 0;
   const parent = outline.findLastIndex(([, , , , parentEnd], at) => at < index && parentEnd >= end);
   return parent < 0 ? undefined : parent;
-}
-
-function labelAt(outline: readonly OutlineEntry[], index: number): string {
-  return outline[index]?.[0].split('/').at(-1) ?? '';
 }
 
 /** A label that OLRC marks under another one than it is printed under. */

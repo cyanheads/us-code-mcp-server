@@ -27,7 +27,7 @@ export interface TextLink {
 }
 
 /** A stretch of the text that OLRC marks as a date. */
-export interface TextDate {
+interface TextDate {
   /** `YYYY-MM-DD` */
   readonly date: string;
   readonly start: number;
@@ -47,7 +47,7 @@ export interface RenderedText {
   readonly text: string;
 }
 
-export interface RenderOptions {
+interface RenderOptions {
   /** Identifier of the unit. Subdivisions whose identifiers start with it enter the outline. */
   readonly base?: string;
   /**
@@ -57,7 +57,10 @@ export interface RenderOptions {
   readonly footnotesFrom?: readonly UslmElement[];
 }
 
-/** Elements that open a line of their own, indented by depth. Notes quote whole acts, hence the rest. */
+/**
+ * Elements that open a line of their own, indented by depth. Notes quote whole acts, hence the
+ * rest.
+ */
 const SUBDIVISIONS: ReadonlySet<string> = new Set([
   ...HIERARCHY_KINDS,
   'section',
@@ -102,8 +105,9 @@ type OutlineDraft = [
 
 const TO_CODE = '/us/usc/';
 /**
- * What follows a link that ends inside a number: OLRC links `5701\u{2013}570` of `5701\u{2013}5707`, and `17` of
- * `17o`. Such a link names another section, and the citation is read from its words instead.
+ * What follows a link that ends inside a number: OLRC links `5701\u{2013}570` of
+ * `5701\u{2013}5707`, and `17` of `17o`. Such a link names another section, and the citation is
+ * read from its words instead.
  */
 const WORD_GOES_ON = /^[\p{L}\p{N}]/u;
 

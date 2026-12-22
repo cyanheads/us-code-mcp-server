@@ -1,6 +1,7 @@
 /**
  * @fileoverview Worker thread that builds an index, so that parsing does not hold up the server.
- * Imports relative paths only: a worker is loaded on its own, outside any alias of the main program.
+ * Imports relative paths only: a worker is loaded on its own, outside any alias of the main
+ * program.
  * @module services/us-code/index-build.worker
  */
 
@@ -9,10 +10,10 @@ import { type BuildOptions, buildIndex } from './index-builder.js';
 import type { BuildProgress, BuildResult } from './types.js';
 
 /** What the worker is started with. */
-export type BuildWorkerData = Omit<BuildOptions, 'onProgress'>;
+type BuildWorkerData = Omit<BuildOptions, 'onProgress'>;
 
 /** An error in a form that crosses threads. A cloned error loses its name and its codes. */
-export interface BuildFailure {
+interface BuildFailure {
   /** `EACCES`, `Z_DATA_ERROR` */
   readonly code?: string;
   /** SQLite's result code. */

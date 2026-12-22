@@ -1,7 +1,7 @@
 /**
- * @fileoverview Owns the index: serves the published one, builds the first, and replaces it when OLRC
- * publishes a newer release point. Any number of processes may share the directory. One of them
- * updates at a time, and the others follow the pointer it writes.
+ * @fileoverview Owns the index: serves the published one, builds the first, and replaces it when
+ * OLRC publishes a newer release point. Any number of processes may share the directory. One of
+ * them updates at a time, and the others follow the pointer it writes.
  * @module services/us-code/index-manager
  */
 
@@ -32,7 +32,9 @@ const PROGRESS_WRITE_MS = 2 * SECOND_MS;
 const REPLACED_INDEX_MS = MINUTE_MS;
 /** A call starts another attempt once the last failure is this old. */
 const CALL_RETRY_MS = MINUTE_MS;
-/** Waits after the first three failures in a row while there is no index. Later ones wait an hour. */
+/**
+ * Waits after the first three failures in a row while there is no index. Later ones wait an hour.
+ */
 const RETRY_MS = [MINUTE_MS, 5 * MINUTE_MS, 15 * MINUTE_MS];
 const STALE_MS = 14 * 24 * HOUR_MS;
 /** A longer timer fires at once. */
@@ -44,7 +46,9 @@ export interface IndexManagerOptions {
   readonly directory: string;
   /** The global one when absent. */
   readonly fetch?: typeof globalThis.fetch;
-  /** Hours between checks for a newer release point. 0 builds a missing index and never checks it. */
+  /**
+   * Hours between checks for a newer release point. 0 builds a missing index and never checks it.
+   */
   readonly refreshHours: number;
   /** A worker thread when absent. */
   readonly runBuild?: RunBuild;
@@ -53,7 +57,7 @@ export interface IndexManagerOptions {
 }
 
 /** What is known about the served index besides its release. */
-export interface IndexStatus {
+interface IndexStatus {
   /** ISO 8601 */
   readonly builtAt: string;
   /** Last time OLRC was seen to offer nothing newer. ISO 8601 */
@@ -175,10 +179,12 @@ export class IndexManager {
   }
 
   /**
-   * The index to answer a call from, waiting up to 25 s for the first one. Read everything the answer
-   * needs before the next `await`: the index is closed soon after a newer one takes its place.
+   * The index to answer a call from, waiting up to 25 s for the first one. Read everything the
+   * answer needs before the next `await`: the index is closed soon after a newer one takes its
+   * place.
    *
-   * @throws {McpError} `ServiceUnavailable` with the reason `index_building` or `index_unavailable`.
+   * @throws {McpError} `ServiceUnavailable` with the reason `index_building` or
+   *   `index_unavailable`.
    * @throws the reason of `signal` once it aborts. Only this wait ends, not the update.
    */
   async acquire(signal: AbortSignal): Promise<UsCodeIndex> {
@@ -349,7 +355,9 @@ export class IndexManager {
     wait();
   }
 
-  /** The lock, or nothing when another process holds it and there is an index to serve meanwhile. */
+  /**
+   * The lock, or nothing when another process holds it and there is an index to serve meanwhile.
+   */
   async #takeLock(signal: AbortSignal): Promise<BuildLock | undefined> {
     for (;;) {
       const lock = this.#directory.tryLock();

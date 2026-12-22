@@ -1,6 +1,6 @@
 /**
- * @fileoverview Brings the index directory up to date with OLRC: asks for the current release point,
- * downloads it, builds its index, checks the result, and publishes it.
+ * @fileoverview Brings the index directory up to date with OLRC: asks for the current release
+ * point, downloads it, builds its index, checks the result, and publishes it.
  * @module services/us-code/index-update
  */
 
@@ -29,7 +29,7 @@ const LEAST_LINKED_REFERENCES = 200_000;
 /** Part of the served index's counts that a new one must reach. */
 const LEAST_OF_CURRENT = 0.9;
 
-export interface IndexUpdate {
+interface IndexUpdate {
   /** The published index, when there is one that can be opened. */
   readonly current: IndexPointer | undefined;
   readonly directory: IndexDirectory;
@@ -129,15 +129,17 @@ function checkRejection(releasePoint: string, directory: IndexDirectory): void {
   );
 }
 
-/** Puts a file on the disk itself, so that a power cut cannot leave a published index with holes. */
+/**
+ * Puts a file on the disk itself, so that a power cut cannot leave a published index with holes.
+ */
 async function flushToDisk(path: string): Promise<void> {
   await using file = await open(path, 'r+');
   await file.sync();
 }
 
 /**
- * Builds the index of a downloaded release point, checks it, and publishes it. A failed build leaves
- * no file: a full disk must not stay full.
+ * Builds the index of a downloaded release point, checks it, and publishes it. A failed build
+ * leaves no file: a full disk must not stay full.
  *
  * @returns The index file that was replaced.
  */
@@ -193,7 +195,8 @@ async function buildAndPublish(
  * Checks for a newer release point and publishes its index. Only for the holder of the build lock.
  *
  * @returns The index file that was replaced, which other processes may still be reading.
- * @throws {Error} an `IndexProblem` or an error of the filesystem. The published index is as it was.
+ * @throws {Error} an `IndexProblem` or an error of the filesystem. The published index is as it
+ *   was.
  * @throws the reason of `signal` once it aborts. A partial download stays for the next attempt.
  */
 export async function updateIndex(

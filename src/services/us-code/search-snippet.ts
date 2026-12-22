@@ -65,7 +65,7 @@ function densest(text: string): Range | undefined {
     if (left > 0) inside.set(word, left);
     else inside.delete(word);
   }
-  const [first] = hits.slice(best, best + 1);
+  const first = hits[best];
   if (!first) return;
   // Repeats behind the last of the different words would only take room from the words around.
   const seen = new Set<string>();

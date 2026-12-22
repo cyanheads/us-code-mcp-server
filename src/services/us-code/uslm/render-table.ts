@@ -6,6 +6,8 @@
 import type { TextWriter } from './text-writer.js';
 import type { UslmElement } from './uslm-node.js';
 
+type RowGroup = 'body' | 'foot' | 'head';
+
 /** A cell, or nothing where a wider or taller cell reaches. */
 type Slot = UslmElement | undefined;
 
@@ -44,9 +46,9 @@ function layOut(group: readonly UslmElement[]): Slot[][] {
 }
 
 /** Rows of a table by group. Rows outside any group belong to the body. */
-function collectRows(table: UslmElement): Record<'body' | 'foot' | 'head', UslmElement[]> {
-  const rows = { body: [], foot: [], head: [] } as Record<'body' | 'foot' | 'head', UslmElement[]>;
-  const visit = (element: UslmElement, group: 'body' | 'foot' | 'head'): void => {
+function collectRows(table: UslmElement): Record<RowGroup, UslmElement[]> {
+  const rows: Record<RowGroup, UslmElement[]> = { body: [], foot: [], head: [] };
+  const visit = (element: UslmElement, group: RowGroup): void => {
     for (const child of element.children) {
       if (typeof child === 'string') continue;
       if (child.name === 'tr') rows[group].push(child);

@@ -18,7 +18,9 @@ const TOTAL_LIMIT_MS = 45_000;
 /** The all-titles file. The release point is everything after `@`, up to the extension. */
 const ALL_TITLES_LINK = /\bhref\s*=\s*(["'])([^"']*xml_uscAll@(\d+-[^/"']+?)\.zip)\1/gi;
 const TITLE_LINK = /\bxml_usc(\d+a?)@[^/"']+?\.zip["']/gi;
-/** The period that ends the sentence is not followed by a digit or a lower-case word (`Dec. 12`). */
+/**
+ * The period that ends the sentence is not followed by a digit or a lower-case word (`Dec. 12`).
+ */
 const CURRENCY_SENTENCE =
   /All files are current through (Public Law .{1,300}?)\.(?= ?[^ \d\p{Ll}]| ?$)/u;
 /** `162not155`: through law 162, without law 155. */
@@ -85,7 +87,7 @@ export interface PageRequest {
 }
 
 /** The page as fetched. */
-export interface DownloadPage {
+interface DownloadPage {
   readonly html: string;
   readonly lastModified?: string;
 }

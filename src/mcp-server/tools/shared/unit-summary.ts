@@ -121,6 +121,11 @@ export function nameUnit({
   return `${citation ?? key} (${heading})`;
 }
 
+/** Units to choose among, by the keys to pass: `key (heading); key (heading)`. */
+export function listKeys(units: readonly Pick<UnitSummary, 'heading' | 'key'>[]): string {
+  return units.map(({ heading, key }) => `${key} (${heading})`).join('; ');
+}
+
 /** Key, kind, status, and link of a unit, in one line. */
 export function formatUnitFacts({
   key,

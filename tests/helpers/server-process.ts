@@ -1,6 +1,7 @@
 /**
  * @fileoverview Runs the compiled server in a process of its own, under Node or Bun, and talks to it
  * as a client does. The process gets no variable of the test runner's and no way to the network.
+ * Tests that start processes of their own take the runtimes and the line reader from here.
  * @module tests/helpers/server-process
  */
 
@@ -26,7 +27,7 @@ function findRuntime(runtime: Runtime): string | undefined {
     .filter((program) => existsSync(program))
     .find((program) => spawnSync(program, ['-e', question]).stdout.toString().trim() === runtime);
 }
-const programs: Readonly<Record<Runtime, string | undefined>> = {
+export const programs: Readonly<Record<Runtime, string | undefined>> = {
   bun: findRuntime('bun'),
   node: findRuntime('node'),
 };
@@ -36,7 +37,7 @@ export const RUNTIMES = (['node', 'bun'] as const).map((runtime) => ({
 }));
 
 /** Lines a process has written, and those it will write. */
-class Lines {
+export class Lines {
   readonly all: string[] = [];
   /** Settles once the stream has ended and every line is there. */
   readonly end: Promise<unknown>;

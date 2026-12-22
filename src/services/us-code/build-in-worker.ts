@@ -13,8 +13,8 @@ import type { BuildResult } from './types.js';
 export type RunBuild = (options: BuildOptions, signal: AbortSignal) => Promise<BuildResult>;
 
 /**
- * Builds in a worker thread rather than a process: inside a desktop host, the program that runs this
- * server is not a plain Node binary that could be started again.
+ * Builds in a worker thread rather than a process: inside a desktop host, the program that runs
+ * this server is not a plain Node binary that could be started again.
  *
  * @throws {IndexProblem} `build_stopped` when the thread ends before the build does.
  * @throws the error of the build itself, with its name and codes.

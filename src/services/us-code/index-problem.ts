@@ -1,6 +1,7 @@
 /**
- * @fileoverview Why an attempt to check, download, or build ended without a new index. Every failure
- * becomes an `IndexProblem` before it is kept or shown, since a raw one can name a filesystem path.
+ * @fileoverview Why an attempt to check, download, or build ended without a new index. Every
+ * failure becomes an `IndexProblem` before it is kept or shown, since a raw one can name a
+ * filesystem path.
  * @module services/us-code/index-problem
  */
 
@@ -16,7 +17,7 @@ const CAUSES = {
     'the index directory cannot be written; set USCODE_INDEX_DIR to a writable directory',
 } as const;
 
-export type IndexProblemCode = keyof typeof CAUSES;
+type IndexProblemCode = keyof typeof CAUSES;
 
 /** A failure in words that are safe to show. The original is its `cause`, for the log. */
 export class IndexProblem extends Error {
@@ -43,7 +44,9 @@ const SQLITE_FULL = 13;
 /** SQLITE_PERM, SQLITE_READONLY, SQLITE_IOERR, SQLITE_CANTOPEN */
 const SQLITE_FILE_ERRORS = new Set([3, 8, 10, 14]);
 
-/** The problem when an error comes from the disk or the directory. A network error looks the same. */
+/**
+ * The problem when an error comes from the disk or the directory. A network error looks the same.
+ */
 export function storageProblem(error: unknown): IndexProblem | undefined {
   if (!(error instanceof Error)) return undefined;
   const { code, errcode } = error as { code?: unknown; errcode?: unknown };
@@ -62,9 +65,9 @@ export function storageProblem(error: unknown): IndexProblem | undefined {
 }
 
 /**
- * The problem behind any error of an attempt. Network errors and the early end of the build thread are
- * turned into problems where they are met, so one that is neither a problem nor from the disk came from
- * reading the downloaded files.
+ * The problem behind any error of an attempt. Network errors and the early end of the build thread
+ * are turned into problems where they are met, so one that is neither a problem nor from the disk
+ * came from reading the downloaded files.
  */
 export function toIndexProblem(error: unknown): IndexProblem {
   if (error instanceof IndexProblem) return error;

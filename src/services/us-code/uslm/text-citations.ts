@@ -33,11 +33,15 @@ export interface CitationContext {
   readonly title: string;
 }
 
-/** `6013`, `1395w–4`, or a range such as `3114–3116`. A decimal (`section 27.952`) is a regulation. */
+/**
+ * `6013`, `1395w–4`, or a range such as `3114–3116`. A decimal (`section 27.952`) is a regulation.
+ */
 const NUMBER = String.raw`\d{1,6}[A-Za-z]{0,5}(?:[\u{2013}-]\d{1,6}[A-Za-z]{0,2})?(?![0-9A-Za-z]|\.\d)`;
 const PATH = String.raw`(?: ?\([0-9A-Za-z]{1,6}\))*`;
 const LIST_START = /\b[Ss]ections? (?=\d)/g;
-/** The rest of a range of subdivisions, which counts as its first one: the `–(3)` of `(b)(1)–(3)`. */
+/**
+ * The rest of a range of subdivisions, which counts as its first one: the `–(3)` of `(b)(1)–(3)`.
+ */
 const PATH_RANGE = String.raw`(?:[\u{2013}-]\([0-9A-Za-z]{1,6}\))?`;
 const LIST_ITEM = new RegExp(`(${NUMBER})(${PATH})${PATH_RANGE}`, 'uy');
 /** A further subdivision of the section before: the `(b)` of `section 401(a) and (b)`. */
@@ -55,9 +59,9 @@ const FOLLOWED_BY = new RegExp(
 );
 /**
  * A title or act named further on, past the end of a parenthesis or past chapters that share it:
- * `(except sections 3302 and 4711) of subtitle I of title 41`, `section 1030 or chapter 119 of title
- * 18`. Any other `of` there belongs to the words before the parenthesis: `(as defined in section 61)
- * of the taxpayer`.
+ * `(except sections 3302 and 4711) of subtitle I of title 41`,
+ * `section 1030 or chapter 119 of title 18`. Any other `of` there belongs to the words before the
+ * parenthesis: `(as defined in section 61) of the taxpayer`.
  */
 const FOLLOWED_LATER = new RegExp(
   String.raw`${CALLS}(?:\)|,? (?:(?:and|or) )?(?:sub)?(?:chapter|part)s? [^.;()\u{2014}]{1,80}?) of (?:${WITHIN}${TITLE}|such Act\b)`,

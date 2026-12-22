@@ -173,7 +173,8 @@ function findProblem(required: readonly Term[], excluded: readonly Term[]): stri
 /**
  * Translates a query. Terms are joined with AND, written or not. An upper-case `OR` joins the two
  * terms right beside it, a leading minus or an upper-case `NOT` excludes a term from the whole query,
- * quotation marks make a phrase, and a closing `*` a prefix. A hyphenated word is a phrase: `1395w-4` becomes `"1395w 4"`.
+ * quotation marks make a phrase, and a closing `*` a prefix. A hyphenated word is a phrase:
+ * `1395w-4` becomes `"1395w 4"`.
  *
  * @param words the words of the index the query will run on.
  * @throws {McpError} `invalid_query` when nothing is left to look for, a prefix is too short, or there

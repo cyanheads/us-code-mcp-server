@@ -61,7 +61,7 @@ export interface UslmUnit {
 }
 
 /** Receives a unit when it closes. */
-export type UnitHandler = (unit: UslmUnit, meta: UslmFileMeta) => void;
+type UnitHandler = (unit: UslmUnit, meta: UslmFileMeta) => void;
 
 export class UslmReader {
   readonly #handler: UnitHandler;

@@ -4,6 +4,8 @@
  *
  * OLRC links only the first provision and the first page of an entry (`Pub. L. 111–203, title IX`
  * and `124 Stat. 1848`), so the rest is read from the words between the links.
+ *
+ * Also makes the official address of a public law or a Statutes at Large page.
  * @module services/us-code/uslm/source-credit
  */
 
@@ -12,7 +14,7 @@ import { type Footnote, type RenderedText, renderText, type TextLink } from './r
 import type { UslmElement } from './uslm-node.js';
 
 /** One law of a source credit. */
-export interface CreditEntry {
+interface CreditEntry {
   /** `YYYY-MM-DD`. Absent when the credit prints none before the next law. */
   readonly date?: string;
   /** Key of the law. Absent for a Statutes at Large page that follows no linked law. */
@@ -24,12 +26,12 @@ export interface CreditEntry {
 }
 
 /** A credit entry and where its law stands in the text. */
-export interface LocatedCreditEntry {
+interface LocatedCreditEntry {
   readonly at: number;
   readonly entry: CreditEntry;
 }
 
-export interface SourceCredit {
+interface SourceCredit {
   readonly entries: readonly LocatedCreditEntry[];
   readonly footnotes: readonly Footnote[];
   readonly text: string;
