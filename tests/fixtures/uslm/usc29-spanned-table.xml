@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t29" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 29</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>29</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-10-23T11:36:47</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id91f34847-cef7-11f1-84ab-de842b071767" identifier="/us/usc/t29"><num value="29">Title 29—</num><heading>LABOR</heading>
+<chapter style="-uslm-lc:I81" id="id923f93e6-cef7-11f1-84ab-de842b071767" identifier="/us/usc/t29/ch16"><num value="16">CHAPTER 16—</num><heading>VOCATIONAL REHABILITATION AND OTHER REHABILITATION SERVICES</heading>
+<subchapter style="-uslm-lc:I81" id="id925e8e0c-cef7-11f1-84ab-de842b071767" identifier="/us/usc/t29/ch16/schV"><num value="V">SUBCHAPTER V—</num><heading>RIGHTS AND ADVOCACY</heading>
+<section style="-uslm-lc:I80" id="id92634882-cef7-11f1-84ab-de842b071767" identifier="/us/usc/t29/s794"><num value="794">§ 794.</num><heading> Nondiscrimination under Federal grants and programs</heading><subsection style="-uslm-lc:I19" class="indent2 firstIndent-2" id="id92634883-cef7-11f1-84ab-de842b071767" identifier="/us/usc/t29/s794/a"><num value="a" class="bold">(a)</num><heading class="bold"> Promulgation of rules and regulations</heading><content><p style="-uslm-lc:I11" class="indent0">No otherwise qualified individual with a disability in the United States, as defined in <ref href="/us/usc/t29/s705/20">section 705(20) of this title</ref>, shall, solely by reason of her or his disability, be excluded from the participation in, be denied the benefits of, or be subjected to discrimination under any program or activity receiving Federal financial assistance or under any program or activity conducted by any Executive agency or by the United States Postal Service. The head of each such agency shall promulgate such regulations as may be necessary to carry out the amendments to this section made by the Rehabilitation, Comprehensive Services, and Developmental Disabilities Act of 1978. Copies of any proposed regulation shall be submitted to appropriate authorizing committees of the Congress, and such regulation may take effect no earlier than the thirtieth day after the date on which such regulation is so submitted to such committees.</p>
+</content>
+</subsection>
+<sourceCredit id="id92634893-cef7-11f1-84ab-de842b071767">(<ref href="/us/pl/93/112/tV/s504">Pub. L. 93–112, title V, § 504</ref>, <date date="1973-09-26">Sept. 26, 1973</date>, <ref href="/us/stat/87/394">87 Stat. 394</ref>; <ref href="/us/pl/95/602/tI">Pub. L. 95–602, title I</ref>, §§ 119, 122(d)(2), <date date="1978-11-06">Nov. 6, 1978</date>, <ref href="/us/stat/92/2982">92 Stat. 2982</ref>, 2987; <ref href="/us/pl/99/506/tI/s103/d/2/B">Pub. L. 99–506, title I, § 103(d)(2)(B)</ref>, title X, § 1002(e)(4), <date date="1986-10-21">Oct. 21, 1986</date>, <ref href="/us/stat/100/1810">100 Stat. 1810</ref>, 1844; <ref href="/us/pl/100/259/s4">Pub. L. 100–259, § 4</ref>, <date date="1988-03-22">Mar. 22, 1988</date>, <ref href="/us/stat/102/29">102 Stat. 29</ref>; <ref href="/us/pl/100/630/tII/s206/d">Pub. L. 100–630, title II, § 206(d)</ref>, <date date="1988-11-07">Nov. 7, 1988</date>, <ref href="/us/stat/102/3312">102 Stat. 3312</ref>; <ref href="/us/pl/102/569/tI/s102/p/32">Pub. L. 102–569, title I, § 102(p)(32)</ref>, title V, § 506, <date date="1992-10-29">Oct. 29, 1992</date>, <ref href="/us/stat/106/4360">106 Stat. 4360</ref>, 4428; <ref href="/us/pl/103/382/tIII/s394/i/2">Pub. L. 103–382, title III, § 394(i)(2)</ref>, <date date="1994-10-20">Oct. 20, 1994</date>, <ref href="/us/stat/108/4029">108 Stat. 4029</ref>; <ref href="/us/pl/105/220/tIV/s408/a/3">Pub. L. 105–220, title IV, § 408(a)(3)</ref>, <date date="1998-08-07">Aug. 7, 1998</date>, <ref href="/us/stat/112/1203">112 Stat. 1203</ref>; <ref href="/us/pl/107/110/tX/s1076/u/2">Pub. L. 107–110, title X, § 1076(u)(2)</ref>, <date date="2002-01-08">Jan. 8, 2002</date>, <ref href="/us/stat/115/2093">115 Stat. 2093</ref>; <ref href="/us/pl/113/128/tIV/s456/c">Pub. L. 113–128, title IV, § 456(c)</ref>, <date date="2014-07-22">July 22, 2014</date>, <ref href="/us/stat/128/1675">128 Stat. 1675</ref>; <ref href="/us/pl/114/95/tIX/s9215/mmm/3">Pub. L. 114–95, title IX, § 9215(mmm)(3)</ref>, <date date="2015-12-10">Dec. 10, 2015</date>, <ref href="/us/stat/129/2188">129 Stat. 2188</ref>.)</sourceCredit>
+</section>
+</subchapter>
+</chapter>
+<chapter style="-uslm-lc:I81" id="id927411c2-cef7-11f1-84ab-de842b071767" identifier="/us/usc/t29/ch18"><num value="18">CHAPTER 18—</num><heading>EMPLOYEE RETIREMENT INCOME SECURITY PROGRAM</heading>
+<subchapter style="-uslm-lc:I81" id="id92c9d231-cef7-11f1-84ab-de842b071767" identifier="/us/usc/t29/ch18/schIII"><num value="III">SUBCHAPTER III—</num><heading>PLAN TERMINATION INSURANCE</heading>
+<subtitle style="-uslm-lc:I81" id="id92c9d232-cef7-11f1-84ab-de842b071767" identifier="/us/usc/t29/ch18/schIII/stA"><num value="A" class="small-caps">Subtitle A—</num><heading class="small-caps">Pension Benefit Guaranty Corporation</heading>
+<section style="-uslm-lc:I80" id="id92ceb453-cef7-11f1-84ab-de842b071767" identifier="/us/usc/t29/s1306"><num value="1306">§ 1306.</num><heading> Premium rates</heading><subsection style="-uslm-lc:I19" class="indent2 firstIndent-2" id="id92ceb454-cef7-11f1-84ab-de842b071767" identifier="/us/usc/t29/s1306/a"><num value="a" class="bold">(a)</num><heading class="bold"> Schedules for premium rates and bases for application; establishment, coverage, etc.</heading><paragraph style="-uslm-lc:I11" class="indent0" id="id92ceb455-cef7-11f1-84ab-de842b071767" identifier="/us/usc/t29/s1306/a/1"><num value="1">(1)</num><content> The corporation shall prescribe such schedules of premium rates and bases for the application of those rates as may be necessary to provide sufficient revenue to the fund for the corporation to carry out its functions under this subchapter. The premium rates charged by the corporation for any period shall be uniform for all plans, other than multiemployer plans, insured by the corporation with respect to basic benefits guaranteed by it under <ref href="/us/usc/t29/s1322">section 1322 of this title</ref>, and shall be uniform for all multiemployer plans with respect to basic benefits guaranteed by it under <ref href="/us/usc/t29/s1322a">section 1322a of this title</ref>.</content>
+</paragraph>
+</subsection>
+<notes type="uscNote" id="id92d0fdfc-cef7-11f1-84ab-de842b071767">
+<note style="-uslm-lc:I74" role="crossHeading" topic="editorialNotes" id="id92d0fdfd-cef7-11f1-84ab-de842b071767"><heading class="centered"><b>Editorial Notes</b></heading></note>
+<note style="-uslm-lc:I74" role="crossHeading" topic="statutoryNotes" id="id92d0fe00-cef7-11f1-84ab-de842b071767"><heading class="centered"><b>Statutory Notes and Related Subsidiaries</b></heading></note>
+<note style="-uslm-lc:I74" topic="effectiveDateOfAmendment" id="id92d0fe0a-cef7-11f1-84ab-de842b071767"><heading class="centered smallCaps">Effective Date of 1994 Amendment</heading><p><ref href="/us/pl/103/465/tVII/s774/a/2">Pub. L. 103–465, title VII, § 774(a)(2)</ref>, <date date="1994-12-08">Dec. 8, 1994</date>, <ref href="/us/stat/108/5045">108 Stat. 5045</ref>, provided that:<quotedContent origin="/us/pl/103/465/tVII/s774/a/2">
+<subparagraph style="-uslm-lc:I21" class="indent0"><num value="A">“(A)</num><heading> <inline class="small-caps">In general</inline>.—</heading><content>The amendments made by this subsection [amending this section] shall be effective for plan years beginning on or after <date date="1994-07-01">July 1, 1994</date>.</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I21" class="indent0"><num value="B">“(B)</num><heading> <inline class="small-caps">Transition rule</inline>.—</heading><chapeau>In the case of plan years beginning on or after <date date="1994-07-01">July 1, 1994</date>, and before <date date="1996-07-01">July 1, 1996</date>, the additional premium payable with respect to any participant by reason of the amendments made by this section shall not exceed the sum of—</chapeau><clause style="-uslm-lc:I22" class="indent1"><num value="i">“(i)</num><content> $53, and</content>
+</clause>
+<clause style="-uslm-lc:I22" class="indent1"><num value="ii">“(ii)</num><chapeau> the product derived by multiplying—</chapeau><subclause style="-uslm-lc:I23" class="indent2"><num value="I">“(I)</num><content> the excess (if any) of the amount determined under clause (i) of section 4006(a)(3)(E) of the Employee Retirement Income Security Act of 1974 [subsec. (a)(3)(E) of this section], over $53, by</content>
+</subclause>
+<subclause style="-uslm-lc:I23" class="indent2"><num value="II">“(II)</num><content> the applicable percentage.</content>
+</subclause>
+</clause>
+
+<continuation style="-uslm-lc:I33" class="indent0 firstIndent0">For purposes of this subparagraph, the applicable percentage shall be the percentage specified in the following table:</continuation>
+
+<chapeau>
+<table width="50%" style="border-collapse:collapse; border=0;  -uslm-lc: c3,L0,tp0,p7,7/8,s15,r15,17,tp0,p7,7/8,s15,r15,17; " id="id92d0fe0b-cef7-11f1-84ab-de842b071767" xmlns="http://www.w3.org/1999/xhtml">
+<colgroup>
+<col style="min-width: 88pt;"/>
+<col style="min-width: 54pt;"/>
+<col style="width:63pt ; max-width:63pt;"/>
+</colgroup>
+<thead>
+<tr class="header" style="font-size:7pt;-uslm-lc:h1;">
+<th colspan="2" style="min-width: 88.0pt; text-align:center; vertical-align:middle;"><p style=" text-align:center;"><b>For the plan year beginning:</b></p></th><th rowspan="2" style="width:63.0pt ; max-width:63.0pt; text-align:center; vertical-align:middle;"><p style=" text-align:center;"><b>The applicable percentage is:</b></p></th></tr>
+<tr class="header" style="font-size:7pt;-uslm-lc:h2;">
+<th style=" text-align:center; vertical-align:middle;"><p style=" text-align:center;"><b>on or after</b></p></th><th style="min-width: 54.0pt; text-align:center; vertical-align:middle;"><p style=" text-align:center;"><b>but before</b></p></th></tr>
+</thead>
+<tbody style="line-height:8pt; font-size:7pt;">
+<tr style="-uslm-lc:I31;"><td style=" text-align:left; vertical-align:top; padding-right:2pt;"><p style=" text-align:left;" class="leaders"><span><span class="date">July 1, 1994</span></span></p></td><td style=" text-align:left; vertical-align:top; padding-right:2pt; padding-left: 2pt;"><p style=" text-align:left; text-indent: -1em; padding-left:1em;" class="leaders"><span><span class="date">July 1, 1995</span></span></p></td><td style=" text-align:right; vertical-align:top; padding-left: 2pt;"><p style=" text-align:center; text-indent: -1em; padding-left:1em;">20 percent  </p></td></tr>
+<tr style="-uslm-lc:I01;"><td style=" text-align:left; vertical-align:top; padding-right:2pt;"><p style=" text-align:left; text-indent: -1em; padding-left:1em;" class="leaders"><span><span class="date">July 1, 1995</span></span></p></td><td style=" text-align:left; vertical-align:top; padding-right:2pt; padding-left: 2pt;"><p style=" text-align:left; text-indent: -1em; padding-left:1em;" class="leaders"><span><span class="date">July 1, 1996</span></span></p></td><td style=" text-align:right; vertical-align:top; padding-left: 2pt;"><p style=" text-align:center; text-indent: -1em; padding-left:1em;">60 percent.”</p></td></tr>
+</tbody>
+</table>
+</chapeau>
+</subparagraph>
+</quotedContent>
+</p>
+<p><ref href="/us/pl/103/465/tVII/s774/b/3">Pub. L. 103–465, title VII, § 774(b)(3)</ref>, <date date="1994-12-08">Dec. 8, 1994</date>, <ref href="/us/stat/108/5046">108 Stat. 5046</ref>, provided that: <quotedContent origin="/us/pl/103/465/tVII/s774/b/3">“The amendments made by this subsection [amending this section] shall apply to plan years beginning after the date of the enactment of this Act [<date date="1994-12-08">Dec. 8, 1994</date>].</quotedContent>
+</p>
+</note>
+</notes>
+</section>
+</subtitle>
+</subchapter>
+</chapter>
+</title>
+</main>
+</uscDoc>

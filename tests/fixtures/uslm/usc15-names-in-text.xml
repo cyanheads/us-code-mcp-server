@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t15" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 15</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>15</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-12-17T11:11:52</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id9c1dfba0-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15"><num value="15">Title 15—</num><heading>COMMERCE AND TRADE</heading>
+<chapter style="-uslm-lc:I81" id="id9c6f0267-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/ch2B"><num value="2B">CHAPTER 2B—</num><heading>SECURITIES EXCHANGES</heading>
+<section style="-uslm-lc:I80" id="id9c6f0269-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s78a"><num value="78a">§ 78a.</num><heading> Short title</heading><content>
+<p style="-uslm-lc:I11" class="indent0">This chapter may be cited as the “Securities Exchange Act of 1934.”</p>
+</content><sourceCredit id="id9c6f026a-fa34-11f1-bdec-ca0c7877b61c">(<ref href="/us/act/1934-06-06/ch404">June 6, 1934, ch. 404</ref>, title I, § 1, <ref href="/us/stat/48/881">48 Stat. 881</ref>.)</sourceCredit>
+<notes type="uscNote" id="id9c6f026b-fa34-11f1-bdec-ca0c7877b61c">
+<note style="-uslm-lc:I74" role="crossHeading" topic="editorialNotes" id="id9c6f026c-fa34-11f1-bdec-ca0c7877b61c"><heading class="centered"><b>Editorial Notes</b></heading></note>
+<note style="-uslm-lc:I75" topic="referencesInText" id="id9c6f026d-fa34-11f1-bdec-ca0c7877b61c">
+<heading class="centered smallCaps">References in Text</heading><p>This chapter, referred to in text, was in the original “This Act” meaning the Securities Exchange Act of 1934, <ref href="/us/act/1934-06-06/ch404">act June 6, 1934, ch. 404</ref>. The act was divided into two titles as follows: <quotedContent>“Title I—Regulation of Securities Exchanges”</quotedContent>
+ and “Title II—Amendments to Securities Act of 1933.” This section was section 1 of title I of the Act, which title, as amended, is set out as sections 78a to 78d–5, 78e to 78<i>l</i>, 78m, 78m–1, 78n to 78<i>o</i>, 78<i>o</i>–3, 78<i>o</i>–4, 78<i>o</i>–5 to 78<i>o</i>–7, 78<i>o</i>–10 to 78u–6, 78v to 78dd–1, 78ee to 78hh, 78mm, and 78pp to 78rr of this title. Sections 78kk, 78<i>ll</i>, 78nn, 78<i>oo</i>, and 78rr of this title, which were directed to be added at the end of the Securities Exchange Act of 1934, have been treated in the Code as added to title I of the Act to reflect the probable intent of Congress. See Codification notes set out under those sections. Title II of the act amended or repealed sections 77b, 77c, 77d, 77e, 77j, 77k, 77m, 77<i>o</i>, and 77s of this title, and added former sections 78ii and 78jj of this title. For complete classification of this Act to the Code, see Tables.</p>
+</note>
+</notes>
+</section>
+<section style="-uslm-lc:I80" id="id9c86d062-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s78j"><num value="78j">§ 78j.</num><heading> Manipulative and deceptive devices</heading>
+<chapeau style="-uslm-lc:I11" class="indent0">It shall be unlawful for any person, directly or indirectly, by the use of any means or instrumentality of interstate commerce or of the mails, or of any facility of any national securities exchange—</chapeau><subsection style="-uslm-lc:I12" class="indent1" id="id9c86d063-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s78j/a"><num value="a">(a)</num><paragraph style="-uslm-lc:I12" class="indent1" id="id9c86d064-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s78j/a/1"><num value="1">(1)</num><content> To effect a short sale, or to use or employ any stop-loss order in connection with the purchase or sale, of any security other than a government security, in contravention of such rules and regulations as the Commission may prescribe as necessary or appropriate in the public interest or for the protection of investors.</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9c86d065-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s78j/a/2"><num value="2">(2)</num><content> Paragraph (1) of this subsection shall not apply to security futures products.</content>
+</paragraph>
+</subsection>
+<subsection style="-uslm-lc:I12" class="indent1" id="id9c86d066-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s78j/b"><num value="b">(b)</num><content> To use or employ, in connection with the purchase or sale of any security registered on a national securities exchange or any security not so registered, or any securities-based swap agreement <ref class="footnoteRef" idref="fn002052">1</ref><note type="footnote" id="fn002052"><num>1</num> So in original. Probably should be followed by a comma.</note> any manipulative or deceptive device or contrivance in contravention of such rules and regulations as the Commission may prescribe as necessary or appropriate in the public interest or for the protection of investors.</content>
+</subsection>
+<subsection style="-uslm-lc:I12" class="indent1" id="id9c86d067-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s78j/c"><num value="c">(c)</num><paragraph style="-uslm-lc:I12" class="indent1" id="id9c86d068-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s78j/c/1"><num value="1">(1)</num><content> To effect, accept, or facilitate a transaction involving the loan or borrowing of securities in contravention of such rules and regulations as the Commission may prescribe as necessary or appropriate in the public interest or for the protection of investors.</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9c86d069-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s78j/c/2"><num value="2">(2)</num><content> Nothing in paragraph (1) may be construed to limit the authority of the appropriate Federal banking agency (as defined in <ref href="/us/usc/t12/s1813/q">section 1813(q) of title 12</ref>), the National Credit Union Administration, or any other Federal department or agency having a responsibility under Federal law to prescribe rules or regulations restricting transactions involving the loan or borrowing of securities in order to protect the safety and soundness of a financial institution or to protect the financial system from systemic risk.</content>
+</paragraph>
+</subsection>
+
+<continuation style="-uslm-lc:I10" class="indent0 firstIndent0">Rules promulgated under subsection (b) that prohibit fraud, manipulation, or insider trading (but not rules imposing or specifying reporting or recordkeeping requirements, procedures, or standards as prophylactic measures against fraud, manipulation, or insider trading), and judicial precedents decided under subsection (b) and rules promulgated thereunder that prohibit fraud, manipulation, or insider trading, shall apply to security-based swap agreements to the same extent as they apply to securities. Judicial precedents decided under <ref href="/us/usc/t15/s77q/a">section 77q(a) of this title</ref> and sections 78i, 78<i>o</i>, 78p, 78t, and 78u–1 of this title, and judicial precedents decided under applicable rules promulgated under such sections, shall apply to security-based swap agreements to the same extent as they apply to securities.</continuation>
+<sourceCredit id="id9c86d06a-fa34-11f1-bdec-ca0c7877b61c">(<ref href="/us/act/1934-06-06/ch404">June 6, 1934, ch. 404</ref>, title I, § 10, <ref href="/us/stat/48/891">48 Stat. 891</ref>; <ref href="/us/pl/106/554/s1/a/5/tII/tIII/s303/d">Pub. L. 106–554, § 1(a)(5) [title II, § 206(g), title III, § 303(d)]</ref>, <date date="2000-12-21">Dec. 21, 2000</date>, <ref href="/us/stat/114/2763">114 Stat. 2763</ref>, 2763A–432, 2763A–454; <ref href="/us/pl/111/203/tVII/s762/d/3">Pub. L. 111–203, title VII, § 762(d)(3)</ref>, title IX, §§ 929L(2), 984(a), <date date="2010-07-21">July 21, 2010</date>, <ref href="/us/stat/124/1761">124 Stat. 1761</ref>, 1861, 1932.)</sourceCredit>
+</section>
+</chapter>
+<chapter style="-uslm-lc:I81" id="id9ef2eead-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/ch90"><num value="90">CHAPTER 90—</num><heading>PROPANE EDUCATION AND RESEARCH</heading>
+<section style="-uslm-lc:I80" id="id9ef2eeb9-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s6402"><num value="6402">§ 6402.</num><heading> Definitions</heading>
+<chapeau style="-uslm-lc:I11" class="indent0">For the purposes of this chapter—</chapeau><paragraph style="-uslm-lc:I12" class="indent1" id="id9ef2eeba-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s6402/1"><num value="1">(1)</num><content> the term “Council” means a Propane Education and Research Council created pursuant to <ref href="/us/usc/t15/s6403">section 6403 of this title</ref>;</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9ef2eebb-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s6402/2"><num value="2">(2)</num><content> the term “industry” means those persons involved in the production, transportation, and sale of propane, and in the manufacture and distribution of propane utilization equipment, in the United States;</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9ef2eebc-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s6402/3"><num value="3">(3)</num><content> the term “industry trade association” means an organization exempt from tax, under section 501(c)(3) or (6) of title 26, representing the propane industry;</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9ef2eebd-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s6402/4"><num value="4">(4)</num><content> the term “odorized propane” means propane which has had odorant added to it;</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9ef2eebe-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s6402/5"><num value="5">(5)</num><content> the term “producer” means the owner of propane at the time it is recovered at a gas processing plant or refinery;</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9ef2eebf-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s6402/6"><num value="6">(6)</num><content> the term “propane” means a hydrocarbon whose chemical composition is predominantly C<sup>3</sup>H<sup>8</sup>, whether recovered from natural gas or crude oil, and includes liquefied petroleum gases and mixtures thereof;</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9ef2eec0-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s6402/7"><num value="7">(7)</num><content> the term “public member” means a member of the Council, other than a representative of producers or retail marketers, representing significant users of propane, public safety officials, academia, the propane research community, or other groups knowledgeable about propane;</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9ef2eec1-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s6402/8"><num value="8">(8)</num><content> the term “qualified industry organization” means the National Propane Gas Association, the Gas Processors Association, a successor association of such associations, or a group of retail marketers or producers who collectively represent at least 25 percent of the volume of propane sold or produced in the United States;</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9ef2eec2-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s6402/9"><num value="9">(9)</num><content> the term “retail marketer” means a person engaged primarily in the sale of odorized propane to the ultimate consumer or to retail propane dispensers;</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9ef2eec3-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s6402/10"><num value="10">(10)</num><content> the term “retail propane dispenser” means a person who sells odorized propane to the ultimate consumer but is not engaged primarily in the business of such sales; and</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9ef2eec4-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s6402/11"><num value="11">(11)</num><content> the term “Secretary” means the Secretary of Energy.</content>
+</paragraph>
+<sourceCredit id="id9ef2eec5-fa34-11f1-bdec-ca0c7877b61c">(<ref href="/us/pl/104/284/s3">Pub. L. 104–284, § 3</ref>, <date date="1996-10-11">Oct. 11, 1996</date>, <ref href="/us/stat/110/3370">110 Stat. 3370</ref>.)</sourceCredit>
+</section>
+</chapter>
+</title>
+</main>
+</uscDoc>

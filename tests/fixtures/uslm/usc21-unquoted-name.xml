@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t21" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 21</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>21</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-11-05T02:00:09</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id236ac3bb-d94b-11f1-959a-b5d39ea12fee" identifier="/us/usc/t21"><num value="21">Title 21—</num><heading>FOOD AND DRUGS</heading>
+<chapter style="-uslm-lc:I81" id="id2378f4fd-d94b-11f1-959a-b5d39ea12fee" identifier="/us/usc/t21/ch9"><num value="9">CHAPTER 9—</num><heading>FEDERAL FOOD, DRUG, AND COSMETIC ACT</heading>
+<subchapter style="-uslm-lc:I81" id="id237b65ff-d94b-11f1-959a-b5d39ea12fee" identifier="/us/usc/t21/ch9/schI"><num value="I">SUBCHAPTER I—</num><heading>SHORT TITLE</heading>
+<section style="-uslm-lc:I80" id="id237b6600-d94b-11f1-959a-b5d39ea12fee" identifier="/us/usc/t21/s301"><num value="301">§ 301.</num><heading> Short title</heading><content>
+<p style="-uslm-lc:I11" class="indent0">This chapter may be cited as the Federal Food, Drug, and Cosmetic Act.</p>
+</content><sourceCredit id="id237b6601-d94b-11f1-959a-b5d39ea12fee">(<ref href="/us/act/1938-06-25/ch675/s1">June 25, 1938, ch. 675, § 1</ref>, <ref href="/us/stat/52/1040">52 Stat. 1040</ref>.)</sourceCredit>
+<notes type="uscNote" id="id237b6602-d94b-11f1-959a-b5d39ea12fee">
+<note style="-uslm-lc:I74" role="crossHeading" topic="statutoryNotes" id="id237b6603-d94b-11f1-959a-b5d39ea12fee"><heading class="centered"><b>Statutory Notes and Related Subsidiaries</b></heading></note>
+<note style="-uslm-lc:I74" topic="effectiveDate" id="id237b6604-d94b-11f1-959a-b5d39ea12fee"><heading class="centered smallCaps">Effective Date; Postponement in Certain Cases</heading><p><ref href="/us/act/1939-06-23/ch242">Act June 23, 1939, ch. 242</ref>, §§ 1, 2, <ref href="/us/stat/53/853">53 Stat. 853</ref>, 854, provided that:<quotedContent origin="/us/act/1939-06-23/ch242">
+<section style="-uslm-lc:I21"><num value="1">“[Sec. 1]</num><subsection style="-uslm-lc:I21" class="indent0"><num value="a"> (a)</num><content> The effective date of the following provisions of the Federal Food, Drug, and Cosmetic Act is hereby postponed until <date date="1940-01-01">January 1, 1940</date>: Sections 402(c) [342(c) of this title]; 403(e)(1) [343(e)(1) of this title]; 403(g), (h), (i), (j), and (k) [343(g) to (k) of this title]; 501(a), (4) [351(a)(4) of this title]; 502(b), (d), (e), (f), (g), and (h) [352(b), (d) to (h) of this title]; 601(e) [361(e) of this title]; and 602(b) [362(b) of this title].</content>
+</subsection>
+<subsection style="-uslm-lc:I21" class="indent0"><num value="b">“(b)</num><content> The Secretary of Agriculture shall promulgate regulations further postponing to <date date="1940-07-01">July 1, 1940</date>[,] the effective date of the provisions of sections 403(e)(1) [343(e)(1) of this title]; 403(g), (h), (i), (j), and (k) [343(g) to (k)]; 502(b), (d), (e), (f), (g), and (h) [352(b), (d) to (h) of this title]; and 602(b) [362(b) of this title] of such Act with respect to lithographed labeling which was manufactured prior to <date date="1939-02-01">February 1, 1939</date>, and to containers bearing labeling which, prior to <date date="1939-02-01">February 1, 1939</date>, was lithographed, etched, stamped, pressed, printed, fused or blown on or in such containers, where compliance with such provisions would be unduly burdensome by reason of causing the loss of valuable stocks of such labeling or containers, and where such postponement would not prevent the public interest being adequately served: Provided, That in no case shall such regulations apply to labeling which would not have complied with the requirements of the Food and Drugs Act of <date date="1906-06-30">June 30, 1906</date>, as amended.</content>
+</subsection>
+</section>
+<section style="-uslm-lc:I21"><num value="2">“Sec. 2.</num><subsection style="-uslm-lc:I21" class="indent0"><num value="a"> (a)</num><content> The provisions of section 8 [<ref href="/us/usc/t21/s10">section 10 of this title</ref>], paragraph fifth, under the heading ‘In the case of food:’, of the Food and Drugs Act of <date date="1906-06-30">June 30, 1906</date>, as amended, and regulations promulgated thereunder, and all other provisions of such Act to the extent that they may relate to the enforcement of such section 8 [<ref href="/us/usc/t21/s10">section 10 of this title</ref>] and of such regulations, shall remain in force until <date date="1940-01-01">January 1, 1940</date>.</content>
+</subsection>
+<subsection style="-uslm-lc:I21" class="indent0"><num value="b">“(b)</num><content> The provisions of such Act of <date date="1906-06-30">June 30, 1906</date>, as amended, [sections 1 to 5, 7 to 15, and 372a of this title] to the extent that they impose, or authorize the imposition of, any requirement imposed by section 403(k) of the Federal Food, Drug, and Cosmetic Act [<ref href="/us/usc/t21/s343/k">section 343(k) of this title</ref>], shall remain in force until <date date="1940-01-01">January 1, 1940</date>.</content>
+</subsection>
+<subsection style="-uslm-lc:I21" class="indent0"><num value="c">“(c)</num><chapeau> Notwithstanding the provisions of section 1 of this Act, such section shall not apply—</chapeau><paragraph style="-uslm-lc:I22" class="indent1"><num value="1">“(1)</num><content> to the provisions of section 502(d) and (e) of the Federal Food, Drug, and Cosmetic Act [352(d), (e) of this title], insofar as such provisions relate to any substance named in section 8 [<ref href="/us/usc/t21/s10">section 10 of this title</ref>], paragraph second, under the heading ‘In the case of drugs:’, of the Food and Drugs Act of <date date="1906-06-30">June 30, 1906</date>, as amended, or a derivative of any such substance; or</content>
+</paragraph>
+<paragraph style="-uslm-lc:I22" class="indent1"><num value="2">“(2)</num><content> to the provisions of section 502(b), (d), (e), (f), (g), and (h) of the Federal Food, Drug, and Cosmetic Act [352(b), (d) to (h) of this title], insofar as such provisions relate to drugs to which section 505 [355 of this title] of such Act applies.”</content>
+</paragraph>
+</subsection>
+</section>
+</quotedContent>
+</p>
+</note>
+<note style="-uslm-lc:I74" topic="effectiveDate" id="id237b6605-d94b-11f1-959a-b5d39ea12fee"><heading class="centered smallCaps">Effective Date</heading><p><ref href="/us/act/1938-06-25/ch675/s1002/a">Act June 25, 1938, ch. 675, § 1002(a)</ref>, formerly § 902(a), <ref href="/us/stat/52/1059">52 Stat. 1059</ref>; renumbered § 1002(a), <ref href="/us/pl/111/31/dA/tI/s101/b/2">Pub. L. 111–31, div. A, title I, § 101(b)(2)</ref>, <date date="2009-06-22">June 22, 2009</date>, <ref href="/us/stat/123/1784">123 Stat. 1784</ref>, provided that: <quotedContent origin="/us/pl/111/31/dA/tI/s101/b/2">“This Act [enacting this chapter and repealing sections 1 to 5 and 7 to 15 of this title], shall take effect twelve months after the date of its enactment [<date date="1938-06-25">June 25, 1938</date>]. The Federal Food and Drugs Act of <date date="1906-06-30">June 30, 1906</date>, as amended (U.S.C., 1934 ed., title 21, secs. 1–15), shall remain in force until such effective date, and, except as otherwise provided in this subsection, is hereby repealed effective upon such date: <i>Provided</i>, That the provisions of section 701 [<ref href="/us/usc/t21/s371">section 371 of this title</ref>] shall become effective on the enactment of this Act, and thereafter the Secretary is authorized hereby to (1) conduct hearings and to promulgate regulations which shall become effective on or after the effective date of this Act as the Secretary shall direct, and (2) designate prior to the effective date of this Act food having common or usual names and exempt such food from the requirements of clause (2) of section 403(i) [<ref href="/us/usc/t21/s343/i">section 343(i) of this title</ref>] for a reasonable time to permit the formulation, promulgation, and effective application of definitions and standards of identity therefor as provided by section 401 [<ref href="/us/usc/t21/s341">section 341 of this title</ref>]: <i>Provided further</i>, That sections 502(j), 505, and 601(a) [sections 352(j), 355, 361(a), respectively of this title], and all other provisions of this Act to the extent that they may relate to the enforcement of such sections, shall take effect on the date of the enactment of this Act, except that in the case of a cosmetic to which the proviso of section 601(a) [<ref href="/us/usc/t21/s361/a">section 361(a) of this title</ref>], relates, such cosmetic shall not, prior to the ninetieth day after such date of enactment, be deemed adulterated by reason of the failure of its label to bear the legend prescribed in such proviso: <i>Provided further</i>, That the Act of <date date="1923-03-04">March 4, 1923</date> (U.S.C., 1934 ed., title 21, sec. 6 [<ref href="/us/usc/t21/s321a">section 321a of this title</ref>]; <ref href="/us/stat/42/1500">42 Stat. 1500</ref>, ch. 268), defining butter and providing a standard therefor; the Act of <date date="1919-07-24">July 24, 1919</date> (U.S.C., 1934 ed., title 21, sec. 10 [<ref href="/us/usc/t21/s321b">section 321b of this title</ref>]; <ref href="/us/stat/41/271">41 Stat. 271</ref>, ch. 26], defining wrapped meats as in package form; and the amendment to the Food and Drugs Act, section 10A, approved <date date="1935-08-27">August 27, 1935</date> (U.S.C. 1934 ed., Sup. III, title 21, sec. 14a [<ref href="/us/usc/t21/s372a">section 372a of this title</ref>]) shall remain in force and effect and be applicable to the provisions of this Act.”</quotedContent>
+</p>
+</note>
+</notes>
+</section>
+</subchapter>
+</chapter>
+</title>
+</main>
+</uscDoc>

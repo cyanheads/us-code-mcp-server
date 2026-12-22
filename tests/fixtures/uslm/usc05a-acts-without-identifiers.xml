@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t5a" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 5 Appendix</dc:title>
+  <dc:type>USCTitleAppendix</dc:type>
+  <docNumber>5a</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2023-05-15T11:58:47</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<appendix id="id60cc7263-f339-11ed-984b-a59ba06d886c" identifier="/us/usc/t5a"><num value="5a">Title 5—APPENDIX</num><heading>FEDERAL ADVISORY COMMITTEE ACT</heading>
+<note topic="miscellaneous" id="id60cc7264-f339-11ed-984b-a59ba06d886c"><p>Current through 119-162not155</p></note>
+<compiledAct style="-uslm-lc:I04" id="id60cc7266-f339-11ed-984b-a59ba06d886c"><heading>FEDERAL ADVISORY COMMITTEE ACT</heading>
+<section status="transferred" style="-uslm-lc:I80" id="id60cc7267-f339-11ed-984b-a59ba06d886c"><num value="1">[§ 1.</num><heading> Transferred]</heading><notes type="uscNote" id="id60cc7268-f339-11ed-984b-a59ba06d886c">
+<note style="-uslm-lc:I74" role="crossHeading" topic="editorialNotes" id="id60cc7269-f339-11ed-984b-a59ba06d886c"><heading class="centered"><b>Editorial Notes</b></heading></note>
+<note style="-uslm-lc:I76" topic="codification" id="id60cc726a-f339-11ed-984b-a59ba06d886c"><heading class="centered smallCaps">Codification</heading>
+<p style="-uslm-lc:I21" class="indent0">Section, <ref href="/us/pl/92/463/s1">Pub. L. 92–463, § 1</ref>, <date date="1972-10-06">Oct. 6, 1972</date>, <ref href="/us/stat/86/770">86 Stat. 770</ref>, which provided that <ref href="/us/pl/92/463">Pub. L. 92–463</ref> could be cited as the “Federal Advisory Committee Act”, was transferred and is set out as a note under <ref href="/us/usc/t5/s1001">section 1001 of this title</ref>.</p>
+</note>
+</notes>
+</section>
+<section status="omitted" style="-uslm-lc:I80" id="id60cc727b-f339-11ed-984b-a59ba06d886c"><num value="16">[§ 16.</num><heading> Omitted]</heading><notes type="uscNote" id="id60cc727c-f339-11ed-984b-a59ba06d886c">
+<note style="-uslm-lc:I74" role="crossHeading" topic="editorialNotes" id="id60cc727d-f339-11ed-984b-a59ba06d886c"><heading class="centered"><b>Editorial Notes</b></heading></note>
+<note style="-uslm-lc:I76" topic="codification" id="id60cc727e-f339-11ed-984b-a59ba06d886c"><heading class="centered smallCaps">Codification</heading>
+<p style="-uslm-lc:I21" class="indent0">Section, <ref href="/us/pl/92/463/s16">Pub. L. 92–463, § 16</ref>, formerly § 15, <date date="1972-10-06">Oct. 6, 1972</date>, <ref href="/us/stat/86/776">86 Stat. 776</ref>; renumbered § 16, <ref href="/us/pl/105/153/s2/b">Pub. L. 105–153, § 2(b)</ref>, <date date="1997-12-17">Dec. 17, 1997</date>, <ref href="/us/stat/111/2689">111 Stat. 2689</ref>, which provided that, except as provided in section 7(b) thereof, <ref href="/us/pl/92/463">Pub. L. 92–463</ref> would become effective upon the expiration of ninety days following <date date="1972-10-06">Oct. 6, 1972</date>, was omitted in light of the repeal of sections 2 to 15 of <ref href="/us/pl/92/463">Pub. L. 92–463</ref> and restatement of those provisions in chapter 10 of this title.</p>
+</note>
+</notes>
+</section>
+</compiledAct>
+<reorganizationPlans style="-uslm-lc:I04" id="id60d60edd-f339-11ed-984b-a59ba06d886c" identifier="/us/usc/t5a/reorgPlans"><heading>REORGANIZATION PLANS</heading>
+<reorganizationPlan style="-uslm-lc:I74" id="id60e43fba-f339-11ed-984b-a59ba06d886c" identifier="/us/usc/t5a/reorgPlan/1949/1"><heading>REORGANIZATION PLAN NO. 1 OF 1949</heading>
+<content><p style="-uslm-lc:I21" class="indent0">Reorganization Plan No. 1 of 1949, which proposed establishment of a Department of Welfare, was submitted to Congress on <date date="1949-06-20">June 20, 1949</date>, and was disapproved by the Senate on <date date="1949-08-16">Aug. 16, 1949</date>.</p>
+</content>
+</reorganizationPlan>
+<reorganizationPlan style="-uslm-lc:I74" id="id60f297c2-f339-11ed-984b-a59ba06d886c" identifier="/us/usc/t5a/reorgPlan/1953/4"><heading>REORGANIZATION PLAN NO. 4 OF 1953</heading>
+<content><p style="-uslm-lc:I21" class="indent0">Reorg. Plan No. 4 of 1953, 18 F.R. 3577, <ref href="/us/stat/67/636">67 Stat. 636</ref>, which related to the Department of Justice, was repealed by <ref href="/us/pl/89/554/s8/a">Pub. L. 89–554, § 8(a)</ref>, <date date="1966-09-06">Sept. 6, 1966</date>, <ref href="/us/stat/80/662">80 Stat. 662</ref>. See sections 506 and 508 of Title 28, Judiciary and Judicial Procedure.</p>
+</content>
+</reorganizationPlan>
+</reorganizationPlans>
+</appendix>
+</uscDoc>

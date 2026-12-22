@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t18" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 18</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>18</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">yes</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-09-21T09:10:27</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="idd319b64c-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18"><num value="18">Title 18—</num><heading>CRIMES AND CRIMINAL PROCEDURE</heading>
+<part style="-uslm-lc:I52" id="idd31e714c-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18/ptI"><num value="I">PART I—</num><heading>CRIMES</heading>
+<chapter style="-uslm-lc:I81" id="idd3876d33-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18/ptI/ch47"><num value="47">CHAPTER 47—</num><heading>FRAUD AND FALSE STATEMENTS</heading>
+<section style="-uslm-lc:I80" id="idd3876d38-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18/s1001"><num value="1001">§ 1001.</num><heading> Statements or entries generally</heading><subsection style="-uslm-lc:I11" class="indent0" id="idd3876d39-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18/s1001/a"><num value="a">(a)</num><chapeau> Except as otherwise provided in this section, whoever, in any matter within the jurisdiction of the executive, legislative, or judicial branch of the Government of the United States, knowingly and willfully—</chapeau><paragraph style="-uslm-lc:I12" class="indent1" id="idd3876d3a-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18/s1001/a/1"><num value="1">(1)</num><content> falsifies, conceals, or covers up by any trick, scheme, or device a material fact;</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="idd3876d3b-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18/s1001/a/2"><num value="2">(2)</num><content> makes any materially false, fictitious, or fraudulent statement or representation; or</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="idd3876d3c-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18/s1001/a/3"><num value="3">(3)</num><content> makes or uses any false writing or document knowing the same to contain any materially false, fictitious, or fraudulent statement or entry;</content>
+</paragraph>
+
+<continuation style="-uslm-lc:I10" class="indent0 firstIndent0">shall be fined under this title, imprisoned not more than 5 years or, if the offense involves international or domestic terrorism (as defined in section 2331), imprisoned not more than 8 years, or both. If the matter relates to an offense under chapter 109A, 109B, 110, or 117, or section 1591, then the term of imprisonment imposed under this section shall be not more than 8 years.</continuation>
+</subsection>
+<subsection style="-uslm-lc:I11" class="indent0" id="idd389b62d-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18/s1001/b"><num value="b">(b)</num><content> Subsection (a) does not apply to a party to a judicial proceeding, or that party’s counsel, for statements, representations, writings or documents submitted by such party or counsel to a judge or magistrate in that proceeding.</content>
+</subsection>
+<subsection style="-uslm-lc:I11" class="indent0" id="idd389b62e-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18/s1001/c"><num value="c">(c)</num><chapeau> With respect to any matter within the jurisdiction of the legislative branch, subsection (a) shall apply only to—</chapeau><paragraph style="-uslm-lc:I12" class="indent1" id="idd389b62f-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18/s1001/c/1"><num value="1">(1)</num><content> administrative matters, including a claim for payment, a matter related to the procurement of property or services, personnel or employment practices, or support services, or a document required by law, rule, or regulation to be submitted to the Congress or any office or officer within the legislative branch; or</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="idd389b630-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18/s1001/c/2"><num value="2">(2)</num><content> any investigation or review, conducted pursuant to the authority of any committee, subcommittee, commission or office of the Congress, consistent with applicable rules of the House or Senate.</content>
+</paragraph>
+</subsection>
+<sourceCredit id="idd389b631-b5bd-11f1-a405-86f9ef1fd617">(<ref href="/us/act/1948-06-25/ch645">June 25, 1948, ch. 645</ref>, <ref href="/us/stat/62/749">62 Stat. 749</ref>; <ref href="/us/pl/103/322/tXXXIII/s330016/1/L">Pub. L. 103–322, title XXXIII, § 330016(1)(L)</ref>, <date date="1994-09-13">Sept. 13, 1994</date>, <ref href="/us/stat/108/2147">108 Stat. 2147</ref>; <ref href="/us/pl/104/292/s2">Pub. L. 104–292, § 2</ref>, <date date="1996-10-11">Oct. 11, 1996</date>, <ref href="/us/stat/110/3459">110 Stat. 3459</ref>; <ref href="/us/pl/108/458/tVI/s6703/a">Pub. L. 108–458, title VI, § 6703(a)</ref>, <date date="2004-12-17">Dec. 17, 2004</date>, <ref href="/us/stat/118/3766">118 Stat. 3766</ref>; <ref href="/us/pl/109/248/tI/s141/c">Pub. L. 109–248, title I, § 141(c)</ref>, <date date="2006-07-27">July 27, 2006</date>, <ref href="/us/stat/120/603">120 Stat. 603</ref>.)</sourceCredit>
+</section>
+</chapter>
+<chapter style="-uslm-lc:I81" id="idd3df9ef7-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18/ptI/ch113A"><num value="113A">CHAPTER 113A—</num><heading>TELEMARKETING AND EMAIL MARKETING FRAUD</heading>
+<section style="-uslm-lc:I80" id="idd3df9f12-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18/s2326"><num value="2326">§ 2326.</num><heading> Enhanced penalties</heading>
+<chapeau style="-uslm-lc:I11" class="indent0">A person who is convicted of an offense under section 1028, 1029, 1341, 1342, 1343, 1344, or 1347 or section 1128B of the Social Security Act (<ref href="/us/usc/t42/s1320a–7b">42 U.S.C. 1320a–7b</ref>), or a conspiracy to commit such an offense, in connection with the conduct of telemarketing or email marketing—</chapeau><paragraph style="-uslm-lc:I12" class="indent1" id="idd3df9f13-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18/s2326/1"><num value="1">(1)</num><content> shall be imprisoned for a term of up to 5 years in addition to any term of imprisonment imposed under any of those sections, respectively; and</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="idd3df9f14-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18/s2326/2"><num value="2">(2)</num><chapeau> in the case of an offense under any of those sections that—</chapeau><subparagraph style="-uslm-lc:I13" class="indent2" id="idd3df9f15-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18/s2326/2/A"><num value="A">(A)</num><content> victimized ten or more persons over the age of 55; or</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I13" class="indent2" id="idd3df9f16-b5bd-11f1-a405-86f9ef1fd617" identifier="/us/usc/t18/s2326/2/B"><num value="B">(B)</num><content> targeted persons over the age of 55,</content>
+</subparagraph>
+
+<continuation style="-uslm-lc:I17" class="indent1 firstIndent0">shall be imprisoned for a term of up to 10 years in addition to any term of imprisonment imposed under any of those sections, respectively.</continuation>
+</paragraph>
+<sourceCredit id="idd3df9f17-b5bd-11f1-a405-86f9ef1fd617">(Added <ref href="/us/pl/103/322/tXXV/s250002/a/2">Pub. L. 103–322, title XXV, § 250002(a)(2)</ref>, <date date="1994-09-13">Sept. 13, 1994</date>, <ref href="/us/stat/108/2082">108 Stat. 2082</ref>; amended <ref href="/us/pl/105/184">Pub. L. 105–184</ref>, §§ 3, 4, <date date="1998-06-23">June 23, 1998</date>, <ref href="/us/stat/112/520">112 Stat. 520</ref>; <ref href="/us/pl/115/70/tIV/s402/a/3">Pub. L. 115–70, title IV, § 402(a)(3)</ref>, <date date="2017-10-18">Oct. 18, 2017</date>, <ref href="/us/stat/131/1214">131 Stat. 1214</ref>.)</sourceCredit>
+</section>
+</chapter>
+</part>
+</title>
+</main>
+</uscDoc>

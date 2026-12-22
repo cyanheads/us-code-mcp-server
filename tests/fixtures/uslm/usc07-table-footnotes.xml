@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t7" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 7</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>7</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-09-09T11:00:19</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id325b7113-ac5f-11f1-b10b-bd58a4e27a07" identifier="/us/usc/t7"><num value="7">Title 7—</num><heading>AGRICULTURE</heading>
+<chapter style="-uslm-lc:I81" id="id32aa2e18-ac5f-11f1-b10b-bd58a4e27a07" identifier="/us/usc/t7/ch6"><num value="6">CHAPTER 6—</num><heading>INSECTICIDES AND ENVIRONMENTAL PESTICIDE CONTROL</heading>
+<subchapter style="-uslm-lc:I81" id="id32aa2e20-ac5f-11f1-b10b-bd58a4e27a07" identifier="/us/usc/t7/ch6/schII"><num value="II">SUBCHAPTER II—</num><heading>ENVIRONMENTAL PESTICIDE CONTROL</heading>
+<section style="-uslm-lc:I80" id="id32c44556-ac5f-11f1-b10b-bd58a4e27a07" identifier="/us/usc/t7/s136w–8"><num value="136w–8">§ 136w–8.</num><heading> Pesticide registration service fees</heading>
+<subsection style="-uslm-lc:I19" class="indent2 firstIndent-2" id="id32c4455e-ac5f-11f1-b10b-bd58a4e27a07" identifier="/us/usc/t7/s136w–8/b"><num value="b" class="bold">(b)</num><heading class="bold"> Fees</heading>
+<paragraph style="-uslm-lc:I79" class="indent3 firstIndent-2" id="id32c44572-ac5f-11f1-b10b-bd58a4e27a07" identifier="/us/usc/t7/s136w–8/b/3"><num value="3" class="bold">(3)</num><heading class="bold"> Schedule of covered applications and other actions and their registration service fees</heading><subparagraph style="-uslm-lc:I18" class="indent4 firstIndent-2" id="id32c44573-ac5f-11f1-b10b-bd58a4e27a07" identifier="/us/usc/t7/s136w–8/b/3/A"><num value="A" class="bold">(A)</num><heading class="bold"> Data evaluation records</heading><chapeau style="-uslm-lc:I13" class="indent2">At the decision review time under a fee table specified in subparagraph (B) or as agreed upon under subsection (f)(5), for each covered application under a fee table specified in such subparagraph (B), the Administrator shall—</chapeau><clause style="-uslm-lc:I14" class="indent3" id="id32c44574-ac5f-11f1-b10b-bd58a4e27a07" identifier="/us/usc/t7/s136w–8/b/3/A/i"><num value="i">(i)</num><content> complete data evaluation records for studies submitted by the applicant in support of the application; and</content>
+</clause>
+<clause style="-uslm-lc:I14" class="indent3" id="id32c44575-ac5f-11f1-b10b-bd58a4e27a07" identifier="/us/usc/t7/s136w–8/b/3/A/ii"><num value="ii">(ii)</num><content> release those data evaluation records to the applicant, using appropriate protections for confidential business information.</content>
+</clause>
+</subparagraph>
+<subparagraph style="-uslm-lc:I18" class="indent4 firstIndent-2" id="id32c44576-ac5f-11f1-b10b-bd58a4e27a07" identifier="/us/usc/t7/s136w–8/b/3/B"><num value="B" class="bold">(B)</num><heading class="bold"> Schedule, actions, and fees</heading><content><p style="-uslm-lc:I13" class="indent2">Subject to paragraph (6), the schedule of registration applications and other covered actions and their corresponding registration service fees shall be as follows:
+</p>
+<table width="100%" style="border-collapse:collapse;  -uslm-lc: c5,L4(4,4,4,4,4,0),tp7,p7,7/8,xl20,xl20C,xl100,xl30C,10,tp7,p7,7/8,xl20,xl20C,xl100,xl30C,10; " id="id32c6b586-ac5f-11f1-b10b-bd58a4e27a07" xmlns="http://www.w3.org/1999/xhtml">
+<colgroup>
+<col style="min-width: 44pt;"/>
+<col style="min-width: 44pt;"/>
+<col style="min-width: 192pt;"/>
+<col style="min-width: 88pt;"/>
+<col style="width:55pt ; max-width:55pt;"/>
+</colgroup>
+<thead>
+<tr class="title" style="font-size:7pt; border-bottom:1px solid black; -uslm-lc:I95;">
+<th colspan="5">
+<p style="">TABLE 16. — BIOPESTICIDES AND POLLUTION PREVENTION DIVISION (BPPD) — OTHER ACTIONS</p></th>
+</tr>
+<tr class="header" style="font-size:7pt; border-top:1px solid black;  border-bottom:1px solid black; -uslm-lc:h1;">
+<th style="min-width: 44.0pt; text-align:center; vertical-align:middle; border-left:1px solid black; border-right:1px solid black;"><p style=" text-align:center; margin-bottom:0em;"><b>EPA</b></p><p style=" text-align:center; margin-top:0em;"><b>No</b>.</p></th><th style="min-width: 44.0pt; text-align:center; vertical-align:middle; border-left:1px solid black; border-right:1px solid black;"><p style=" text-align:center; margin-bottom:0em;"><b>New</b></p><p style=" text-align:center; margin-bottom:0em; margin-top:0em;"><b>CR</b></p><p style=" text-align:center; margin-top:0em;"><b>No.</b></p></th><th style="min-width: 192.0pt; text-align:center; vertical-align:middle; border-left:1px solid black; border-right:1px solid black;"><p style=" text-align:center;"><b>Action</b></p></th><th style="min-width: 88.0pt; text-align:center; vertical-align:middle; border-left:1px solid black; border-right:1px solid black;"><p style=" text-align:center; margin-bottom:0em;"><b>Decision</b></p><p style=" text-align:center; margin-bottom:0em; margin-top:0em;"><b>Review Time</b></p><p style=" text-align:center; margin-top:0em;"><b>(Months)</b><sub/><a href="#TAB_17_0"><sub>(1)</sub></a><sub/><b/></p></th><th style="width:55.0pt ; max-width:55.0pt; text-align:center; vertical-align:middle; border-left:1px solid black; border-right:1px solid black;"><p style=" text-align:center; margin-bottom:0em;"><b>Registration</b></p><p style=" text-align:center; margin-bottom:0em; margin-top:0em;"><b>Service Fee</b></p><p style=" text-align:center; margin-top:0em;"><b>($)</b></p></th></tr>
+</thead>
+<tfoot style="  border-top:1px solid black;"><tr><td colspan="5" style="text-align:justify; text-indent:1em; font-size:6pt ">
+<p><a name="TAB_17_0"/>(1) A decision review time that would otherwise end on a Saturday, Sunday, or Federal holiday, will be extended to end on the next business day.</p>
+</td></tr>
+</tfoot>
+<tbody style="line-height:8pt; font-size:7pt;">
+<tr style="border-top:1px solid black; border-right:1px solid black; border-left:1px solid black; -uslm-lc:I01;"><td style=" text-align:left; vertical-align:top; border-bottom:1px solid black; border-left:1px solid black; border-right:1px solid black; padding-right:2pt;"><p style=" text-align:left; text-indent: -1em; padding-left:1em;">B614</p></td><td style=" text-align:center; vertical-align:top; border-bottom:1px solid black; border-left:1px solid black; border-right:1px solid black; padding-right:2pt; padding-left: 2pt;"><p style=" text-align:center; text-indent: -1em; padding-left:1em;">155</p></td><td style=" text-align:left; vertical-align:top; border-bottom:1px solid black; border-left:1px solid black; border-right:1px solid black; padding-right:2pt; padding-left: 2pt;"><p style=" text-align:left; text-indent: -1em; padding-left:1em;">Pre-application; Conditional Ruling on rationales for addressing a data requirement in lieu of data; applicant-initiated; applies to one <a href="#TAB_17_0">(1)</a> rationale at a time.</p></td><td style=" text-align:center; vertical-align:top; border-bottom:1px solid black; border-left:1px solid black; border-right:1px solid black; padding-right:2pt; padding-left: 2pt;"><p style=" text-align:center; text-indent: -1em; padding-left:1em;">3</p></td><td style=" text-align:right; vertical-align:top; border-bottom:1px solid black; border-left:1px solid black; border-right:1px solid black; padding-left: 2pt;"><p style=" text-align:right;">3,627</p></td></tr>
+<tr style="border-right:1px solid black; border-left:1px solid black; -uslm-lc:I01;"><td style=" text-align:left; vertical-align:top; border-bottom:1px solid black; border-left:1px solid black; border-right:1px solid black; padding-right:2pt;"><p style=" text-align:left; text-indent: -1em; padding-left:1em;">B682</p></td><td style=" text-align:center; vertical-align:top; border-bottom:1px solid black; border-left:1px solid black; border-right:1px solid black; padding-right:2pt; padding-left: 2pt;"><p style=" text-align:center; text-indent: -1em; padding-left:1em;">156</p></td><td style=" text-align:left; vertical-align:top; border-bottom:1px solid black; border-left:1px solid black; border-right:1px solid black; padding-right:2pt; padding-left: 2pt;"><p style=" text-align:left; text-indent: -1em; padding-left:1em;">Protocol review; applicant initiated; excludes time for Human Studies Review Board review (Includes rebuttal of protocol review).</p></td><td style=" text-align:center; vertical-align:top; border-bottom:1px solid black; border-left:1px solid black; border-right:1px solid black; padding-right:2pt; padding-left: 2pt;"><p style=" text-align:center; text-indent: -1em; padding-left:1em;">3</p></td><td style=" text-align:right; vertical-align:top; border-bottom:1px solid black; border-left:1px solid black; border-right:1px solid black; padding-left: 2pt;"><p style=" text-align:right;">3,487</p></td></tr>
+<tr style="border-right:1px solid black; border-left:1px solid black; -uslm-lc:I01;"><td style=" text-align:left; vertical-align:top; border-bottom:1px solid black; border-left:1px solid black; border-right:1px solid black; padding-right:2pt;"><p style=" text-align:left; text-indent: -1em; padding-left:1em;">B616</p></td><td style=" text-align:center; vertical-align:top; border-bottom:1px solid black; border-left:1px solid black; border-right:1px solid black; padding-right:2pt; padding-left: 2pt;"><p style=" text-align:center; text-indent: -1em; padding-left:1em; margin-bottom:0em;">157</p><p style=" text-align:center; text-indent: -1em; padding-left:1em; margin-top:0em;">(new)</p></td><td style=" text-align:left; vertical-align:top; border-bottom:1px solid black; border-left:1px solid black; border-right:1px solid black; padding-right:2pt; padding-left: 2pt;"><p style=" text-align:left; text-indent: -1em; padding-left:1em;">Pre-application; Conditional Ruling on a non-food use determination.</p></td><td style=" text-align:center; vertical-align:top; border-bottom:1px solid black; border-left:1px solid black; border-right:1px solid black; padding-right:2pt; padding-left: 2pt;"><p style=" text-align:center; text-indent: -1em; padding-left:1em;">5</p></td><td style=" text-align:right; vertical-align:top; border-bottom:1px solid black; border-left:1px solid black; border-right:1px solid black; padding-left: 2pt;"><p style=" text-align:right;">4,715</p></td></tr>
+<tr style="border-right:1px solid black; border-left:1px solid black; -uslm-lc:I01;"><td style=" text-align:left; vertical-align:top; border-left:1px solid black; border-right:1px solid black; padding-right:2pt;"><p style=" text-align:left; text-indent: -1em; padding-left:1em;">B617</p></td><td style=" text-align:center; vertical-align:top; border-left:1px solid black; border-right:1px solid black; padding-right:2pt; padding-left: 2pt;"><p style=" text-align:center; text-indent: -1em; padding-left:1em; margin-bottom:0em;">158</p><p style=" text-align:center; text-indent: -1em; padding-left:1em; margin-top:0em;">(new)</p></td><td style=" text-align:left; vertical-align:top; border-left:1px solid black; border-right:1px solid black; padding-right:2pt; padding-left: 2pt;"><p style=" text-align:left; text-indent: -1em; padding-left:1em;">Pre-application; biochemical classification determination.</p></td><td style=" text-align:center; vertical-align:top; border-left:1px solid black; border-right:1px solid black; padding-right:2pt; padding-left: 2pt;"><p style=" text-align:center; text-indent: -1em; padding-left:1em;">5</p></td><td style=" text-align:right; vertical-align:top; border-left:1px solid black; border-right:1px solid black; padding-left: 2pt;"><p style=" text-align:right;">4,715</p></td></tr>
+</tbody>
+</table>
+</content>
+</subparagraph>
+</paragraph>
+</subsection>
+</section>
+</subchapter>
+</chapter>
+</title>
+</main>
+</uscDoc>

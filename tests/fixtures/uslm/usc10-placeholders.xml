@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t10" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 10</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>10</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">yes</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-04-17T11:10:48</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="ida71184e3-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10"><num value="10">Title 10—</num><heading>ARMED FORCES</heading>
+<subtitle style="-uslm-lc:I52" id="ida718b0e9-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/stA"><num value="A">Subtitle A—</num><heading>General Military Law</heading>
+<part style="-uslm-lc:I52" id="ida71b21ee-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/stA/ptI"><num value="I">PART I—</num><heading>ORGANIZATION AND GENERAL MILITARY POWERS</heading>
+<chapter style="-uslm-lc:I81" id="ida72497a8-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/stA/ptI/ch2"><num value="2">CHAPTER 2—</num><heading>DEPARTMENT OF DEFENSE</heading>
+<section status="renumbered" style="-uslm-lc:I80" id="ida743913d-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/s114a"><num value="114a">[§ 114a.</num><heading> Renumbered § 221]</heading></section>
+</chapter>
+</part>
+<part style="-uslm-lc:I52" id="ida7cb86d0-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/stA/ptII"><num value="II">PART II—</num><heading>PERSONNEL</heading>
+<chapter style="-uslm-lc:I81" id="ida807309e-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/stA/ptII/ch47"><num value="47">CHAPTER 47—</num><heading>UNIFORM CODE OF MILITARY JUSTICE</heading>
+<subchapter style="-uslm-lc:I81" id="ida8289a9d-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/stA/ptII/ch47/schX"><num value="X">SUBCHAPTER X—</num><heading>PUNITIVE ARTICLES</heading>
+<section style="-uslm-lc:I80" id="ida8289ae0-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/s883"><num value="883">§ 883.</num><heading> Art. 83. Malingering</heading>
+<chapeau style="-uslm-lc:I11" class="indent0">Any person subject to this chapter who, with the intent to avoid work, duty, or service—</chapeau><paragraph style="-uslm-lc:I12" class="indent1" id="ida8289ae1-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/s883/1"><num value="1">(1)</num><content> feigns illness, physical disablement, mental lapse, or mental derangement; or</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="ida8289ae2-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/s883/2"><num value="2">(2)</num><content> intentionally inflicts self-injury;</content>
+</paragraph>
+
+<continuation style="-uslm-lc:I10" class="indent0 firstIndent0">shall be punished as a court-martial may direct.</continuation>
+<sourceCredit id="ida8289ae3-3a6f-11f1-a58a-d8db54b14ab5">(Added <ref href="/us/pl/114/328/dE/tLX/s5404">Pub. L. 114–328, div. E, title LX, § 5404</ref>, <date date="2016-12-23">Dec. 23, 2016</date>, <ref href="/us/stat/130/2940">130 Stat. 2940</ref>.)</sourceCredit>
+<notes type="uscNote" id="ida8289ae4-3a6f-11f1-a58a-d8db54b14ab5">
+<note style="-uslm-lc:I74" role="crossHeading" topic="editorialNotes" id="ida8289ae5-3a6f-11f1-a58a-d8db54b14ab5"><heading class="centered"><b>Editorial Notes</b></heading></note>
+<note style="-uslm-lc:I74" topic="priorProvisions" id="ida8289ae6-3a6f-11f1-a58a-d8db54b14ab5"><heading class="centered smallCaps">Prior Provisions</heading><p style="-uslm-lc:I21" class="indent0">A prior section 883 was renumbered <ref href="/us/usc/t10/s904a">section 904a of this title</ref>.</p>
+</note>
+</notes>
+</section>
+<section status="unknown" style="-uslm-lc:I80" id="ida82fc670-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/s929a"><num value="929a">[§ 929a.</num><heading> Art. 129a. Omitted]</heading><notes type="uscNote" id="ida82fc671-3a6f-11f1-a58a-d8db54b14ab5">
+<note style="-uslm-lc:I74" role="crossHeading" topic="editorialNotes" id="ida82fc672-3a6f-11f1-a58a-d8db54b14ab5"><heading class="centered"><b>Editorial Notes</b></heading></note>
+<note style="-uslm-lc:I76" topic="codification" id="ida82fc673-3a6f-11f1-a58a-d8db54b14ab5"><heading class="centered smallCaps">Codification</heading>
+<p style="-uslm-lc:I21" class="indent0">Section, <ref href="/us/act/1956-08-10/ch1041">act Aug. 10, 1956, ch. 1041</ref>, <ref href="/us/stat/70A/75">70A Stat. 75</ref>, § 930; renumbered § 929a, <ref href="/us/pl/114/328/dE/tLX/s5401/10">Pub. L. 114–328, div. E, title LX, § 5401(10)</ref>, <date date="2016-12-23">Dec. 23, 2016</date>, <ref href="/us/stat/130/2939">130 Stat. 2939</ref>, which related to the offense of housebreaking, was omitted in the general amendment of sections 929 and 929a of this title by <ref href="/us/pl/114/328/dE/tLX/s5442">Pub. L. 114–328, div. E, title LX, § 5442</ref>, <date date="2016-12-23">Dec. 23, 2016</date>, <ref href="/us/stat/130/2954">130 Stat. 2954</ref>. See <ref href="/us/usc/t10/s929/b">section 929(b) of this title</ref>.</p>
+</note>
+</notes>
+</section>
+</subchapter>
+</chapter>
+</part>
+<part style="-uslm-lc:I52" id="ida93acec0-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/stA/ptIV"><num value="IV">PART IV—</num><heading>SERVICE, SUPPLY, AND PROPERTY</heading>
+<chapter style="-uslm-lc:I81" id="ida9d0f415-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/stA/ptIV/ch169"><num value="169">CHAPTER 169—</num><heading>MILITARY CONSTRUCTION AND MILITARY FAMILY HOUSING</heading>
+<subchapter style="-uslm-lc:I81" id="ida9efed50-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/stA/ptIV/ch169/schV"><num value="V">SUBCHAPTER V—</num><heading>OVERSIGHT OF LANDLORDS AND PROTECTIONS AND RESPONSIBILITIES FOR TENANTS OF PRIVATIZED MILITARY HOUSING</heading>
+<section style="-uslm-lc:I80" id="ida9efed9a-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/s2891"><num value="2891">§ 2891.</num><heading> Requirements relating to contracts for provision of housing units</heading><subsection style="-uslm-lc:I11" class="indent0" id="ida9efed9b-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/s2891/a"><num value="a">(a)</num><heading> <inline class="small-caps">In General</inline>.—</heading><content>The requirements of this section condition contracts entered into using the authorities provided to the Secretary concerned under <ref href="/us/usc/t10/s2872">section 2872 of this title</ref> and other authorities provided under subchapter IV of this chapter and this subchapter.</content>
+</subsection>
+<subsection style="-uslm-lc:I11" class="indent0" id="ida9efed9e-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/s2891/d"><num value="d">(d)</num><heading> <inline class="small-caps">Responsibility for Certain Medical Costs.—</inline></heading><paragraph style="-uslm-lc:I12" class="indent1" id="ida9efed9f-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/s2891/d/1"><num value="1">(1)</num><heading> <inline class="small-caps">Reimbursement required under certain circumstances</inline>.—</heading><content>If the Secretary concerned finds that a landlord fails to maintain safe and sanitary conditions for a housing unit under the contract and that, subject to paragraph (2), these conditions result in a tenant of the housing unit receiving medical evaluations and treatment, the landlord shall be responsible for reimbursing the Department of Defense for any costs incurred by the Department to provide the medical evaluations and treatment to the tenant, whether such evaluations and treatment are provided in a military medical treatment facility or through the TRICARE provider network.</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="ida9efeda0-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/s2891/d/2"><num value="2">(2)</num><heading> <inline class="small-caps">Review process</inline>.—</heading><chapeau>Before the Secretary concerned may submit a claim under paragraph (1) to a landlord for reimbursement of Department medical evaluation and treatment costs—</chapeau><subparagraph style="-uslm-lc:I13" class="indent2" id="ida9efeda1-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/s2891/d/2/A"><num value="A">(A)</num><content> a military medical professional must determine that the tenant’s medical conditions were caused by unsafe and unsanitary conditions of the housing unit; and</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I13" class="indent2" id="ida9efeda2-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/s2891/d/2/B"><num value="B">(B)</num><content> the documentation of the medical evaluation showing causation must be sent to the Director of the Defense Health Agency for review and approval.</content>
+</subparagraph>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="ida9efeda3-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/s2891/d/3"><num value="3">(3)</num><heading> <inline class="small-caps">Uniform processes and procedures</inline>.—</heading><content>Not later than 180 days after the date of the enactment of this section, the Director of the Defense Health Agency shall develop and publish uniform processes and procedures to be used by medical providers in military medical treatment facilities to make determinations regarding whether environmental hazards within housing units serve as causative factors for medical conditions being evaluated and treated in military medical treatment facilities or through the TRICARE provider network.</content>
+</paragraph>
+</subsection>
+<sourceCredit id="ida9efedb9-3a6f-11f1-a58a-d8db54b14ab5">(Added <ref href="/us/pl/116/92/dB/tXXX/s3013/a">Pub. L. 116–92, div. B, title XXX, § 3013(a)</ref>, <date date="2019-12-20">Dec. 20, 2019</date>, <ref href="/us/stat/133/1921">133 Stat. 1921</ref>; amended <ref href="/us/pl/116/283/dB/tXXVIII/s2811/c">Pub. L. 116–283, div. B, title XXVIII, § 2811(c)</ref>, <date date="2021-01-01">Jan. 1, 2021</date>, <ref href="/us/stat/134/4323">134 Stat. 4323</ref>; <ref href="/us/pl/117/81/dB/tXXVIII/s2813/a">Pub. L. 117–81, div. B, title XXVIII, § 2813(a)</ref>, <date date="2021-12-27">Dec. 27, 2021</date>, <ref href="/us/stat/135/2192">135 Stat. 2192</ref>; <ref href="/us/pl/119/60/dB/tXXVIII/s2824">Pub. L. 119–60, div. B, title XXVIII, § 2824</ref>, <date date="2025-12-18">Dec. 18, 2025</date>, <ref href="/us/stat/139/1307">139 Stat. 1307</ref>.)</sourceCredit>
+</section>
+</subchapter>
+</chapter>
+<chapter status="repealed" style="-uslm-lc:I81" id="ida9f25ea2-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/stA/ptIV/ch171"><num value="171">[CHAPTER 171—</num><heading>REPEALED]</heading>
+<section status="repealed" style="-uslm-lc:I80" id="ida9f25ea3-3a6f-11f1-a58a-d8db54b14ab5" identifier="/us/usc/t10/s2891 /us/usc/t10/s2892"><num value="2891, 2892">[§§ 2891, 2892.</num><heading> Repealed. <ref href="/us/pl/104/106/dA/tX/s1061/b/1">Pub. L. 104–106, div. A, title X, § 1061(b)(1)</ref>, <date date="1996-02-10">Feb. 10, 1996</date>, <ref href="/us/stat/110/442">110 Stat. 442</ref>]</heading><notes type="uscNote" id="ida9f25ea4-3a6f-11f1-a58a-d8db54b14ab5">
+<note topic="removalDescription" id="ida9f25ea5-3a6f-11f1-a58a-d8db54b14ab5">
+<p style="-uslm-lc:I21" class="indent0">Section 2891, added <ref href="/us/pl/100/456/dA/tIII/s342/a/1">Pub. L. 100–456, div. A, title III, § 342(a)(1)</ref>, <date date="1988-09-29">Sept. 29, 1988</date>, <ref href="/us/stat/102/1959">102 Stat. 1959</ref>; amended <ref href="/us/pl/102/484/dA/tIII/s372">Pub. L. 102–484, div. A, title III, § 372</ref>, <date date="1992-10-23">Oct. 23, 1992</date>, <ref href="/us/stat/106/2384">106 Stat. 2384</ref>, required Secretary of Defense to submit to Congress for each of fiscal years 1992, 1993, and 1994, a report regarding security and control of Department of Defense supplies.</p>
+</note>
+<note topic="removalDescription" id="ida9f25ea6-3a6f-11f1-a58a-d8db54b14ab5">
+<p style="-uslm-lc:I21" class="indent0">Section 2892, added <ref href="/us/pl/100/456/dA/tIII/s342/a/1">Pub. L. 100–456, div. A, title III, § 342(a)(1)</ref>, <date date="1988-09-29">Sept. 29, 1988</date>, <ref href="/us/stat/102/1960">102 Stat. 1960</ref>, directed Secretary of Defense to require investigations of discrepancies in accounting for Department supplies and to separate offices ordering supplies from offices receiving supplies.</p>
+</note>
+</notes>
+</section>
+</chapter>
+</part>
+</subtitle>
+</title>
+</main>
+</uscDoc>

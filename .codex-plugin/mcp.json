@@ -7,6 +7,11 @@
     ],
     "env": {
       "MCP_TRANSPORT_TYPE": "stdio"
-    }
+    },
+    "env_vars": [
+      "USCODE_INDEX_DIR",
+      "USCODE_REFRESH_HOURS",
+      "USCODE_CLAMP_LIMITS"
+    ]
   }
 }

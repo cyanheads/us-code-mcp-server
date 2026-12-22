@@ -1,0 +1,44 @@
+/**
+ * @fileoverview Pieces of grammar that several citation forms share. The pattern sources are
+ * compiled with the `i`, `u`, and `y` flags, and read text that `normalizeCitation` has passed.
+ * @module services/us-code/citation/citation-grammar
+ */
+
+import type { Unparsed } from './parsed-citation.js';
+import type { Scanner } from './scanner.js';
+
+/** The Code's name in all its spellings: `U.S.C.`, `USCA`, `U. S. C. S.`, `U.S. Code`. */
+export const CODE = String.raw`(?:u\.? ?s\.? ?c(?:ode|\.? ?[as](?![a-z])\.?|\.?)|united states code(?: annotated| service)?)(?![0-9a-z])`;
+export const APPENDIX = String.raw`app(?:endix|\.)?(?![a-z])`;
+
+/** I to V are the only roman numbers that appendix acts and reorganization plans use. */
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+export const SMALL_NUMBER = String.raw`(?:\d{1,2}|i{1,3}|iv|v)`;
+
+/** A label is at most seven characters long, which keeps `(repealed)` out. */
+const LABEL = /\s?\(([0-9A-Za-z]{1,7}(?:\u{2013}[0-9A-Za-z]{1,3})?)\)/uy;
+
+/** Value of a number written in digits or as a roman number from I to V. */
+export function readSmallNumber(text: string): number {
+  return /\d/.test(text) ? Number(text) : ROMAN.indexOf(text.toUpperCase());
+}
+
+/** Roman form of a number from 1 to 5. */
+export function toRoman(number: number): string | undefined {
+  return ROMAN[number];
+}
+
+/** Reads `(a)(1)(B)`. */
+export function readPath(scanner: Scanner): string[] {
+  const path: string[] = [];
+  for (let label = scanner.take(LABEL); label; label = scanner.take(LABEL)) {
+    path.push(label[1] ?? '');
+  }
+  return path;
+}
+
+/** Says where reading stopped. */
+export function leftover(scanner: Scanner, citation: string): Unparsed {
+  const tail = scanner.rest.replace(/^[ ,;]{1,8}/, '');
+  return { kind: 'unparsed', reason: 'leftover', citation, tail };
+}

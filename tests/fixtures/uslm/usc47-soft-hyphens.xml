@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t47" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 47</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>47</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-10-27T11:50:50</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id31639eb9-d21e-11f1-b746-9bae7a076d77" identifier="/us/usc/t47"><num value="47">Title 47—</num><heading>TELECOMMUNICATIONS</heading>
+<chapter style="-uslm-lc:I81" id="id316d3b8d-d21e-11f1-b746-9bae7a076d77" identifier="/us/usc/t47/ch5"><num value="5">CHAPTER 5—</num><heading>WIRE OR RADIO COMMUNICATION</heading>
+<subchapter style="-uslm-lc:I81" id="id31ee0408-d21e-11f1-b746-9bae7a076d77" identifier="/us/usc/t47/ch5/schIV"><num value="IV">SUBCHAPTER IV—</num><heading>PROCEDURAL AND ADMINISTRATIVE PROVISIONS</heading>
+<section style="-uslm-lc:I80" id="id31f04e43-d21e-11f1-b746-9bae7a076d77" identifier="/us/usc/t47/s409"><num value="409">§ 409.</num><heading> Hearings</heading>
+<subsection style="-uslm-lc:I19" class="indent2 firstIndent-2" id="id31f04e4f-d21e-11f1-b746-9bae7a076d77" identifier="/us/usc/t47/s409/j"><num value="j" class="bold">(j)</num><heading class="bold"> Foreign depositions</heading><content><p style="-uslm-lc:I11" class="indent0">If a witness whose testimony may be desired to be taken by deposition be in a foreign country, the deposition may be taken before an officer or person designated by the Commission, or agreed upon by the parties by stipulation in writing to be filed with the Commission. All dep­ositions must be promptly filed with the Commission.</p>
+</content>
+</subsection>
+<sourceCredit id="id31f04e53-d21e-11f1-b746-9bae7a076d77">(<ref href="/us/act/1934-06-19/ch652">June 19, 1934, ch. 652</ref>, title IV, § 409, <ref href="/us/stat/48/1096">48 Stat. 1096</ref>; <ref href="/us/act/1952-07-16/ch879/s16">July 16, 1952, ch. 879, § 16</ref>, <ref href="/us/stat/66/721">66 Stat. 721</ref>; <ref href="/us/pl/87/192/s4">Pub. L. 87–192, § 4</ref>, <date date="1961-08-31">Aug. 31, 1961</date>, <ref href="/us/stat/75/422">75 Stat. 422</ref>; <ref href="/us/pl/90/578/tIV/s402/b/2">Pub. L. 90–578, title IV, § 402(b)(2)</ref>, <date date="1968-10-17">Oct. 17, 1968</date>, <ref href="/us/stat/82/1118">82 Stat. 1118</ref>; <ref href="/us/pl/91/452/tII/s242">Pub. L. 91–452, title II, § 242</ref>, <date date="1970-10-15">Oct. 15, 1970</date>, <ref href="/us/stat/84/930">84 Stat. 930</ref>; <ref href="/us/pl/101/650/tIII/s321">Pub. L. 101–650, title III, § 321</ref>, <date date="1990-12-01">Dec. 1, 1990</date>, <ref href="/us/stat/104/5117">104 Stat. 5117</ref>.)</sourceCredit>
+</section>
+</subchapter>
+</chapter>
+</title>
+</main>
+</uscDoc>

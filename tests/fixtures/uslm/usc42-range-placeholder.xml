@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t42" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 42</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>42</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-11-27T09:23:31</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id4471d9ff-ea6e-11f1-bf7e-9a3f52dcd5af" identifier="/us/usc/t42"><num value="42">Title 42—</num><heading>THE PUBLIC HEALTH AND WELFARE</heading>
+<chapter style="-uslm-lc:I81" id="id44744b02-ea6e-11f1-bf7e-9a3f52dcd5af" identifier="/us/usc/t42/ch1"><num value="1">CHAPTER 1—</num><heading>THE PUBLIC HEALTH SERVICE</heading>
+<subchapter style="-uslm-lc:I81" id="id44744b04-ea6e-11f1-bf7e-9a3f52dcd5af" identifier="/us/usc/t42/ch1/schI"><num value="I">SUBCHAPTER I—</num><heading>GENERALLY</heading>
+<section status="repealed" style="-uslm-lc:I80" id="id44744b05-ea6e-11f1-bf7e-9a3f52dcd5af" identifier="/us/usc/t42/s1...1j"><num value="1 to 1j">§§ 1 to 1j.</num><heading> Repealed. <ref href="/us/act/1944-07-01/ch373">July 1, 1944, ch. 373</ref>, title XIII, § 1313, <ref href="/us/stat/58/714">58 Stat. 714</ref></heading><notes type="uscNote" id="id44744b06-ea6e-11f1-bf7e-9a3f52dcd5af">
+<note topic="removalDescription" id="id44744b07-ea6e-11f1-bf7e-9a3f52dcd5af">
+<p style="-uslm-lc:I21" class="indent0">Section 1, acts <ref href="/us/act/1902-07-01/ch1370/s1">July 1, 1902, ch. 1370, § 1</ref>, <ref href="/us/stat/32/712">32 Stat. 712</ref>; <ref href="/us/act/1912-08-14/ch288/s1">Aug. 14, 1912, ch. 288, § 1</ref>, <ref href="/us/stat/37/309">37 Stat. 309</ref>, provided that Public Health and Marine Hospital Service should be known as the Public Health Service. See <ref href="/us/usc/t42/s202">section 202 of this title</ref>.</p>
+</note>
+<note topic="removalDescription" id="id44744b08-ea6e-11f1-bf7e-9a3f52dcd5af">
+<p style="-uslm-lc:I21" class="indent0">Section 1a, <ref href="/us/act/1943-11-11/ch298/s1">act Nov. 11, 1943, ch. 298, § 1</ref>, <ref href="/us/stat/57/587">57 Stat. 587</ref>, provided for organization and function of Public Health Service. See <ref href="/us/usc/t42/s203">section 203 of this title</ref>.</p>
+</note>
+<note topic="removalDescription" id="id44744b09-ea6e-11f1-bf7e-9a3f52dcd5af">
+<p style="-uslm-lc:I21" class="indent0">Section 1b, <ref href="/us/act/1943-11-11/ch298/s2">act Nov. 11, 1943, ch. 298, § 2</ref>, <ref href="/us/stat/57/587">57 Stat. 587</ref>, provided for appointment of Assistant Surgeons General, their grade, pay, and allowances. See sections 206, 207, and 210 of this title.</p>
+</note>
+</notes>
+</section>
+</subchapter>
+</chapter>
+<chapter style="-uslm-lc:I81" id="id469d6c89-ea6e-11f1-bf7e-9a3f52dcd5af" identifier="/us/usc/t42/ch7"><num value="7">CHAPTER 7—</num><heading>SOCIAL SECURITY</heading>
+<subchapter style="-uslm-lc:I81" id="id47e8ff25-ea6e-11f1-bf7e-9a3f52dcd5af" identifier="/us/usc/t42/ch7/schXVIII"><num value="XVIII">SUBCHAPTER XVIII—</num><heading>HEALTH INSURANCE FOR AGED AND DISABLED</heading>
+<part style="-uslm-lc:I81" id="id480f2517-ea6e-11f1-bf7e-9a3f52dcd5af" identifier="/us/usc/t42/ch7/schXVIII/ptB"><num value="B" class="small-caps">Part B—</num><heading class="small-caps">Supplementary Medical Insurance Benefits for Aged and Disabled</heading>
+<section style="-uslm-lc:I80" id="id4858fed6-ea6e-11f1-bf7e-9a3f52dcd5af" identifier="/us/usc/t42/s1395w–4"><num value="1395w–4">§ 1395w–4.</num><heading> Payment for physicians’ services</heading>
+<subsection style="-uslm-lc:I19" class="indent2 firstIndent-2" id="id485b705e-ea6e-11f1-bf7e-9a3f52dcd5af" identifier="/us/usc/t42/s1395w–4/c"><num value="c" class="bold">(c)</num><heading class="bold"> Determination of relative values for physicians’ services</heading><paragraph style="-uslm-lc:I79" class="indent3 firstIndent-2" id="id485b705f-ea6e-11f1-bf7e-9a3f52dcd5af" identifier="/us/usc/t42/s1395w–4/c/1"><num value="1" class="bold">(1)</num><heading class="bold"> Division of physicians’ services into components</heading><chapeau style="-uslm-lc:I12" class="indent1">In this section, with respect to a physicians’ service:</chapeau><subparagraph style="-uslm-lc:I18" class="indent4 firstIndent-2" id="id485b7060-ea6e-11f1-bf7e-9a3f52dcd5af" identifier="/us/usc/t42/s1395w–4/c/1/A"><num value="A" class="bold">(A)</num><heading class="bold"> “Work component” defined</heading><chapeau style="-uslm-lc:I13" class="indent2">The term “work component” means the portion of the resources used in furnishing the service that reflects physician time and intensity in furnishing the service. Such portion shall—</chapeau><clause style="-uslm-lc:I14" class="indent3" id="id485b7061-ea6e-11f1-bf7e-9a3f52dcd5af" identifier="/us/usc/t42/s1395w–4/c/1/A/i"><num value="i">(i)</num><content> include activities before and after direct patient contact, and</content>
+</clause>
+<clause style="-uslm-lc:I14" class="indent3" id="id485b7062-ea6e-11f1-bf7e-9a3f52dcd5af" identifier="/us/usc/t42/s1395w–4/c/1/A/ii"><num value="ii">(ii)</num><content> be defined, with respect to surgical procedures, to reflect a global definition including pre-operative and post-operative physicians’ services.</content>
+</clause>
+</subparagraph>
+</paragraph>
+</subsection>
+</section>
+</part>
+</subchapter>
+</chapter>
+<chapter style="-uslm-lc:I81" id="id4a9a15b4-ea6e-11f1-bf7e-9a3f52dcd5af" identifier="/us/usc/t42/ch21"><num value="21">CHAPTER 21—</num><heading>CIVIL RIGHTS</heading>
+<subchapter style="-uslm-lc:I81" id="id4a9c85ba-ea6e-11f1-bf7e-9a3f52dcd5af" identifier="/us/usc/t42/ch21/schI"><num value="I">SUBCHAPTER I—</num><heading>GENERALLY</heading>
+<section style="-uslm-lc:I80" id="id4a9c85f9-ea6e-11f1-bf7e-9a3f52dcd5af" identifier="/us/usc/t42/s1983"><num value="1983">§ 1983.</num><heading> Civil action for deprivation of rights</heading><content>
+<p style="-uslm-lc:I11" class="indent0">Every person who, under color of any statute, ordinance, regulation, custom, or usage, of any State or Territory or the District of Columbia, subjects, or causes to be subjected, any citizen of the United States or other person within the jurisdiction thereof to the deprivation of any rights, privileges, or immunities secured by the Constitution and laws, shall be liable to the party injured in an action at law, suit in equity, or other proper proceeding for redress, except that in any action brought against a judicial officer for an act or omission taken in such officer’s judicial capacity, injunctive relief shall not be granted unless a declaratory decree was violated or declaratory relief was unavailable. For the purposes of this section, any Act of Congress applicable exclusively to the District of Columbia shall be considered to be a statute of the District of Columbia.</p>
+</content><sourceCredit id="id4a9c85fa-ea6e-11f1-bf7e-9a3f52dcd5af">(R.S. § 1979; <ref href="/us/pl/96/170/s1">Pub. L. 96–170, § 1</ref>, <date date="1979-12-29">Dec. 29, 1979</date>, <ref href="/us/stat/93/1284">93 Stat. 1284</ref>; <ref href="/us/pl/104/317/tIII/s309/c">Pub. L. 104–317, title III, § 309(c)</ref>, <date date="1996-10-19">Oct. 19, 1996</date>, <ref href="/us/stat/110/3853">110 Stat. 3853</ref>.)</sourceCredit>
+</section>
+</subchapter>
+</chapter>
+</title>
+</main>
+</uscDoc>

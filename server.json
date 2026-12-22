@@ -21,6 +21,26 @@
           "format": "string",
           "isRequired": false,
           "default": "info"
+        },
+        {
+          "name": "USCODE_INDEX_DIR",
+          "description": "Directory that holds the index, about 700 MB. Processes may share it. Use a local disk. Defaults to the cache directory of the user.",
+          "format": "filepath",
+          "isRequired": false
+        },
+        {
+          "name": "USCODE_REFRESH_HOURS",
+          "description": "Hours between checks for a new release point of the Code. 0 builds a missing index and never checks again.",
+          "format": "number",
+          "isRequired": false,
+          "default": "24"
+        },
+        {
+          "name": "USCODE_CLAMP_LIMITS",
+          "description": "Whether a limit above a tool's cap is reduced to the cap. When false, the call is rejected.",
+          "format": "boolean",
+          "isRequired": false,
+          "default": "true"
         }
       ],
       "transport": {
@@ -74,6 +94,26 @@
           "format": "string",
           "isRequired": false,
           "default": "info"
+        },
+        {
+          "name": "USCODE_INDEX_DIR",
+          "description": "Directory that holds the index, about 700 MB. Processes may share it. Use a local disk. Defaults to the cache directory of the user.",
+          "format": "filepath",
+          "isRequired": false
+        },
+        {
+          "name": "USCODE_REFRESH_HOURS",
+          "description": "Hours between checks for a new release point of the Code. 0 builds a missing index and never checks again.",
+          "format": "number",
+          "isRequired": false,
+          "default": "24"
+        },
+        {
+          "name": "USCODE_CLAMP_LIMITS",
+          "description": "Whether a limit above a tool's cap is reduced to the cap. When false, the call is rejected.",
+          "format": "boolean",
+          "isRequired": false,
+          "default": "true"
         }
       ],
       "transport": {

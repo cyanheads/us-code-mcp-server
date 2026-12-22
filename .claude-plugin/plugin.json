@@ -33,6 +33,28 @@
     "streamable-http",
     "cyanheads"
   ],
+  "userConfig": {
+    "index_dir": {
+      "type": "string",
+      "title": "Index directory",
+      "description": "Directory that holds the index, about 700 MB. Processes may share it. Use a local disk. Leave blank for the cache directory of the user.",
+      "default": ""
+    },
+    "refresh_hours": {
+      "type": "number",
+      "title": "Hours between checks",
+      "description": "Hours between checks for a new release point of the Code. 0 builds a missing index and never checks again.",
+      "default": 24,
+      "min": 0,
+      "max": 8760
+    },
+    "clamp_limits": {
+      "type": "boolean",
+      "title": "Reduce large limits",
+      "description": "Whether a limit above a tool's cap is reduced to the cap. When false, the call is rejected.",
+      "default": true
+    }
+  },
   "mcpServers": {
     "us-code-mcp-server": {
       "command": "npx",
@@ -41,7 +63,10 @@
         "@cyanheads/us-code-mcp-server"
       ],
       "env": {
-        "MCP_TRANSPORT_TYPE": "stdio"
+        "MCP_TRANSPORT_TYPE": "stdio",
+        "USCODE_INDEX_DIR": "${user_config.index_dir}",
+        "USCODE_REFRESH_HOURS": "${user_config.refresh_hours}",
+        "USCODE_CLAMP_LIMITS": "${user_config.clamp_limits}"
       }
     }
   }

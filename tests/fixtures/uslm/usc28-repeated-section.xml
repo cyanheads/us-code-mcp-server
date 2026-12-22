@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t28" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 28</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>28</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">yes</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-12-08T07:55:07</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id99f501ba-f306-11f1-a74c-c516b79f7990" identifier="/us/usc/t28"><num value="28">Title 28—</num><heading>JUDICIARY AND JUDICIAL PROCEDURE</heading>
+<part style="-uslm-lc:I52" id="id9a9279ea-f306-11f1-a74c-c516b79f7990" identifier="/us/usc/t28/ptV"><num value="V">PART V—</num><heading>PROCEDURE</heading>
+<chapter style="-uslm-lc:I81" id="id9aa58cef-f306-11f1-a74c-c516b79f7990" identifier="/us/usc/t28/ptV/ch123"><num value="123">CHAPTER 123—</num><heading>FEES AND COSTS</heading>
+<section style="-uslm-lc:I80" id="id9aa7fe0b-f306-11f1-a74c-c516b79f7990" identifier="/us/usc/t28/s1932"><num value="1932">§ 1932.<ref class="footnoteRef" idref="fn002092">1</ref><note type="footnote" id="fn002092"><num>1</num> Another section 1932 is set out after this section.</note></num><heading> Judicial Panel on Multidistrict Litigation</heading><content>
+<p style="-uslm-lc:I11" class="indent0">The Judicial Conference of the United States shall prescribe from time to time the fees and costs to be charged and collected by the Judicial Panel on Multidistrict Litigation.</p>
+</content><sourceCredit id="id9aa7fe0c-f306-11f1-a74c-c516b79f7990">(Added <ref href="/us/pl/104/317/tIV/s403/a/1">Pub. L. 104–317, title IV, § 403(a)(1)</ref>, <date date="1996-10-19">Oct. 19, 1996</date>, <ref href="/us/stat/110/3854">110 Stat. 3854</ref>.)</sourceCredit>
+</section>
+<section style="-uslm-lc:I80" id="id9aa7fe0d-f306-11f1-a74c-c516b79f7990" identifier="/us/usc/t28/s1932"><num value="1932">§ 1932.<ref class="footnoteRef" idref="fn002093">1</ref><note type="footnote" id="fn002093"><num>1</num> Another section 1932 is set out preceding this section.</note></num><heading> Revocation of earned release credit</heading>
+<chapeau style="-uslm-lc:I11" class="indent0">In any civil action brought by an adult convicted of a crime and confined in a Federal correctional facility, the court may order the revocation of such earned good time credit under <ref href="/us/usc/t18/s3624/b">section 3624(b) of title 18</ref>, United States Code, that has not yet vested, if, on its own motion or the motion of any party, the court finds that—</chapeau><paragraph style="-uslm-lc:I12" class="indent1" id="id9aa7fe0e-f306-11f1-a74c-c516b79f7990" identifier="/us/usc/t28/s1932/1"><num value="1">(1)</num><content> the claim was filed for a malicious purpose;</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9aa7fe0f-f306-11f1-a74c-c516b79f7990" identifier="/us/usc/t28/s1932/2"><num value="2">(2)</num><content> the claim was filed solely to harass the party against which it was filed; or</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9aa7fe10-f306-11f1-a74c-c516b79f7990" identifier="/us/usc/t28/s1932/3"><num value="3">(3)</num><content> the claimant testifies falsely or otherwise knowingly presents false evidence or information to the court.</content>
+</paragraph>
+<sourceCredit id="id9aa7fe11-f306-11f1-a74c-c516b79f7990">(Added <ref href="/us/pl/104/134/tI/s101">Pub. L. 104–134, title I, § 101[(a)]</ref> [title VIII, § 809(a)], <date date="1996-04-26">Apr. 26, 1996</date>, <ref href="/us/stat/110/1321">110 Stat. 1321</ref>, 1321–76; renumbered title I, <ref href="/us/pl/104/140/s1/a">Pub. L. 104–140, § 1(a)</ref>, <date date="1996-05-02">May 2, 1996</date>, <ref href="/us/stat/110/1327">110 Stat. 1327</ref>.)</sourceCredit>
+</section>
+</chapter>
+</part>
+</title>
+</main>
+</uscDoc>

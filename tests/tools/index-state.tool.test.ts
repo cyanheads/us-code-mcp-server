@@ -1,0 +1,232 @@
+/**
+ * @fileoverview Tests for what each tool says when it has no index to answer from, or one that was
+ * last checked long ago. A real manager reads real files, uscode.house.gov and the build are
+ * stand-ins, and time passes only when a test says so.
+ * @module tests/tools/index-state.tool.test
+ */
+
+import type * as fs from 'node:fs';
+import { join } from 'node:path';
+import type { z } from '@cyanheads/mcp-ts-core';
+import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { browseTitlesTool } from '@/mcp-server/tools/definitions/browse-titles.tool.js';
+import { findReferencesTool } from '@/mcp-server/tools/definitions/find-references.tool.js';
+import { getSectionTool } from '@/mcp-server/tools/definitions/get-section.tool.js';
+import { searchSectionsTool } from '@/mcp-server/tools/definitions/search-sections.tool.js';
+import { type IndexManager, initIndexManager } from '@/services/us-code/index-manager.js';
+import { FakeBuild } from '../helpers/index-build.js';
+import { FakeOlrc, HeldZip } from '../helpers/olrc.js';
+import { startClock, type TestClock, until } from '../helpers/real-io.js';
+import { serveIndex } from '../helpers/served-index.js';
+import { temporaryDirectory } from '../helpers/temporary-directory.js';
+import { call, fail, type Tool } from '../helpers/tool-calls.js';
+import { packFixtures } from '../helpers/uslm-index.js';
+
+// How much room a volume has is up to the machine.
+vi.mock('node:fs', async (importOriginal) => {
+  const original = await importOriginal<typeof fs>();
+  return { ...original, statfsSync: vi.fn(() => ({ bavail: 5_000_000, bsize: 4096 })) };
+});
+
+interface ToolCall {
+  readonly input: z.input<Tool['input']>;
+  readonly name: string;
+  readonly tool: Tool;
+}
+const CALLS: readonly ToolCall[] = [
+  {
+    name: 'uscode_get_section',
+    tool: getSectionTool,
+    input: { citations: ['42 U.S.C. § 1983'] },
+  },
+  { name: 'uscode_search_sections', tool: searchSectionsTool, input: { query: 'rights' } },
+  { name: 'uscode_browse_titles', tool: browseTitlesTool, input: {} },
+  {
+    name: 'uscode_find_references',
+    tool: findReferencesTool,
+    input: { target: '42 U.S.C. § 1983' },
+  },
+];
+
+const SECOND_MS = 1000;
+const DAY_MS = 24 * 60 * 60 * SECOND_MS;
+/** How long a call waits for the first index. */
+const WAIT_MS = 25 * SECOND_MS;
+
+interface Watched<Value> {
+  readonly settled: Promise<void>;
+  /** Absent until then. */
+  readonly value?: Value;
+}
+
+/** Lets a test see whether a call has been answered yet. */
+function watch<Value>(promise: Promise<Value>): Watched<Value> {
+  const watched: { settled: Promise<void>; value?: Value } = {
+    settled: promise.then((value) => {
+      watched.value = value;
+    }),
+  };
+  return watched;
+}
+
+describe.each(CALLS)('$name without an index', ({ input, tool }) => {
+  const root = temporaryDirectory();
+  let made = 0;
+  let olrc: FakeOlrc;
+  let build: FakeBuild;
+  let clock: TestClock;
+  let manager: IndexManager;
+
+  beforeEach(() => {
+    clock = startClock('2026-12-22T12:00:00.000Z');
+    olrc = new FakeOlrc();
+    build = new FakeBuild();
+    manager = initIndexManager({
+      directory: join(root, String(++made)),
+      fetch: olrc.fetch,
+      refreshHours: 24,
+      runBuild: build.run,
+      version: '0.0.0',
+    });
+  });
+  afterEach(async () => {
+    await manager.stop();
+    clock.stop();
+  });
+
+  it.each<[phase: string, begin: () => Promise<void>, progress: string, data: object]>([
+    [
+      'the release point is looked up',
+      async () => {
+        olrc.outage = { kind: 'hang' };
+        manager.start();
+      },
+      'looking up the current release point',
+      { phase: 'checking' },
+    ],
+    [
+      'the download has just begun',
+      async () => {
+        olrc.zip = new Uint8Array(8_800_000);
+        const held = new HeldZip();
+        olrc.zipFaults.push(held);
+        manager.start();
+        await held.send(600_000);
+      },
+      'downloading 0.6 of 8.8 MB',
+      { phase: 'downloading', done: 600_000, total: 8_800_000, unit: 'bytes' },
+    ],
+    [
+      'the download has gone on long enough to tell its end',
+      async () => {
+        olrc.zip = new Uint8Array(8_800_000);
+        const held = new HeldZip();
+        olrc.zipFaults.push(held);
+        manager.start();
+        await held.send(600_000);
+        await clock.advance(10 * SECOND_MS);
+        await held.send(600_000);
+      },
+      'downloading 1.2 of 8.8 MB, about 2 minutes left',
+      { phase: 'downloading', done: 1_200_000, total: 8_800_000, unit: 'bytes', secondsLeft: 64 },
+    ],
+    [
+      'the titles are indexed',
+      async () => {
+        build.hold();
+        manager.start();
+        await until(() => build.isHolding);
+        build.report(22, 58);
+      },
+      'indexing file 23 of 58',
+      { phase: 'indexing', done: 22, total: 58, unit: 'files' },
+    ],
+  ])('waits 25 s and says so while %s', async (_, begin, progress, data) => {
+    await begin();
+    const refused = watch(fail(tool, input));
+    await clock.advance(WAIT_MS - 1);
+    expect(refused.value).toBeUndefined();
+    await clock.advance(1);
+    await refused.settled;
+    expect(refused.value).toMatchObject({
+      code: JsonRpcErrorCode.ServiceUnavailable,
+      message: `The US Code index is being built for the first time: ${progress}.`,
+    });
+    expect(refused.value?.data).toEqual({
+      reason: 'index_building',
+      ...data,
+      retryable: true,
+      recovery: {
+        hint: 'Call the same tool again with the same arguments. Each call waits up to 25 seconds for the index to finish.',
+      },
+    });
+  });
+
+  it('names the cause when the first index cannot be built', async () => {
+    olrc.outage = { kind: 'refuse' };
+    manager.start();
+    const refused = watch(fail(tool, input));
+    await clock.runUntil(() => refused.value !== undefined);
+    expect(refused.value).toMatchObject({
+      code: JsonRpcErrorCode.ServiceUnavailable,
+      message: 'The US Code index is not available: could not reach uscode.house.gov.',
+    });
+    expect(refused.value?.data).toEqual({
+      reason: 'index_unavailable',
+      retryable: true,
+      recovery: {
+        hint: 'Call the same tool again in one minute to start another attempt. If it repeats, report the message to whoever runs the server.',
+      },
+    });
+  });
+
+  it('stops waiting when its caller cancels, and another call is still answered', async () => {
+    build.hold();
+    manager.start();
+    await until(() => build.isHolding);
+    const caller = new AbortController();
+    const cancelled = watch(fail(tool, input, caller.signal));
+    const other = watch(call(tool, input));
+    caller.abort(new Error('The client went away.'));
+    // Time stands still, so only the signal can end the wait.
+    await until(() => cancelled.value !== undefined);
+    expect(cancelled.value).toMatchObject({
+      code: JsonRpcErrorCode.RequestCancelled,
+      message: 'The client went away.',
+    });
+    expect(other.value).toBeUndefined();
+    build.finish();
+    await other.settled;
+    expect(other.value?.data.release.releasePoint).toBe('119-162not155');
+  });
+});
+
+describe('an index last checked on December 1', () => {
+  const CHECKED_AT = '2026-12-01T09:30:00.000Z';
+  const NOTICE =
+    'This index was last confirmed current on 2026-12-01; a newer release point may exist.';
+  serveIndex(() => packFixtures(['usc42-range-placeholder.xml']), { checkedAt: CHECKED_AT });
+
+  const answerAfter = async (ageMs: number, { input, tool }: ToolCall) => {
+    vi.useFakeTimers({ now: Date.parse(CHECKED_AT) + ageMs, toFake: ['Date'] });
+    const { data, markdown, text } = await call(tool, input);
+    return { blocks: markdown.blocks, notice: 'notice' in data ? data.notice : '', text };
+  };
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each(CALLS)('is said to be old by $name once 14 days have passed', async (each) => {
+    const { blocks, notice, text } = await answerAfter(14 * DAY_MS + 1, each);
+    expect(notice?.split(NOTICE)).toHaveLength(2);
+    expect(blocks).toContain(notice);
+    expect(text.split(NOTICE)).toHaveLength(2);
+  });
+
+  it.each(CALLS)('is not remarked on by $name until then', async (each) => {
+    const { notice, text } = await answerAfter(14 * DAY_MS, each);
+    expect(notice ?? '').not.toContain('last confirmed');
+    expect(text).not.toContain('last confirmed');
+  });
+});

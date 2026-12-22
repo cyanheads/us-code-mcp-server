@@ -1,0 +1,1145 @@
+/**
+ * @fileoverview Tests for the life of the index as callers and other processes see it: the first
+ * build, the calls that wait for it, refreshing, sharing a directory, and stopping. Files are real,
+ * uscode.house.gov and the build are stand-ins, and time passes only when a test says so. Two
+ * managers on one directory stand for two processes.
+ * @module tests/services/us-code/index-manager.test
+ */
+
+import type * as fs from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statfsSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs';
+import { join } from 'node:path';
+import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BuildLock } from '@/services/us-code/index-directory.js';
+import {
+  getIndexManager,
+  IndexManager,
+  type IndexManagerOptions,
+  initIndexManager,
+} from '@/services/us-code/index-manager.js';
+import type { UsCodeIndex } from '@/services/us-code/us-code-index.js';
+import { FakeBuild, writeIndex } from '../../helpers/index-build.js';
+import {
+  buildFile,
+  change,
+  downloadFile,
+  filesIn,
+  indexFile,
+  LOCK,
+  POINTER,
+  PROGRESS,
+  REJECTION,
+  readJson,
+} from '../../helpers/index-files.js';
+import { bytesOf, FakeOlrc, HeldZip, PAGE_DATE, POINT, readPage } from '../../helpers/olrc.js';
+import { startClock, type TestClock, turn, until } from '../../helpers/real-io.js';
+import { temporaryDirectory } from '../../helpers/temporary-directory.js';
+
+// How much room a volume has is up to the machine.
+vi.mock('node:fs', async (importOriginal) => {
+  const original = await importOriginal<typeof fs>();
+  return { ...original, statfsSync: vi.fn(() => ({ bavail: 5_000_000, bsize: 4096 })) };
+});
+
+const NOW = '2026-12-22T12:00:00.000Z';
+const SECOND_MS = 1000;
+const MINUTE_MS = 60 * SECOND_MS;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+const NEWER = '119-163';
+
+const root = temporaryDirectory();
+let made = 0;
+let path: string;
+let olrc: FakeOlrc;
+let build: FakeBuild;
+let clock: TestClock;
+let managers: IndexManager[];
+const never = new AbortController().signal;
+
+function make(options: Partial<IndexManagerOptions> = {}): IndexManager {
+  const manager = new IndexManager({
+    directory: path,
+    fetch: olrc.fetch,
+    refreshHours: 24,
+    runBuild: build.run,
+    version: '0.1.0',
+    ...options,
+  });
+  managers.push(manager);
+  return manager;
+}
+
+interface Call {
+  error?: unknown;
+  index?: UsCodeIndex;
+  isSettled: boolean;
+}
+
+/** A tool call that asks for the index. */
+function call(manager: IndexManager, signal: AbortSignal = never): Call {
+  const outcome: Call = { isSettled: false };
+  manager.acquire(signal).then(
+    (index) => Object.assign(outcome, { index, isSettled: true }),
+    (error: unknown) => Object.assign(outcome, { error, isSettled: true }),
+  );
+  return outcome;
+}
+
+/** A tool call seen through to its answer, without time passing. */
+async function answer(manager: IndexManager): Promise<Call> {
+  const outcome = call(manager);
+  await clock.runUntil(() => outcome.isSettled);
+  return outcome;
+}
+
+const pointOf = async (manager: IndexManager) =>
+  (await answer(manager)).index?.release.releasePoint;
+
+/** Lets the running attempt end. It has a progress file from its first turn on until it ends. */
+async function idle(): Promise<void> {
+  await turn();
+  await clock.runUntil(() => !existsSync(join(path, PROGRESS)));
+  await turn();
+}
+
+/** Moves the time in steps, and lets an attempt that falls due end before the next one. */
+async function pass(ms: number, stepMs: number): Promise<void> {
+  for (let left = ms; left > 0; left -= stepMs) {
+    await clock.advance(Math.min(left, stepMs));
+    await idle();
+  }
+}
+
+/** Has an index published by a process that has ended since, and last checked some time ago. */
+async function seed(checkedAgoMs = 0): Promise<void> {
+  const manager = make();
+  manager.start();
+  expect(await pointOf(manager)).toBe(POINT);
+  await idle();
+  await manager.stop();
+  const checkedAt = new Date(Date.now() - checkedAgoMs).toISOString();
+  change(path, POINTER, { builtAt: checkedAt, checkedAt });
+  olrc.requests.length = 0;
+  build.releases.length = 0;
+}
+
+const indexFiles = () => filesIn(path).filter((name) => name.endsWith('.db'));
+
+beforeEach(() => {
+  clock = startClock(NOW);
+  path = join(root, String(++made));
+  olrc = new FakeOlrc();
+  build = new FakeBuild();
+  managers = [];
+});
+afterEach(async () => {
+  await Promise.all(managers.map((manager) => manager.stop()));
+  clock.stop();
+});
+
+describe('an index on disk', () => {
+  it('answers the first call, and OLRC is not asked until the next check is due', async () => {
+    await seed(HOUR_MS);
+    const manager = make();
+    manager.start();
+    expect(await pointOf(manager)).toBe(POINT);
+    await clock.advance(23 * HOUR_MS - 1);
+    expect(olrc.requests).toEqual([]);
+    await clock.advance(1);
+    expect(olrc.pageRequests).toHaveLength(1);
+  });
+
+  it('answers while an overdue check is still running', async () => {
+    await seed(2 * DAY_MS);
+    olrc.outage = { kind: 'hang' };
+    const manager = make();
+    manager.start();
+    expect(await pointOf(manager)).toBe(POINT);
+    expect(olrc.requests).toHaveLength(1);
+  });
+
+  it('is described by the time of its build and of its last check', async () => {
+    await seed(HOUR_MS);
+    const manager = make();
+    manager.start();
+    await answer(manager);
+    expect(manager.status()).toEqual({
+      builtAt: '2026-12-22T11:00:00.000Z',
+      lastCheckedAt: '2026-12-22T11:00:00.000Z',
+    });
+  });
+
+  it('is not described before a call was given it', () => {
+    expect(() => make().status()).toThrow('No index is open. Call acquire() first.');
+  });
+});
+
+describe('a call without an index', () => {
+  it('waits for the first build, which publishes it', async () => {
+    const manager = make();
+    manager.start();
+    const waiting = call(manager);
+    build.hold();
+    await until(() => build.isHolding);
+    expect(waiting.isSettled).toBe(false);
+    build.finish();
+    await until(() => waiting.isSettled);
+    expect(waiting.index?.release).toEqual({
+      releasePoint: POINT,
+      currentThrough: 'Public Law 119-162 (December 12, 2026), except for Public Law 119-155',
+    });
+    await idle();
+    expect(filesIn(path)).toEqual([LOCK, POINTER, indexFile(POINT)].sort());
+  });
+
+  it('says it is looking up the release point after 25 s of that', async () => {
+    olrc.outage = { kind: 'hang' };
+    const manager = make();
+    manager.start();
+    const waiting = call(manager);
+    await clock.advance(25 * SECOND_MS - 1);
+    expect(waiting.isSettled).toBe(false);
+    await clock.advance(1);
+    expect(waiting.error).toBeInstanceOf(McpError);
+    expect(waiting.error).toMatchObject({
+      code: JsonRpcErrorCode.ServiceUnavailable,
+      message:
+        'The US Code index is being built for the first time: looking up the current release point.',
+      data: { reason: 'index_building', phase: 'checking' },
+    });
+  });
+
+  it('says how far the download is, and about how long it takes', async () => {
+    olrc.zip = new Uint8Array(8_800_000);
+    const held = new HeldZip();
+    olrc.zipFaults.push(held);
+    const manager = make();
+    manager.start();
+    await held.send(600_000);
+    const waiting = call(manager);
+    await clock.advance(9 * SECOND_MS);
+    await held.send(100_000);
+    await clock.advance(SECOND_MS);
+    await held.send(500_000);
+    await clock.advance(15 * SECOND_MS);
+    // 1.2 MB in 10 s, and 7.6 MB to go.
+    expect(waiting.error).toMatchObject({
+      code: JsonRpcErrorCode.ServiceUnavailable,
+      message:
+        'The US Code index is being built for the first time: downloading 1.2 of 8.8 MB, about 2 minutes left.',
+      data: {
+        reason: 'index_building',
+        phase: 'downloading',
+        done: 1_200_000,
+        total: 8_800_000,
+        unit: 'bytes',
+        secondsLeft: 64,
+      },
+    });
+  });
+
+  it('gives no time left before data has arrived for 10 s', async () => {
+    olrc.zip = new Uint8Array(8_800_000);
+    const held = new HeldZip();
+    olrc.zipFaults.push(held);
+    const manager = make();
+    manager.start();
+    await held.send(600_000);
+    const waiting = call(manager);
+    await clock.advance(25 * SECOND_MS);
+    const { data, message } = waiting.error as McpError;
+    expect(message).toBe(
+      'The US Code index is being built for the first time: downloading 0.6 of 8.8 MB.',
+    );
+    expect(data).toEqual({
+      reason: 'index_building',
+      phase: 'downloading',
+      done: 600_000,
+      total: 8_800_000,
+      unit: 'bytes',
+    });
+  });
+
+  it.each([
+    [35, '40 seconds'],
+    [60, '1 minute'],
+    [61, '2 minutes'],
+    [240, '4 minutes'],
+  ])('puts %i s left as "about %s left"', async (seconds, words) => {
+    // 100 bytes in 10 s, and 10 bytes for each second to go.
+    olrc.zip = bytesOf(100 + 10 * seconds);
+    const held = new HeldZip();
+    olrc.zipFaults.push(held);
+    const manager = make();
+    manager.start();
+    await held.send(0);
+    const waiting = call(manager);
+    await clock.advance(10 * SECOND_MS);
+    await held.send(100);
+    await clock.advance(15 * SECOND_MS);
+    expect((waiting.error as McpError).message).toMatch(new RegExp(`, about ${words} left\\.$`));
+    expect((waiting.error as McpError).data).toMatchObject({ secondsLeft: seconds });
+  });
+
+  it('names the file being indexed', async () => {
+    build.hold();
+    const manager = make();
+    manager.start();
+    await until(() => build.isHolding);
+    build.report(22, 58);
+    const waiting = call(manager);
+    await clock.advance(25 * SECOND_MS);
+    expect(waiting.error).toMatchObject({
+      message: 'The US Code index is being built for the first time: indexing file 23 of 58.',
+      data: { reason: 'index_building', phase: 'indexing', done: 22, total: 58, unit: 'files' },
+    });
+
+    // The indexes made after the last file still belong to it.
+    build.report(58, 58);
+    const second = call(manager);
+    await clock.advance(25 * SECOND_MS);
+    expect((second.error as McpError).message).toMatch(/: indexing file 58 of 58\.$/);
+  });
+
+  it('waits another 25 s when it is made again, and is answered once the index is there', async () => {
+    build.hold();
+    const manager = make();
+    manager.start();
+    await until(() => build.isHolding);
+    const first = call(manager);
+    await clock.advance(25 * SECOND_MS);
+    expect(first.isSettled).toBe(true);
+    const second = call(manager);
+    await clock.advance(24 * SECOND_MS);
+    expect(second.isSettled).toBe(false);
+    build.finish();
+    await until(() => second.isSettled);
+    expect(second.index?.release.releasePoint).toBe(POINT);
+    expect(olrc.zipRequests).toHaveLength(1);
+  });
+
+  it('ends alone when its caller cancels', async () => {
+    build.hold();
+    const manager = make();
+    manager.start();
+    await until(() => build.isHolding);
+    const caller = new AbortController();
+    const [cancelled, other] = [call(manager, caller.signal), call(manager)];
+    const reason = new Error('The client went away.');
+    caller.abort(reason);
+    await turn();
+    expect(cancelled.error).toBe(reason);
+    expect(other.isSettled).toBe(false);
+    build.finish();
+    await until(() => other.isSettled);
+    expect(other.index?.release.releasePoint).toBe(POINT);
+  });
+
+  it('ends at once when its caller had cancelled before', async () => {
+    olrc.outage = { kind: 'hang' };
+    const manager = make();
+    manager.start();
+    const reason = new Error('The client went away.');
+    const cancelled = call(manager, AbortSignal.abort(reason));
+    await turn();
+    expect(cancelled.error).toBe(reason);
+  });
+});
+
+describe('the cause a caller is told when there is no index', () => {
+  const cannotWrite = (fields: object) => () => {
+    build.failure = Object.assign(new Error(`cannot write ${path}/x.db`), fields);
+  };
+
+  it.each([
+    [
+      'could not reach uscode.house.gov',
+      () => {
+        olrc.outage = { kind: 'refuse' };
+      },
+    ],
+    [
+      'the download from uscode.house.gov did not finish',
+      () => {
+        for (let attempt = 0; attempt < 5; attempt++)
+          olrc.zipFaults.push({ kind: 'cut', after: 9 });
+      },
+    ],
+    [
+      'the download page no longer lists an all-titles XML file',
+      () => {
+        olrc.page = readPage('download-no-link.html');
+      },
+    ],
+    [
+      'the downloaded Code failed its checks',
+      () => {
+        build.result = { sections: 12 };
+      },
+    ],
+    [
+      'the downloaded Code failed its checks',
+      () => {
+        build.failure = new Error(`${path}/usc07.xml is damaged.`);
+      },
+    ],
+    [
+      'not enough free disk space (1 GB is needed)',
+      () => {
+        vi.mocked(statfsSync).mockReturnValueOnce({ bavail: 1, bsize: 4096 } as fs.StatsFs);
+      },
+    ],
+    ['not enough free disk space (1 GB is needed)', cannotWrite({ code: 'ENOSPC' })],
+    [
+      'the index directory cannot be written; set USCODE_INDEX_DIR to a writable directory',
+      cannotWrite({ code: 'EACCES' }),
+    ],
+  ])('is "%s"', async (cause, breakIt) => {
+    breakIt();
+    const manager = make();
+    manager.start();
+    const { error } = await answer(manager);
+    expect(error).toBeInstanceOf(McpError);
+    expect(error).toMatchObject({
+      code: JsonRpcErrorCode.ServiceUnavailable,
+      message: `The US Code index is not available: ${cause}.`,
+    });
+    // Nothing else, so neither a path nor the error behind it.
+    expect((error as McpError).data).toEqual({ reason: 'index_unavailable' });
+    expect((error as McpError).cause).toBeUndefined();
+  });
+
+  it('never names a path once the index is in use either', async () => {
+    await seed(2 * DAY_MS);
+    olrc.publish(NEWER);
+    build.failure = new Error(`${path}/usc07.xml is damaged.`);
+    const manager = make();
+    manager.start();
+    await idle();
+    await answer(manager);
+    expect(manager.status().lastProblem).toBe('The downloaded Code failed its checks.');
+    expect(readFileSync(join(path, POINTER), 'utf8')).not.toContain(root);
+  });
+});
+
+describe('attempts without an index', () => {
+  /** Minutes since the start at which the page was asked for. */
+  let askedAt: number[];
+  const watched: typeof fetch = async (...request) => {
+    askedAt.push((Date.now() - Date.parse(NOW)) / MINUTE_MS);
+    return olrc.fetch(...request);
+  };
+  beforeEach(() => {
+    askedAt = [];
+    // Refused for good, so that each attempt is one request.
+    olrc.outage = { kind: 'status', status: 403 };
+  });
+
+  it('follow 1, 5, and 15 minutes after a failure, and then an hour', async () => {
+    make({ fetch: watched }).start();
+    await pass(4 * HOUR_MS, MINUTE_MS);
+    expect(askedAt).toEqual([0, 1, 6, 21, 81, 141, 201]);
+  });
+
+  it('follow the same way when the index is never refreshed', async () => {
+    make({ fetch: watched, refreshHours: 0 }).start();
+    await pass(30 * MINUTE_MS, MINUTE_MS);
+    expect(askedAt).toEqual([0, 1, 6, 21]);
+  });
+
+  it('are started by a call only when the last failure is over 60 s old', async () => {
+    const manager = make({ fetch: watched });
+    manager.start();
+    await answer(manager);
+    await pass(MINUTE_MS, MINUTE_MS);
+    expect(askedAt).toEqual([0, 1]);
+
+    // The next attempt of its own would come 5 minutes after the second.
+    await clock.advance(59 * SECOND_MS);
+    expect((await answer(manager)).error).toMatchObject({ data: { reason: 'index_unavailable' } });
+    expect(askedAt).toHaveLength(2);
+    await clock.advance(2 * SECOND_MS);
+    expect((await answer(manager)).error).toMatchObject({ data: { reason: 'index_unavailable' } });
+    expect(askedAt).toHaveLength(3);
+  });
+
+  it('are one at a time, however many calls come', async () => {
+    const manager = make({ fetch: watched });
+    manager.start();
+    await pass(MINUTE_MS, MINUTE_MS);
+    // The attempt that follows on its own is 5 minutes away.
+    await clock.advance(61 * SECOND_MS);
+    olrc.outage = undefined;
+    const calls = Array.from({ length: 5 }, () => call(manager));
+    await until(() => calls.every(({ isSettled }) => isSettled));
+    expect(calls.map(({ index }) => index?.release.releasePoint)).toEqual(Array(5).fill(POINT));
+    // Two failed attempts before, and one for all five calls.
+    expect(olrc.pageRequests).toHaveLength(3);
+    expect(olrc.zipRequests).toHaveLength(1);
+  });
+
+  it('begin even when nobody called start()', async () => {
+    olrc.outage = undefined;
+    expect(await pointOf(make())).toBe(POINT);
+  });
+});
+
+describe('checks for a newer release point', () => {
+  it('come at the interval, counted from the last one', async () => {
+    await seed(23.5 * HOUR_MS);
+    make().start();
+    await clock.advance(30 * MINUTE_MS - 1);
+    expect(olrc.requests).toHaveLength(0);
+    await clock.advance(1);
+    await idle();
+    expect(olrc.requests).toHaveLength(1);
+    await clock.advance(DAY_MS - 1);
+    expect(olrc.requests).toHaveLength(1);
+    await clock.advance(1);
+    expect(olrc.requests).toHaveLength(2);
+  });
+
+  it('come at the interval after one that failed, too', async () => {
+    await seed(2 * DAY_MS);
+    olrc.outage = { kind: 'status', status: 403 };
+    make().start();
+    await idle();
+    await clock.advance(DAY_MS - 1);
+    expect(olrc.requests).toHaveLength(1);
+    await clock.advance(1);
+    expect(olrc.requests).toHaveLength(2);
+  });
+
+  it('never come with an interval of 0, once there is an index', async () => {
+    await seed(100 * DAY_MS);
+    const manager = make({ refreshHours: 0 });
+    manager.start();
+    expect(await pointOf(manager)).toBe(POINT);
+    await clock.advance(400 * DAY_MS);
+    expect(olrc.requests).toEqual([]);
+  });
+
+  it('come after a year with an interval of a year, which no single timer can hold', async () => {
+    await seed();
+    make({ refreshHours: 8760 }).start();
+    await clock.advance(8760 * HOUR_MS - 1);
+    expect(olrc.requests).toEqual([]);
+    await clock.advance(1);
+    expect(olrc.requests).toHaveLength(1);
+  });
+
+  it('come at once when the last one lies in the future, as after a clock was set back', async () => {
+    await seed(-2 * DAY_MS);
+    const manager = make();
+    manager.start();
+    await idle();
+    expect(olrc.requests).toHaveLength(1);
+    await answer(manager);
+    expect(manager.status().lastCheckedAt).toBe(NOW);
+  });
+
+  it('ask only whether the page has changed, and note the time when it has not', async () => {
+    await seed(2 * DAY_MS);
+    const manager = make();
+    manager.start();
+    await idle();
+    expect(olrc.requests.map(({ headers }) => headers)).toEqual([
+      {
+        'if-modified-since': PAGE_DATE,
+        'user-agent': 'us-code-mcp-server/0.1.0 (+https://github.com/cyanheads/us-code-mcp-server)',
+      },
+    ]);
+    await answer(manager);
+    expect(manager.status()).toEqual({
+      builtAt: '2026-12-20T12:00:00.000Z',
+      lastCheckedAt: NOW,
+    });
+  });
+
+  it.each([
+    ['newer', NEWER],
+    ['older', '119-160'],
+  ])(
+    'replace the index when the release point on offer is %s, and serve the old one until then',
+    async (_, offered) => {
+      await seed(2 * DAY_MS);
+      olrc.publish(offered);
+      build.hold();
+      const manager = make();
+      manager.start();
+      await until(() => build.isHolding);
+      expect(await pointOf(manager)).toBe(POINT);
+      build.finish();
+      await idle();
+      expect(await pointOf(manager)).toBe(offered);
+      expect(readJson(path, POINTER)).toMatchObject({ builtAt: NOW, releasePoint: offered });
+    },
+  );
+
+  it('keep the index and say why when the page has lost its link, until a check succeeds', async () => {
+    await seed(2 * DAY_MS);
+    const sound = olrc.page;
+    olrc.page = readPage('download-no-link.html');
+    olrc.pageDate = undefined;
+    const manager = make();
+    manager.start();
+    await idle();
+    expect(await pointOf(manager)).toBe(POINT);
+    const problem = 'The OLRC download page no longer lists an all-titles XML file.';
+    expect(manager.status()).toEqual({
+      builtAt: '2026-12-20T12:00:00.000Z',
+      lastCheckedAt: '2026-12-20T12:00:00.000Z',
+      lastProblem: problem,
+    });
+    // Another process learns it from the pointer.
+    const other = make({ refreshHours: 0 });
+    other.start();
+    await answer(other);
+    expect(other.status().lastProblem).toBe(problem);
+
+    olrc.page = sound;
+    await pass(DAY_MS, DAY_MS);
+    await answer(manager);
+    expect(manager.status()).toEqual({
+      builtAt: '2026-12-20T12:00:00.000Z',
+      lastCheckedAt: '2026-12-23T12:00:00.000Z',
+    });
+  });
+});
+
+describe('an index that was last confirmed long ago', () => {
+  it('is called stale once that is over 14 days', async () => {
+    await seed(14 * DAY_MS);
+    olrc.outage = { kind: 'hang' };
+    const manager = make();
+    manager.start();
+    await answer(manager);
+    expect(manager.status().staleSince).toBeUndefined();
+    await clock.advance(1);
+    expect(manager.status().staleSince).toBe('2026-12-08');
+  });
+
+  it('is not once a check succeeds', async () => {
+    await seed(30 * DAY_MS);
+    const manager = make();
+    manager.start();
+    await idle();
+    await answer(manager);
+    expect(manager.status().staleSince).toBeUndefined();
+  });
+});
+
+describe('an index that was replaced', () => {
+  /** A process that has the old index open and never checks for itself. */
+  async function readerAndUpdater(): Promise<{ reader: IndexManager; updater: IndexManager }> {
+    await seed(2 * DAY_MS);
+    const reader = make({ refreshHours: 0 });
+    reader.start();
+    expect(await pointOf(reader)).toBe(POINT);
+    olrc.publish(NEWER);
+    const updater = make();
+    updater.start();
+    await idle();
+    return { reader, updater };
+  }
+
+  it('is left by other processes within a second or so, and deleted after 60 s', async () => {
+    const { reader } = await readerAndUpdater();
+    expect(await pointOf(reader)).toBe(POINT);
+    await clock.advance(1001);
+    expect(await pointOf(reader)).toBe(NEWER);
+    expect(indexFiles()).toEqual([indexFile(POINT), indexFile(NEWER)]);
+    await clock.advance(MINUTE_MS - 1002);
+    expect(indexFiles()).toEqual([indexFile(POINT), indexFile(NEWER)]);
+    await clock.advance(1);
+    expect(indexFiles()).toEqual([indexFile(NEWER)]);
+    expect(await pointOf(reader)).toBe(NEWER);
+  });
+
+  it('stays when another process has gone back to it meanwhile', async () => {
+    await readerAndUpdater();
+    olrc.publish(POINT, 'Tue, 22 Dec 2026 12:00:30 GMT');
+    await clock.advance(30 * SECOND_MS);
+    const other = make({ refreshHours: 0.001 });
+    other.start();
+    await idle();
+    expect(readJson(path, POINTER).releasePoint).toBe(POINT);
+    await clock.advance(31 * SECOND_MS);
+    expect(indexFiles()).toContain(indexFile(POINT));
+    expect(await pointOf(other)).toBe(POINT);
+  });
+
+  it('is deleted by the next update when the process ended before the 60 s', async () => {
+    const { updater } = await readerAndUpdater();
+    await updater.stop();
+    await clock.advance(DAY_MS);
+    expect(indexFiles()).toEqual([indexFile(POINT), indexFile(NEWER)]);
+    make().start();
+    await idle();
+    expect(indexFiles()).toEqual([indexFile(NEWER)]);
+  });
+});
+
+describe('two processes without an index', () => {
+  it('share one build, and the one that waits reports the progress of the other', async () => {
+    build.hold();
+    const [builder, waiter] = [make(), make()];
+    builder.start();
+    await until(() => build.isHolding);
+    waiter.start();
+    build.report(22, 58);
+    // The builder writes its progress every 2 s.
+    await clock.advance(2 * SECOND_MS);
+    const early = call(waiter);
+    await clock.advance(25 * SECOND_MS);
+    expect(early.error).toMatchObject({
+      message: 'The US Code index is being built for the first time: indexing file 23 of 58.',
+      data: { reason: 'index_building', phase: 'indexing', done: 22, total: 58, unit: 'files' },
+    });
+
+    const late = call(waiter);
+    build.finish();
+    await idle();
+    await clock.advance(SECOND_MS);
+    expect(late.index?.release.releasePoint).toBe(POINT);
+    expect(await pointOf(builder)).toBe(POINT);
+    expect(olrc.requests).toHaveLength(2);
+    expect(build.releases).toHaveLength(1);
+  });
+
+  it('take turns when the first one fails', async () => {
+    build.hold();
+    const [first, second] = [make(), make()];
+    first.start();
+    await until(() => build.isHolding);
+    second.start();
+    const waiting = call(second);
+    build.failure = Object.assign(new Error('disk full'), { code: 'ENOSPC' });
+    build.finish();
+    await idle();
+    expect(waiting.isSettled).toBe(false);
+    build.failure = undefined;
+    await clock.advance(SECOND_MS);
+    await until(() => waiting.isSettled);
+    expect(waiting.index?.release.releasePoint).toBe(POINT);
+    // The zip of the first one was complete.
+    expect(olrc.zipRequests).toHaveLength(1);
+  });
+
+  it('take turns when the first one dies, whatever it left', async () => {
+    mkdirSync(path);
+    const lock = BuildLock.tryTake(join(path, LOCK));
+    writeFileSync(join(path, buildFile(99_999)), 'half an index');
+    writeFileSync(
+      join(path, PROGRESS),
+      JSON.stringify({ phase: 'indexing', done: 3, total: 58, unit: 'files' }),
+    );
+    const manager = make();
+    manager.start();
+    const early = call(manager);
+    await clock.advance(25 * SECOND_MS);
+    expect((early.error as McpError).message).toMatch(/: indexing file 4 of 58\.$/);
+    expect(olrc.requests).toEqual([]);
+
+    const waiting = call(manager);
+    lock?.[Symbol.dispose]();
+    await clock.advance(SECOND_MS);
+    await until(() => waiting.isSettled);
+    expect(waiting.index?.release.releasePoint).toBe(POINT);
+    await idle();
+    expect(filesIn(path)).toEqual([LOCK, POINTER, indexFile(POINT)].sort());
+  });
+});
+
+describe('two processes with an index', () => {
+  it('do not check at the same time', async () => {
+    await seed(2 * DAY_MS);
+    using _ = BuildLock.tryTake(join(path, LOCK));
+    const manager = make();
+    manager.start();
+    await turn();
+    expect(olrc.requests).toEqual([]);
+    expect(await pointOf(manager)).toBe(POINT);
+    expect(manager.status().lastProblem).toBeUndefined();
+  });
+
+  it('do not check again what the other has just checked', async () => {
+    await seed(23 * HOUR_MS);
+    const [first, second] = [make(), make({ refreshHours: 23.5 })];
+    first.start();
+    second.start();
+    await clock.advance(30 * MINUTE_MS);
+    await idle();
+    expect(olrc.requests).toHaveLength(1);
+    await clock.advance(30 * MINUTE_MS);
+    await idle();
+    expect(olrc.requests).toHaveLength(1);
+  });
+});
+
+describe('an index that cannot be used', () => {
+  const index = () => join(path, indexFile(POINT));
+
+  it.each([
+    ['is not a database', () => writeFileSync(index(), Buffer.alloc(8192, 7))],
+    ['is empty', () => truncateSync(index(), 0)],
+    ['is missing', () => rmSync(index())],
+    ['has a damaged pointer', () => writeFileSync(join(path, POINTER), '{"file":')],
+    ['has no pointer', () => rmSync(join(path, POINTER))],
+  ])('is built again when it %s, although no check is due', async (_, damage) => {
+    await seed(HOUR_MS);
+    damage();
+    const manager = make();
+    manager.start();
+    expect(await pointOf(manager)).toBe(POINT);
+    // The page is wanted whole, since what is on disk is worth nothing.
+    expect(olrc.requests.map(({ headers }) => headers['if-modified-since'])).toEqual([
+      undefined,
+      undefined,
+    ]);
+    await idle();
+    expect(filesIn(path)).toEqual([LOCK, POINTER, indexFile(POINT)].sort());
+  });
+
+  it('is built again even when the index is never refreshed', async () => {
+    await seed(HOUR_MS);
+    truncateSync(index(), 0);
+    const manager = make({ refreshHours: 0 });
+    manager.start();
+    expect(await pointOf(manager)).toBe(POINT);
+    expect(olrc.zipRequests).toHaveLength(1);
+  });
+
+  it('stays in use while it is open, and is built again at the next check', async () => {
+    await seed(23 * HOUR_MS);
+    const [manager, reader] = [make(), make({ refreshHours: 0 })];
+    manager.start();
+    reader.start();
+    await answer(reader);
+    rmSync(join(path, POINTER));
+    await clock.advance(1001);
+    expect(await pointOf(manager)).toBe(POINT);
+    expect(olrc.requests).toEqual([]);
+
+    await clock.advance(HOUR_MS - 1001);
+    await idle();
+    expect(build.releases).toHaveLength(1);
+    // The new file has the name of the old one, and is told apart by the time of its build.
+    const { index: reopened } = await answer(reader);
+    expect(reopened?.builtAt).toBe('2026-12-22T13:00:00.000Z');
+    expect(reader.status().builtAt).toBe('2026-12-22T13:00:00.000Z');
+  });
+
+  it('stays in use when its whole directory is deleted, and is built again at the next check', async () => {
+    await seed(2 * DAY_MS);
+    olrc.publish(NEWER);
+    const manager = make();
+    manager.start();
+    await idle();
+    expect(await pointOf(manager)).toBe(NEWER);
+    rmSync(path, { recursive: true });
+    // Past the time at which the replaced file would have been deleted.
+    await clock.advance(2 * MINUTE_MS);
+    expect(await pointOf(manager)).toBe(NEWER);
+
+    await clock.advance(DAY_MS);
+    await idle();
+    expect(filesIn(path)).toEqual([LOCK, POINTER, indexFile(NEWER)].sort());
+    expect(await pointOf(manager)).toBe(NEWER);
+  });
+});
+
+// Permissions do not bind the superuser.
+describe.skipIf(process.getuid?.() === 0)('a directory that can be read but not written', () => {
+  afterEach(() => chmodSync(path, 0o755));
+  const problem =
+    'The index directory cannot be written; set USCODE_INDEX_DIR to a writable directory.';
+
+  it('serves the index in it and keeps the failed check in memory', async () => {
+    await seed(2 * DAY_MS);
+    chmodSync(path, 0o555);
+    const manager = make();
+    manager.start();
+    expect(await pointOf(manager)).toBe(POINT);
+    expect(manager.status()).toEqual({
+      builtAt: '2026-12-20T12:00:00.000Z',
+      lastCheckedAt: '2026-12-20T12:00:00.000Z',
+      lastProblem: problem,
+    });
+    expect(readJson(path, POINTER).lastProblem).toBeUndefined();
+    expect(olrc.requests).toEqual([]);
+  });
+
+  it('serves the index in it when the lock file is missing as well', async () => {
+    await seed(2 * DAY_MS);
+    rmSync(join(path, LOCK));
+    chmodSync(path, 0o555);
+    const manager = make();
+    manager.start();
+    expect(await pointOf(manager)).toBe(POINT);
+    expect(manager.status().lastProblem).toBe(problem);
+  });
+
+  it('is the cause when there is no index in it, and nothing is downloaded', async () => {
+    mkdirSync(path);
+    chmodSync(path, 0o555);
+    const manager = make();
+    manager.start();
+    expect((await answer(manager)).error).toMatchObject({
+      message:
+        'The US Code index is not available: the index directory cannot be written; set USCODE_INDEX_DIR to a writable directory.',
+      data: { reason: 'index_unavailable' },
+    });
+    expect(olrc.requests).toEqual([]);
+  });
+
+  it('is the cause when it cannot even be made', async () => {
+    mkdirSync(path);
+    chmodSync(path, 0o555);
+    const manager = make({ directory: join(path, 'index') });
+    manager.start();
+    expect((await answer(manager)).error).toMatchObject({
+      message: expect.stringContaining('the index directory cannot be written'),
+    });
+  });
+});
+
+describe('a release point whose build keeps failing its checks', () => {
+  beforeEach(() => {
+    build.result = { sections: 12 };
+  });
+  const zips = () => olrc.zipRequests.length;
+
+  it('is downloaded twice and then not for a day, however many calls come', async () => {
+    const manager = make();
+    manager.start();
+    await idle();
+    await pass(MINUTE_MS, MINUTE_MS);
+    expect(zips()).toBe(2);
+    // The second failure came a minute after the start.
+    for (let minutes = 10; minutes < 24 * 60; minutes += 10) {
+      await clock.advance(10 * MINUTE_MS);
+      const { error } = await answer(manager);
+      expect((error as McpError).message).toBe(
+        'The US Code index is not available: the downloaded Code failed its checks.',
+      );
+      await idle();
+    }
+    expect(zips()).toBe(2);
+    // Every call did look whether another release point was out.
+    expect(olrc.pageRequests.length).toBeGreaterThan(143);
+
+    await clock.advance(10 * MINUTE_MS);
+    await answer(manager);
+    await idle();
+    expect(zips()).toBe(3);
+  });
+
+  it('rests across a restart and in a second process', async () => {
+    const first = make();
+    first.start();
+    await idle();
+    await pass(MINUTE_MS, MINUTE_MS);
+    await first.stop();
+    expect(zips()).toBe(2);
+
+    const [restarted, other] = [make(), make()];
+    restarted.start();
+    await answer(restarted);
+    await idle();
+    other.start();
+    await answer(other);
+    await pass(3 * HOUR_MS, 10 * MINUTE_MS);
+    expect(zips()).toBe(2);
+    expect(olrc.pageRequests.length).toBeGreaterThan(4);
+  });
+
+  it('counts the failures of two processes together', async () => {
+    const first = make();
+    first.start();
+    await idle();
+    await first.stop();
+    const second = make();
+    second.start();
+    await idle();
+    expect(zips()).toBe(2);
+    await clock.advance(61 * SECOND_MS);
+    await answer(second);
+    expect(zips()).toBe(2);
+  });
+
+  it('rests with an index in use, which stays, and is tried again a day later', async () => {
+    build.result = {};
+    await seed(2 * DAY_MS);
+    build.result = { sections: 12 };
+    olrc.publish(NEWER);
+    const manager = make({ refreshHours: 1 });
+    manager.start();
+    await idle();
+    await pass(HOUR_MS, HOUR_MS);
+    expect(zips()).toBe(2);
+    await pass(23 * HOUR_MS, HOUR_MS);
+    expect(zips()).toBe(2);
+    expect(olrc.pageRequests).toHaveLength(25);
+    expect(await pointOf(manager)).toBe(POINT);
+    expect(manager.status().lastProblem).toBe(
+      'Release point 119-163 failed its checks 2 times. It is tried again a day after the last time.',
+    );
+
+    build.result = {};
+    await pass(HOUR_MS, HOUR_MS);
+    expect(zips()).toBe(3);
+    expect(await pointOf(manager)).toBe(NEWER);
+    expect(manager.status().lastProblem).toBeUndefined();
+    expect(filesIn(path)).not.toContain(REJECTION);
+  });
+
+  it('gives way at once to another one', async () => {
+    const manager = make();
+    manager.start();
+    await idle();
+    await pass(MINUTE_MS, MINUTE_MS);
+    build.result = {};
+    olrc.publish(NEWER);
+    await clock.advance(61 * SECOND_MS);
+    expect(await pointOf(manager)).toBe(NEWER);
+    await idle();
+    expect(filesIn(path)).toEqual([LOCK, POINTER, indexFile(NEWER)].sort());
+  });
+
+  it('is tried again when the record of it is damaged', async () => {
+    const manager = make();
+    manager.start();
+    await idle();
+    await pass(MINUTE_MS, MINUTE_MS);
+    writeFileSync(join(path, REJECTION), '{"releasePoint":"119-1');
+    await clock.advance(61 * SECOND_MS);
+    await answer(manager);
+    await idle();
+    expect(zips()).toBe(3);
+    expect(readJson(path, REJECTION)).toMatchObject({ failures: 1, releasePoint: POINT });
+  });
+
+  it('rests as well when the failure is that its index cannot be opened', async () => {
+    build.result = {};
+    build.write = (file) => writeFileSync(file, Buffer.alloc(8192, 7));
+    const manager = make();
+    manager.start();
+    expect((await answer(manager)).error).toMatchObject({
+      message: 'The US Code index is not available: the downloaded Code failed its checks.',
+    });
+    await idle();
+    await pass(MINUTE_MS, MINUTE_MS);
+    expect(zips()).toBe(2);
+    await clock.advance(61 * SECOND_MS);
+    await answer(manager);
+    await idle();
+    expect(zips()).toBe(2);
+  });
+});
+
+describe('a new index that cannot be opened', () => {
+  it('does not take the place of the one in use, on disk either', async () => {
+    await seed(2 * DAY_MS);
+    olrc.publish(NEWER);
+    build.write = (file, release) => {
+      writeIndex(file, release);
+      truncateSync(file, 4096);
+    };
+    const manager = make();
+    manager.start();
+    await idle();
+    expect(await pointOf(manager)).toBe(POINT);
+    await clock.advance(2 * MINUTE_MS);
+    expect(readJson(path, POINTER).releasePoint).toBe(POINT);
+    const restarted = make({ refreshHours: 0 });
+    restarted.start();
+    expect(await pointOf(restarted)).toBe(POINT);
+    expect(restarted.status().lastProblem).toBe('The new index was built but cannot be opened.');
+  });
+});
+
+describe('stopping', () => {
+  it('during a download keeps what has arrived, and the next start goes on from there', async () => {
+    const held = new HeldZip();
+    olrc.zipFaults.push(held);
+    const manager = make();
+    manager.start();
+    await held.send(300);
+    const waiting = call(manager);
+    await manager.stop();
+    await turn();
+    expect(waiting.error).toMatchObject({
+      code: JsonRpcErrorCode.ServiceUnavailable,
+      message: 'The server is stopping.',
+    });
+    expect(filesIn(path)).toContain(downloadFile(POINT));
+
+    const next = make();
+    next.start();
+    expect(await pointOf(next)).toBe(POINT);
+    expect(olrc.zipRequests.map(({ headers }) => headers.range)).toEqual([undefined, 'bytes=300-']);
+    expect(build.zips).toEqual([bytesOf(1000)]);
+  });
+
+  it('during a build leaves no build and no progress, and gives the lock back', async () => {
+    build.hold();
+    const manager = make();
+    manager.start();
+    await until(() => build.isHolding);
+    await manager.stop();
+    expect(
+      filesIn(path).filter((name) => /^(\.build|progress|rejected|current)/.test(name)),
+    ).toEqual([]);
+    using lock = BuildLock.tryTake(join(path, LOCK));
+    expect(lock).toBeDefined();
+  });
+
+  it('ends the wait for the lock of another process', async () => {
+    mkdirSync(path);
+    using _ = BuildLock.tryTake(join(path, LOCK));
+    const manager = make();
+    manager.start();
+    await manager.stop();
+    await clock.advance(HOUR_MS);
+    expect(olrc.requests).toEqual([]);
+  });
+
+  it('closes the index, refuses later calls, and starts nothing more', async () => {
+    await seed(HOUR_MS);
+    const manager = make();
+    manager.start();
+    const { index } = await answer(manager);
+    await manager.stop();
+    await manager.stop();
+    expect(() => index?.unitById(1)).toThrow();
+    expect((await answer(manager)).error).toMatchObject({
+      code: JsonRpcErrorCode.ServiceUnavailable,
+      message: 'The server is stopping.',
+    });
+    manager.start();
+    await clock.advance(3 * DAY_MS);
+    expect(olrc.requests).toEqual([]);
+  });
+});
+
+describe('the manager of the server', () => {
+  it('is there once it has been initialized', () => {
+    expect(() => getIndexManager()).toThrow(
+      'IndexManager not initialized. Call initIndexManager() in setup().',
+    );
+    const manager = initIndexManager({ directory: path, refreshHours: 0, version: '0.1.0' });
+    expect(getIndexManager()).toBe(manager);
+  });
+});

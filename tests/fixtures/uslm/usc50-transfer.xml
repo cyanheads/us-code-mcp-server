@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t50" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 50</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>50</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-09-24T08:58:04</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id9800be2c-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50"><num value="50">Title 50—</num><heading>WAR AND NATIONAL DEFENSE</heading>
+<chapter style="-uslm-lc:I81" id="id98249a46-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/ch15"><num value="15">CHAPTER 15—</num><heading>NATIONAL SECURITY</heading>
+<subchapter style="-uslm-lc:I81" id="id98249a4f-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/ch15/schI"><num value="I">SUBCHAPTER I—</num><heading>COORDINATION FOR NATIONAL SECURITY</heading>
+<section status="transferred" style="-uslm-lc:I80" id="id98249a68-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s403–1"><num value="403–1">§ 403–1.</num><heading> Transferred</heading><notes type="uscNote" id="id98249a69-b817-11f1-b12d-8c5a06520415">
+<note style="-uslm-lc:I74" role="crossHeading" topic="editorialNotes" id="id98249a6a-b817-11f1-b12d-8c5a06520415"><heading class="centered"><b>Editorial Notes</b></heading></note>
+<note style="-uslm-lc:I76" topic="codification" id="id98249a6b-b817-11f1-b12d-8c5a06520415"><heading class="centered smallCaps">Codification</heading>
+<p style="-uslm-lc:I21" class="indent0">Section 403–1, comprising section 102A of the National Security Act of 1947, <ref href="/us/act/1947-07-26/ch343">act July 26, 1947, ch. 343</ref>, was editorially reclassified as <ref href="/us/usc/t50/s3024">section 3024 of this title</ref>.</p>
+</note>
+</notes>
+</section>
+</subchapter>
+</chapter>
+<chapter style="-uslm-lc:I81" id="id9829561b-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/ch23"><num value="23">CHAPTER 23—</num><heading>INTERNAL SECURITY</heading>
+<subchapter style="-uslm-lc:I81" id="id982bc6c6-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/ch23/schV"><num value="V">SUBCHAPTER V—</num><heading>REGISTRATION OF CERTAIN PERSONS TRAINED IN FOREIGN ESPIONAGE SYSTEMS</heading>
+<section style="-uslm-lc:I80" id="id982e0fee-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s858"><num value="858">§ 858.</num><heading> Applicability to Canal Zone</heading><content>
+<p style="-uslm-lc:I11" class="indent0">This subchapter applies to and within the Canal Zone.</p>
+</content><sourceCredit id="id982e0fef-b817-11f1-b12d-8c5a06520415">(<ref href="/us/act/1956-08-01/ch849/s10">Aug. 1, 1956, ch. 849, § 10</ref>, as added <ref href="/us/pl/87/845/s13">Pub. L. 87–845, § 13</ref>, <date date="1962-10-18">Oct. 18, 1962</date>, <ref href="/us/stat/76A/700">76A Stat. 700</ref>.)</sourceCredit>
+<notes type="uscNote" id="id982e0ff0-b817-11f1-b12d-8c5a06520415">
+<note style="-uslm-lc:I74" role="crossHeading" topic="editorialNotes" id="id982e0ff1-b817-11f1-b12d-8c5a06520415"><heading class="centered"><b>Editorial Notes</b></heading></note>
+<note style="-uslm-lc:I75" topic="referencesInText" id="id982e0ff2-b817-11f1-b12d-8c5a06520415">
+<heading class="centered smallCaps">References in Text</heading><p style="-uslm-lc:I21" class="indent0">For definition of Canal Zone, referred to in text, see <ref href="/us/usc/t22/s3602/b">section 3602(b) of Title 22</ref>, Foreign Relations and Intercourse.</p>
+</note>
+<note style="-uslm-lc:I76" topic="codification" id="id982e0ff3-b817-11f1-b12d-8c5a06520415"><heading class="centered smallCaps">Codification</heading>
+<p style="-uslm-lc:I21" class="indent0">Section was not enacted as part of the Internal Security Act of 1950 which comprises subchapters I to III of this chapter.</p>
+</note>
+<note style="-uslm-lc:I74" role="crossHeading" topic="statutoryNotes" id="id982e0ff4-b817-11f1-b12d-8c5a06520415"><heading class="centered"><b>Statutory Notes and Related Subsidiaries</b></heading></note>
+<note style="-uslm-lc:I74" topic="effectiveDate" id="id982e0ff5-b817-11f1-b12d-8c5a06520415"><heading class="centered smallCaps">Effective Date</heading><p style="-uslm-lc:I21" class="indent0">Section effective <date date="1963-01-02">Jan. 2, 1963</date>, see <ref href="/us/pl/87/845/s25">section 25 of Pub. L. 87–845</ref>, set out as an Effective Date of 1962 Amendment note under <ref href="/us/usc/t28/s414">section 414 of Title 28</ref>, Judiciary and Judicial Procedure.</p>
+</note>
+</notes>
+</section>
+</subchapter>
+</chapter>
+<chapter style="-uslm-lc:I81" id="id989e3722-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/ch44"><num value="44">CHAPTER 44—</num><heading>NATIONAL SECURITY</heading>
+<subchapter style="-uslm-lc:I81" id="id98aa1da0-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/ch44/schI"><num value="I">SUBCHAPTER I—</num><heading>COORDINATION FOR NATIONAL SECURITY</heading>
+<section style="-uslm-lc:I80" id="id98aed8fe-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s3024"><num value="3024">§ 3024.</num><heading> Responsibilities and authorities of the Director of National Intelligence</heading>
+<subsection style="-uslm-lc:I19" class="indent2 firstIndent-2" id="id98b14972-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s3024/h"><num value="h" class="bold">(h)</num><heading class="bold"> Protection of intelligence sources and methods</heading><paragraph style="-uslm-lc:I11" class="indent0" id="id98b14973-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s3024/h/1"><num value="1">(1)</num><content> The Director of National Intelligence shall protect, and shall establish and enforce policies to protect, intelligence sources and methods from unauthorized disclosure.</content>
+</paragraph>
+<paragraph style="-uslm-lc:I11" class="indent0" id="id98b14974-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s3024/h/2"><num value="2">(2)</num><chapeau> Consistent with paragraph (1), in order to maximize the dissemination of intelligence, the Director of National Intelligence shall establish and implement requirements for the intelligence community for the following purposes:</chapeau><subparagraph style="-uslm-lc:I12" class="indent1" id="id98b14975-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s3024/h/2/A"><num value="A">(A)</num><content> Classification of information under applicable law, Executive orders, or other Presidential directives.</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I12" class="indent1" id="id98b14976-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s3024/h/2/B"><num value="B">(B)</num><content> Access to and dissemination of intelligence, both in final form and in the form when initially gathered.</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I12" class="indent1" id="id98b14977-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s3024/h/2/C"><num value="C">(C)</num><content> Preparation of intelligence products in such a way that source information is removed to allow for dissemination at the lowest level of classification possible or in unclassified form to the extent practicable.</content>
+</subparagraph>
+</paragraph>
+<paragraph style="-uslm-lc:I11" class="indent0" id="id98b14978-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s3024/h/3"><num value="3">(3)</num><content> The Director may only delegate a duty or authority given the Director under this subsection to the Principal Deputy Director of National Intelligence.</content>
+</paragraph>
+<paragraph style="-uslm-lc:I11" class="indent0" id="id98b14979-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s3024/h/4"><num value="4">(4)</num><subparagraph style="-uslm-lc:I11" class="indent0" id="id98b1497a-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s3024/h/4/A"><num value="A">(A)</num><content> Each head of an element of the intelligence community shall ensure that any congressionally mandated report submitted to Congress by the head, other than such a report submitted solely to the congressional intelligence committees, shall be consistent with the protection of intelligence sources and methods in accordance with the policies established by the Director under paragraph (1), regardless of whether the provision of law mandating the report explicitly requires such protection.</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I11" class="indent0" id="id98b1497b-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s3024/h/4/B"><num value="B">(B)</num><content> Nothing in this paragraph shall be construed to alter any congressional leadership’s or congressional committee’s jurisdiction or access to information from any element of the intelligence community under the rules of either chamber of Congress.</content>
+</subparagraph>
+</paragraph>
+</subsection>
+<sourceCredit id="id98b14a29-b817-11f1-b12d-8c5a06520415">(<ref href="/us/act/1947-07-26/ch343">July 26, 1947, ch. 343</ref>, title I, § 102A, as added <ref href="/us/pl/108/458/tI/s1011/a">Pub. L. 108–458, title I, § 1011(a)</ref>, <date date="2004-12-17">Dec. 17, 2004</date>, <ref href="/us/stat/118/3644">118 Stat. 3644</ref>; amended <ref href="/us/pl/111/258/s5/a">Pub. L. 111–258, § 5(a)</ref>, <date date="2010-10-07">Oct. 7, 2010</date>, <ref href="/us/stat/124/2650">124 Stat. 2650</ref>; <ref href="/us/pl/111/259/tIII">Pub. L. 111–259, title III</ref>, §§ 303, 304, 306, 307, 326, title IV, §§ 401, 402(a), title VIII, § 804(2), <date date="2010-10-07">Oct. 7, 2010</date>, <ref href="/us/stat/124/2658">124 Stat. 2658</ref>, 2659, 2661, 2662, 2683, 2708, 2747; <ref href="/us/pl/112/87/tIII">Pub. L. 112–87, title III</ref>, §§ 304, 305, 311(d), <date date="2012-01-03">Jan. 3, 2012</date>, <ref href="/us/stat/125/1880">125 Stat. 1880</ref>, 1881, 1886; <ref href="/us/pl/113/126/tIII/s329/b/2">Pub. L. 113–126, title III, § 329(b)(2)</ref>, title V, §§ 501, 502(a), <date date="2014-07-07">July 7, 2014</date>, <ref href="/us/stat/128/1406">128 Stat. 1406</ref>, 1411, 1412; <ref href="/us/pl/114/113/dM/tI/s105/a">Pub. L. 114–113, div. M, title I, § 105(a)</ref>, title VII, § 701(c)(1), <date date="2015-12-18">Dec. 18, 2015</date>, <ref href="/us/stat/129/2912">129 Stat. 2912</ref>, 2929; <ref href="/us/pl/115/31/dN/tIII">Pub. L. 115–31, div. N, title III</ref>, §§ 303(a), 309(b), title IV, §§ 401(c), 402, <date date="2017-05-05">May 5, 2017</date>, <ref href="/us/stat/131/810">131 Stat. 810</ref>, 815, 818, 820; <ref href="/us/pl/116/92/dE/tLIII/s5305">Pub. L. 116–92, div. E, title LIII, § 5305</ref>, title LXVII, § 6742(b)(1), <date date="2019-12-20">Dec. 20, 2019</date>, <ref href="/us/stat/133/2122">133 Stat. 2122</ref>, 2239; <ref href="/us/pl/117/103/dX/tIV">Pub. L. 117–103, div. X, title IV</ref>, §§ 402, 403, <date date="2022-03-15">Mar. 15, 2022</date>, <ref href="/us/stat/136/975">136 Stat. 975</ref>; <ref href="/us/pl/117/263/dF/tLXIII/s6314/a">Pub. L. 117–263, div. F, title LXIII, § 6314(a)</ref>, (c), title LXIV, §§ 6401, 6402, 6415(b), title LXVII, § 6711(b), <date date="2022-12-23">Dec. 23, 2022</date>, <ref href="/us/stat/136/3511">136 Stat. 3511</ref>, 3524, 3525, 3528, 3563; <ref href="/us/pl/118/31/dG/tIII">Pub. L. 118–31, div. G, title III</ref>, §§ 7307(a), 7308, 7309, title IX, § 7901(a)(1), <date date="2023-12-22">Dec. 22, 2023</date>, <ref href="/us/stat/137/1026-1028">137 Stat. 1026–1028</ref>, 1106; <ref href="/us/pl/118/159/dF/tLXIII/s6308">Pub. L. 118–159, div. F, title LXIII, § 6308</ref>, title LXIV, § 6437, title LXIX, § 6902(a)(1), <date date="2024-12-23">Dec. 23, 2024</date>, <ref href="/us/stat/138/2477">138 Stat. 2477</ref>, 2492, 2517; <ref href="/us/pl/119/60/dF/tLXIV/s6402/a">Pub. L. 119–60, div. F, title LXIV, § 6402(a)</ref>–(c)(1), title LXV, § 6501(b), <date date="2025-12-18">Dec. 18, 2025</date>, <ref href="/us/stat/139/1615">139 Stat. 1615</ref>, 1619.)</sourceCredit>
+</section>
+</subchapter>
+</chapter>
+</title>
+</main>
+</uscDoc>

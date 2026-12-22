@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t8" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 8</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>8</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-04-17T11:10:40</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id9b9ca0f4-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8"><num value="8">Title 8—</num><heading>ALIENS AND NATIONALITY</heading>
+<chapter style="-uslm-lc:I81" id="id9ba616b9-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/ch12"><num value="12">CHAPTER 12—</num><heading>IMMIGRATION AND NATIONALITY</heading>
+<subchapter style="-uslm-lc:I81" id="id9bc510ba-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/ch12/schII"><num value="II">SUBCHAPTER II—</num><heading>IMMIGRATION</heading>
+<part style="-uslm-lc:I81" id="id9bdf4f06-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/ch12/schII/ptII"><num value="II" class="small-caps">Part II—</num><heading class="small-caps">Admission Qualifications for Aliens; Travel Control of Citizens and Aliens</heading>
+<section style="-uslm-lc:I80" id="id9bdf4f15-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/s1182"><num value="1182">§ 1182.</num><heading> Inadmissible aliens</heading>
+<subsection style="-uslm-lc:I19" class="indent2 firstIndent-2" id="id9be8ec24-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/s1182/t"><num value="t" class="bold">(t)</num><heading class="bold"> <ref class="footnoteRef" idref="fn002022">11</ref><note type="footnote" id="fn002022"><num>11</num> So in original. Two subsecs. (t) have been enacted.</note> Nonimmigrant professionals; labor attestations</heading><paragraph style="-uslm-lc:I11" class="indent0" id="id9be8ec25-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/s1182/t/1"><num value="1">(1)</num><chapeau> No alien may be admitted or provided status as a nonimmigrant under section 1101(a)(15)(H)(i)(b1) of this title or <ref href="/us/usc/t8/s1101/a/15/E/iii">section 1101(a)(15)(E)(iii) of this title</ref> in an occupational classification unless the employer has filed with the Secretary of Labor an attestation stating the following:</chapeau><subparagraph style="-uslm-lc:I12" class="indent1" id="id9be8ec26-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/s1182/t/1/A"><num value="A">(A)</num><chapeau> The employer—</chapeau><clause style="-uslm-lc:I13" class="indent2" id="id9be8ec27-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/s1182/t/1/A/i"><num value="i">(i)</num><chapeau> is offering and will offer during the period of authorized employment to aliens admitted or provided status under section 1101(a)(15)(H)(i)(b1) of this title or <ref href="/us/usc/t8/s1101/a/15/E/iii">section 1101(a)(15)(E)(iii) of this title</ref> wages that are at least—</chapeau><subclause style="-uslm-lc:I14" class="indent3" id="id9be8ec28-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/s1182/t/1/A/i/I"><num value="I">(I)</num><content> the actual wage level paid by the employer to all other individuals with similar experience and qualifications for the specific employment in question; or</content>
+</subclause>
+<subclause style="-uslm-lc:I14" class="indent3" id="id9be8ec29-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/s1182/t/1/A/i/II"><num value="II">(II)</num><content> the prevailing wage level for the occupational classification in the area of employment,</content>
+</subclause>
+
+<continuation style="-uslm-lc:I32" class="indent2 firstIndent0">whichever is greater, based on the best information available as of the time of filing the attestation; and</continuation>
+</clause>
+<clause style="-uslm-lc:I13" class="indent2" id="id9be8ec2a-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/s1182/t/1/A/ii"><num value="ii">(ii)</num><content> will provide working conditions for such a nonimmigrant that will not adversely affect the working conditions of workers similarly employed.</content>
+</clause>
+</subparagraph>
+<subparagraph style="-uslm-lc:I12" class="indent1" id="id9be8ec2b-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/s1182/t/1/B"><num value="B">(B)</num><content> There is not a strike or lockout in the course of a labor dispute in the occupational classification at the place of employment.</content>
+</subparagraph>
+</paragraph>
+<paragraph style="-uslm-lc:I11" class="indent0" id="id9be8ec30-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/s1182/t/2"><num value="2">(2)</num><subparagraph style="-uslm-lc:I11" class="indent0" id="id9be8ec31-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/s1182/t/2/A"><num value="A">(A)</num><content> The employer shall make available for public examination, within one working day after the date on which an attestation under this subsection is filed, at the employer’s principal place of business or worksite, a copy of each such attestation (and such accompanying documents as are necessary).</content>
+</subparagraph>
+</paragraph>
+</subsection>
+<subsection style="-uslm-lc:I19" class="indent2 firstIndent-2" id="id9be8ec60-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/s1182/t"><num value="t" class="bold">(t)</num><heading class="bold"> <ref class="footnoteRef" idref="fn002023">12</ref><note type="footnote" id="fn002023"><num>12</num> So in original. Two subsecs. (t) have been enacted.</note> Foreign residence requirement</heading><paragraph style="-uslm-lc:I11" class="indent0" id="id9be8ec61-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/s1182/t/1"><num value="1">(1)</num><content> Except as provided in paragraph (2), no person admitted under <ref href="/us/usc/t8/s1101/a/15/Q/ii/I">section 1101(a)(15)(Q)(ii)(I) of this title</ref>, or acquiring such status after admission, shall be eligible to apply for nonimmigrant status, an immigrant visa, or permanent residence under this chapter until it is established that such person has resided and been physically present in the person’s country of nationality or last residence for an aggregate of at least 2 years following departure from the United States.</content>
+</paragraph>
+<paragraph style="-uslm-lc:I11" class="indent0" id="id9be8ec62-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/s1182/t/2"><num value="2">(2)</num><chapeau> The Secretary of Homeland Security may waive the requirement of such 2-year foreign residence abroad if the Secretary determines that—</chapeau><subparagraph style="-uslm-lc:I12" class="indent1" id="id9be8ec63-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/s1182/t/2/A"><num value="A">(A)</num><content> departure from the United States would impose exceptional hardship upon the alien’s spouse or child (if such spouse or child is a citizen of the United States or an alien lawfully admitted for permanent residence); or</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I12" class="indent1" id="id9be8ec64-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/s1182/t/2/B"><num value="B">(B)</num><content> the admission of the alien is in the public interest or the national interest of the United States.</content>
+</subparagraph>
+</paragraph>
+</subsection>
+</section>
+</part>
+</subchapter>
+</chapter>
+<chapter style="-uslm-lc:I81" id="id9c6289f2-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/ch13"><num value="13">CHAPTER 13—</num><heading>IMMIGRATION AND NATURALIZATION SERVICE</heading>
+<subchapter style="-uslm-lc:I81" id="id9c6289f4-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/ch13/schI"><num value="I">SUBCHAPTER I—</num><heading>ORGANIZATION</heading>
+<section style="-uslm-lc:I80" id="id9c6289f5-3a6f-11f1-ace3-bb5201d4c7c7" identifier="/us/usc/t8/s1551"><num value="1551">§ 1551.</num><heading> Immigration and Naturalization Service</heading><content>
+<p style="-uslm-lc:I11" class="indent0">There is created and established in the Department of Justice an Immigration and Naturalization Service.</p>
+</content><sourceCredit id="id9c6289f6-3a6f-11f1-ace3-bb5201d4c7c7">(<ref href="/us/act/1903-02-14/ch552/s4">Feb. 14, 1903, ch. 552, § 4</ref>, <ref href="/us/stat/32/826">32 Stat. 826</ref>; <ref href="/us/act/1906-06-29/ch3592/s1">June 29, 1906, ch. 3592, § 1</ref>, <ref href="/us/stat/34/596">34 Stat. 596</ref>; <ref href="/us/act/1913-03-04/ch141/s3">Mar. 4, 1913, ch. 141, § 3</ref>, <ref href="/us/stat/37/737">37 Stat. 737</ref>; Ex. Ord. No. 6166, § 14, <date date="1933-06-10">June 10, 1933</date>; 1940 Reorg. Plan No. V, eff. <date date="1940-06-14">June 14, 1940</date>, 5 F.R. 2223, <ref href="/us/stat/54/1238">54 Stat. 1238</ref>.)</sourceCredit>
+<notes type="uscNote" id="id9c6289f7-3a6f-11f1-ace3-bb5201d4c7c7">
+<note style="-uslm-lc:I74" role="crossHeading" topic="editorialNotes" id="id9c6289f8-3a6f-11f1-ace3-bb5201d4c7c7"><heading class="centered"><b>Editorial Notes</b></heading></note>
+<note style="-uslm-lc:I76" topic="codification" id="id9c6289f9-3a6f-11f1-ace3-bb5201d4c7c7"><heading class="centered smallCaps">Codification</heading>
+<p style="-uslm-lc:I21" class="indent0">Section was formerly classified to <ref href="/us/usc/t5/s342">section 342 of Title 5</ref> prior to the general revision and enactment of Title 5, Government Organization and Employees, by <ref href="/us/pl/89/554/s1">Pub. L. 89–554, § 1</ref>, <date date="1966-09-06">Sept. 6, 1966</date>, <ref href="/us/stat/80/378">80 Stat. 378</ref>.</p>
+</note>
+<note style="-uslm-lc:I74" role="crossHeading" topic="statutoryNotes" id="id9c6289fa-3a6f-11f1-ace3-bb5201d4c7c7"><heading class="centered"><b>Statutory Notes and Related Subsidiaries</b></heading></note>
+<note style="-uslm-lc:I74" topic="shortTitleOfAmendment" id="id9c6289fb-3a6f-11f1-ace3-bb5201d4c7c7"><heading class="centered smallCaps">Short Title of 2000 Amendment</heading><p><ref href="/us/pl/106/313/tII/s201">Pub. L. 106–313, title II, § 201</ref>, <date date="2000-10-17">Oct. 17, 2000</date>, <ref href="/us/stat/114/1262">114 Stat. 1262</ref>, provided that: <quotedContent origin="/us/pl/106/313/tII/s201">“This title [enacting subchapter II of this chapter] may be cited as the ‘Immigration Services and Infrastructure Improvements Act of 2000’.”</quotedContent>
+</p>
+</note>
+</notes>
+</section>
+</subchapter>
+</chapter>
+</title>
+</main>
+</uscDoc>

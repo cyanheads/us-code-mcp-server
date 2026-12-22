@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t28a" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 28 Appendix</dc:title>
+  <dc:type>USCTitleAppendix</dc:type>
+  <docNumber>28a</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-12-08T07:55:12</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<appendix id="id9c9a57b8-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a"><num value="28a">Title 28—APPENDIX</num><heading>JUDICIAL PERSONNEL FINANCIAL DISCLOSURE REQUIREMENTS</heading>
+<courtRules style="-uslm-lc:I04" id="id9c9a57c2-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/App"><heading>FEDERAL RULES OF APPELLATE PROCEDURE</heading>
+<title style="-uslm-lc:I81" id="id9c9f12db-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/App/tII"><num value="II">TITLE II.</num><heading> APPEAL FROM A JUDGMENT OR ORDER OF A DISTRICT COURT</heading>
+<courtRule status="unknown" style="-uslm-lc:I80" id="id9caaf961-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/App/rule5.1"><num value="5.1">[Rule 5.1.</num><heading> Appeal by Leave under 28 U.S.C. § 636(c)(5)] (Abrogated <date date="1998-04-24">Apr. 24, 1998</date>, eff. <date date="1998-12-01">Dec. 1, 1998</date>)</heading><notes type="uscNote" id="id9caaf962-f306-11f1-8db2-b21d45b3c369">
+<note style="-uslm-lc:I74" topic="miscellaneous" id="id9caaf963-f306-11f1-8db2-b21d45b3c369"><heading class="centered smallCaps">Committee Notes on Rules—1998 Amendment</heading><p style="-uslm-lc:I21" class="indent0">The Federal Courts Improvement Act of 1996, Pub. L. No. 104–317, abolished appeals by permission under 28 U.S.C. § 636(c)(5), making Rule 5.1 obsolete. Rule 5.1 is, therefore, abrogated.</p>
+</note>
+</notes>
+</courtRule>
+</title>
+<level role="forms" style="-uslm-lc:I81" id="id9cc9f3f8-f306-11f1-8db2-b21d45b3c369"><heading>APPENDIX OF FORMS</heading>
+<level role="form" style="-uslm-lc:I80" id="id9cc9f3f9-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/App/Form /us/usc/t28a/courtRules/App/1"><num value="Form 1">[Form 1</num><heading>. Superseded by Forms 1A and 1B]</heading>
+<content><p style="-uslm-lc:I21" class="indent0">To reflect changes to Rule 3 of the Federal Rules of Appellate Procedure in 2021, Form 1 is replaced by Forms 1A and 1B. See Committee Notes on Rules—2021 Amendment, set out as a note under Rule 3 in this Appendix.</p>
+</content>
+</level>
+<level role="form" style="-uslm-lc:I80" id="id9cc9f408-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/App/6"><num value="6">Form 6</num><heading>. Certificate of Compliance With Type-Volume Limit</heading>
+<content><img src="file:///28ap6.eps"/>
+</content>
+<sourceCredit id="id9cc9f409-f306-11f1-8db2-b21d45b3c369">(As added <date date="2002-04-29">Apr. 29, 2002</date>, eff. <date date="2002-12-01">Dec. 1, 2002</date>; amended <date date="2016-04-28">Apr. 28, 2016</date>, eff. <date date="2016-12-01">Dec. 1, 2016</date>.)</sourceCredit>
+<note style="-uslm-lc:I74" topic="miscellaneous" id="id9cc9f40a-f306-11f1-8db2-b21d45b3c369"><heading class="centered smallCaps">Committee Notes on Rules—2002</heading><p style="-uslm-lc:I21" class="indent0"><b>Changes Made After Publication and Comments.</b> No changes were made to the text of the proposed amendment or to the Committee Note.</p>
+</note>
+</level>
+</level>
+</courtRules>
+<courtRules style="-uslm-lc:I04" id="id9cc9f40f-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil"><heading>FEDERAL RULES OF CIVIL PROCEDURE</heading>
+<title style="-uslm-lc:I81" id="id9cc9f416-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/tI"><num value="I">TITLE I.</num><heading> SCOPE OF RULES; FORM OF ACTION</heading>
+<courtRule style="-uslm-lc:I80" id="id9cc9f417-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule1"><num value="1">Rule 1.</num><heading> Scope and Purpose</heading><content>
+<p style="-uslm-lc:I11" class="indent0">These rules govern the procedure in all civil actions and proceedings in the United States district courts, except as stated in Rule 81. They should be construed, administered, and employed by the court and the parties to secure the just, speedy, and inexpensive determination of every action and proceeding.</p>
+</content><sourceCredit id="id9cc9f418-f306-11f1-8db2-b21d45b3c369">(As amended <date date="1948-12-29">Dec. 29, 1948</date>, eff. <date date="1949-10-20">Oct. 20, 1949</date>; <date date="1966-02-28">Feb. 28, 1966</date>, eff. <date date="1966-07-01">July 1, 1966</date>; <date date="1993-04-22">Apr. 22, 1993</date>, eff. <date date="1993-12-01">Dec. 1, 1993</date>; <date date="2007-04-30">Apr. 30, 2007</date>, eff. <date date="2007-12-01">Dec. 1, 2007</date>; <date date="2015-04-29">Apr. 29, 2015</date>, eff. <date date="2015-12-01">Dec. 1, 2015</date>.)</sourceCredit>
+</courtRule>
+</title>
+<level style="-uslm-lc:I81" id="id9d32eeab-f306-11f1-8db2-b21d45b3c369"><heading>SUPPLEMENTAL RULES FOR ADMIRALTY OR MARITIME CLAIMS AND ASSET FORFEITURE ACTIONS <ref class="footnoteRef" idref="fn002007">1</ref><note type="footnote" id="fn002007"><num>1</num> Title amended <date date="2006-04-12">April 12, 2006</date>, effective <date date="2006-12-01">December 1, 2006</date>.</note></heading>
+<courtRule style="-uslm-lc:I80" id="id9d32eeaf-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/ruleA"><num value="A">Rule A.</num><heading> Scope of Rules</heading><paragraph style="-uslm-lc:I11" class="indent0" id="id9d32eeb0-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/ruleA/1"><num value="1">(1)</num><chapeau> These Supplemental Rules apply to:</chapeau><subparagraph style="-uslm-lc:I12" class="indent1" id="id9d32eeb1-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/ruleA/1/A"><num value="A">(A)</num><chapeau> the procedure in admiralty and maritime claims within the meaning of Rule 9(h) with respect to the following remedies:</chapeau><clause style="-uslm-lc:I13" class="indent2" id="id9d32eeb2-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/ruleA/1/A/i"><num value="i">(i)</num><content> maritime attachment and garnishment,</content>
+</clause>
+<clause style="-uslm-lc:I13" class="indent2" id="id9d32eeb3-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/ruleA/1/A/ii"><num value="ii">(ii)</num><content> actions in rem,</content>
+</clause>
+<clause style="-uslm-lc:I13" class="indent2" id="id9d32eeb4-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/ruleA/1/A/iii"><num value="iii">(iii)</num><content> possessory, petitory, and partition actions, and</content>
+</clause>
+<clause style="-uslm-lc:I13" class="indent2" id="id9d32eeb5-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/ruleA/1/A/iv"><num value="iv">(iv)</num><content> actions for exoneration from or limitation of liability;</content>
+</clause>
+</subparagraph>
+<subparagraph style="-uslm-lc:I12" class="indent1" id="id9d32eeb6-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/ruleA/1/B"><num value="B">(B)</num><content> forfeiture actions in rem arising from a federal statute; and</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I12" class="indent1" id="id9d32eeb7-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/ruleA/1/C"><num value="C">(C)</num><content> the procedure in statutory condemnation proceedings analogous to maritime actions in rem, whether within the admiralty and maritime jurisdiction or not. Except as otherwise provided, references in these Supplemental Rules to actions in rem include such analogous statutory condemnation proceedings.</content>
+</subparagraph>
+</paragraph>
+<paragraph style="-uslm-lc:I11" class="indent0" id="id9d32eeb8-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/ruleA/2"><num value="2">(2)</num><content> The Federal Rules of Civil Procedure also apply to the foregoing proceedings except to the extent that they are inconsistent with these Supplemental Rules.</content>
+</paragraph>
+<sourceCredit id="id9d32eeb9-f306-11f1-8db2-b21d45b3c369">(As added <date date="1966-02-28">Feb. 28, 1966</date>, eff. <date date="1966-07-01">July 1, 1966</date>; amended <date date="2006-04-12">Apr. 12, 2006</date>, eff. <date date="2006-12-01">Dec. 1, 2006</date>.)</sourceCredit>
+</courtRule>
+</level>
+<level style="-uslm-lc:I81" id="id9d3a1a9e-f306-11f1-8db2-b21d45b3c369"><heading>SUPPLEMENTAL RULES FOR SOCIAL SECURITY ACTIONS UNDER 42 U.S.C. § 405(g) <ref class="footnoteRef" idref="fn002009">1</ref><note type="footnote" id="fn002009"><num>1</num> Title is set out as presented for Congressional review; see House Document 117–110. Title appears as “Supplemental Rules for Social Security Review Actions Under 42 U.S.C. § 405(g)” in the order of the Supreme Court, <date date="2022-04-11">April 11, 2022</date>, adopting these rules.</note></heading>
+<courtRule style="-uslm-lc:I80" id="id9d3a1a9f-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule1"><num value="1">Rule 1.</num><heading> Review of Social Security Decisions Under 42 U.S.C. § 405(g)</heading><subsection style="-uslm-lc:I11" class="indent0" id="id9d3a1aa0-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule1/a"><num value="a">(a)</num><heading> <inline class="small-caps">Applicability of These Rules</inline>.</heading><content> These rules govern an action under 42 U.S.C. § 405(g) for review on the record of a final decision of the Commissioner of Social Security that presents only an individual claim.</content>
+</subsection>
+<subsection style="-uslm-lc:I11" class="indent0" id="id9d3a1aa1-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule1/b"><num value="b">(b)</num><heading> <inline class="small-caps">Federal Rules of Civil Procedure</inline>.</heading><content> The Federal Rules of Civil Procedure also apply to a proceeding under these rules, except to the extent that they are inconsistent with these rules.</content>
+</subsection>
+<sourceCredit id="id9d3a1aa2-f306-11f1-8db2-b21d45b3c369">(As added <date date="2022-04-11">Apr. 11, 2022</date>, eff. <date date="2022-12-01">Dec. 1, 2022</date>.)</sourceCredit>
+</courtRule>
+</level>
+</courtRules>
+<courtRules style="-uslm-lc:I04" id="id9d3a1ad0-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Evid"><heading>FEDERAL RULES OF EVIDENCE</heading>
+<article style="-uslm-lc:I81" id="id9d4f777d-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Evid/aVII"><num value="VII">ARTICLE VII.</num><heading> OPINIONS AND EXPERT TESTIMONY</heading>
+<courtRule style="-uslm-lc:I80" id="id9d4f7788-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Evid/rule702"><num value="702">Rule 702.</num><heading> Testimony by Expert Witnesses</heading>
+<chapeau style="-uslm-lc:I11" class="indent0">A witness who is qualified as an expert by knowledge, skill, experience, training, or education may testify in the form of an opinion or otherwise if the proponent demonstrates to the court that it is more likely than not that:</chapeau><subsection style="-uslm-lc:I12" class="indent1" id="id9d4f7789-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Evid/rule702/a"><num value="a">(a)</num><content> the expert’s scientific, technical, or other specialized knowledge will help the trier of fact to understand the evidence or to determine a fact in issue;</content>
+</subsection>
+<subsection style="-uslm-lc:I12" class="indent1" id="id9d4f778a-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Evid/rule702/b"><num value="b">(b)</num><content> the testimony is based on sufficient facts or data;</content>
+</subsection>
+<subsection style="-uslm-lc:I12" class="indent1" id="id9d4f778b-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Evid/rule702/c"><num value="c">(c)</num><content> the testimony is the product of reliable principles and methods; and</content>
+</subsection>
+<subsection style="-uslm-lc:I12" class="indent1" id="id9d4f778c-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Evid/rule702/d"><num value="d">(d)</num><content> the expert’s opinion reflects a reliable application of the principles and methods to the facts of the case.</content>
+</subsection>
+<sourceCredit id="id9d4f778d-f306-11f1-8db2-b21d45b3c369">(<ref href="/us/pl/93/595/s1">Pub. L. 93–595, § 1</ref>, <date date="1975-01-02">Jan. 2, 1975</date>, <ref href="/us/stat/88/1937">88 Stat. 1937</ref>; <date date="2000-04-17">Apr. 17, 2000</date>, eff. <date date="2000-12-01">Dec. 1, 2000</date>; <date date="2011-04-26">Apr. 26, 2011</date>, eff. <date date="2011-12-01">Dec. 1, 2011</date>; <date date="2023-04-24">Apr. 24, 2023</date>, eff. <date date="2023-12-01">Dec. 1, 2023</date>.)</sourceCredit>
+</courtRule>
+</article>
+</courtRules>
+</appendix>
+</uscDoc>

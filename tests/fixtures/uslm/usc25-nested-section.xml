@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t25" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 25</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>25</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-05-06T11:43:48</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id6204cb3c-4962-11f1-add1-b56d3fa293fa" identifier="/us/usc/t25"><num value="25">Title 25—</num><heading>INDIANS</heading>
+<chapter style="-uslm-lc:I81" id="id62098632-4962-11f1-add1-b56d3fa293fa" identifier="/us/usc/t25/ch1"><num value="1">CHAPTER 1—</num><heading>BUREAU OF INDIAN AFFAIRS</heading>
+<section style="-uslm-lc:I80" id="id62098639-4962-11f1-add1-b56d3fa293fa" identifier="/us/usc/t25/s1"><num value="1">§ 1.</num><heading> Commissioner of Indian Affairs</heading><content>
+<p style="-uslm-lc:I11" class="indent0">There shall be in the Department of the Interior a Commissioner of Indian Affairs, who shall be appointed by the President, by and with the advice and consent of the Senate.</p>
+</content><sourceCredit id="id6209863a-4962-11f1-add1-b56d3fa293fa">(R.S. § 462.)</sourceCredit>
+</section>
+</chapter>
+<chapter style="-uslm-lc:I81" id="id62ddc71a-4962-11f1-add1-b56d3fa293fa" identifier="/us/usc/t25/ch46"><num value="46">CHAPTER 46—</num><heading>INDIAN SELF-DETERMINATION AND EDUCATION ASSISTANCE</heading>
+<subchapter style="-uslm-lc:I81" id="id62e037a4-4962-11f1-add1-b56d3fa293fa" identifier="/us/usc/t25/ch46/schI"><num value="I">SUBCHAPTER I—</num><heading>INDIAN SELF-DETERMINATION</heading>
+<section style="-uslm-lc:I80" id="id62e73ccb-4962-11f1-add1-b56d3fa293fa" identifier="/us/usc/t25/s5329"><num value="5329">§ 5329.</num><heading> Contract or grant specifications</heading>
+<subsection style="-uslm-lc:I19" class="indent2 firstIndent-2" id="id62e73cd0-4962-11f1-add1-b56d3fa293fa" identifier="/us/usc/t25/s5329/c"><num value="c" class="bold">(c)</num><heading class="bold"> Model agreement</heading><content><p style="-uslm-lc:I11" class="indent0">The model agreement referred to in subsection (a)(1) of this section reads as follows:</p>
+</content>
+</subsection>
+<section style="-uslm-lc:I580467" id="id62e73cd1-4962-11f1-add1-b56d3fa293fa" identifier="/us/usc/t25/s1"><num value="1">“SECTION 1.</num><heading> AGREEMENT BETWEEN THE SECRETARY AND THE ______ TRIBAL GOVERNMENT.</heading><subsection style="-uslm-lc:I11" class="indent0" id="id62e73cd2-4962-11f1-add1-b56d3fa293fa" identifier="/us/usc/t25/s1/a"><num value="a">“(a)</num><heading> <inline class="small-caps">Authority and Purpose.—</inline></heading><paragraph style="-uslm-lc:I12" class="indent1" id="id62e73cd3-4962-11f1-add1-b56d3fa293fa" identifier="/us/usc/t25/s1/a/1"><num value="1">“(1)</num><heading> <inline class="small-caps">Authority</inline>.—</heading><content>This agreement, denoted a Self-Determination Contract (referred to in this agreement as the ‘Contract’), is entered into by the Secretary of the Interior or the Secretary of Health and Human Services (referred to in this agreement as the ‘Secretary’), for and on behalf of the United States pursuant to title I of the Indian Self-Determination and Education Assistance Act (<ref href="/us/usc/t25/s450">25 U.S.C. 450</ref> et seq.) <ref class="footnoteRef" idref="fn002265">1</ref><note type="footnote" id="fn002265"><num>1</num> See References in Text note below.</note> and by the authority of the ______ tribal government or tribal organization (referred to in this agreement as the ‘Contractor’). The provisions of title I of the Indian Self-Determination and Education Assistance Act (<ref href="/us/usc/t25/s450">25 U.S.C. 450</ref> et seq.) <ref class="footnoteRef" idref="fn002265">1</ref> are incorporated in this agreement.</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id62e73cd4-4962-11f1-add1-b56d3fa293fa" identifier="/us/usc/t25/s1/a/2"><num value="2">“(2)</num><heading> <inline class="small-caps">Purpose</inline>.—</heading><content>Each provision of the Indian Self-Determination and Education Assistance Act (<ref href="/us/usc/t25/s450">25 U.S.C. 450</ref> et seq.) <sup>1</sup> and each provision of this Contract shall be liberally construed for the benefit of the Contractor to transfer the funding and the following related functions, services, activities, and programs (or portions thereof), that are otherwise contractable under section 102(a) of such Act, including all related administrative functions, from the Federal Government to the Contractor: (List functions, services, activities, and programs).</content>
+</paragraph>
+</subsection>
+</section>
+<sourceCredit id="id62e9ad27-4962-11f1-add1-b56d3fa293fa">(<ref href="/us/pl/93/638/tI/s108">Pub. L. 93–638, title I, § 108</ref>, as added <ref href="/us/pl/103/413/tI/s103">Pub. L. 103–413, title I, § 103</ref>, <date date="1994-10-25">Oct. 25, 1994</date>, <ref href="/us/stat/108/4260">108 Stat. 4260</ref>; amended <ref href="/us/pl/106/568/tVIII/s812/a">Pub. L. 106–568, title VIII, § 812(a)</ref>, <date date="2000-12-27">Dec. 27, 2000</date>, <ref href="/us/stat/114/2917">114 Stat. 2917</ref>; <ref href="/us/pl/116/180/tII/s205">Pub. L. 116–180, title II, § 205</ref>, <date date="2020-10-21">Oct. 21, 2020</date>, <ref href="/us/stat/134/881">134 Stat. 881</ref>.)</sourceCredit>
+</section>
+</subchapter>
+</chapter>
+</title>
+</main>
+</uscDoc>

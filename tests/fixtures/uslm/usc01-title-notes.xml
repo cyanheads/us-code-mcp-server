@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t1" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 1</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>1</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">yes</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-09-09T11:00:02</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id2293fb59-ac5f-11f1-b305-cffed5d16a19" identifier="/us/usc/t1"><num value="1">Title 1—</num><heading>GENERAL PROVISIONS</heading>
+<note topic="enacting" id="id2293fb5a-ac5f-11f1-b305-cffed5d16a19"><p>This title was enacted by <ref href="/us/act/1947-07-30/ch388/s1">act July 30, 1947, ch. 388, § 1</ref>, <ref href="/us/stat/61/633">61 Stat. 633</ref></p></note>
+<note topic="miscellaneous" id="id2293fb5b-ac5f-11f1-b305-cffed5d16a19"><p>Current through 119-162not155</p></note>
+<toc role="threeColumnTOC" id="id2293fb5c-ac5f-11f1-b305-cffed5d16a19">
+<layout>
+<header style="-uslm-lc:I70" role="tocColumnHeader">
+<column class="tocHeaderLeft">Chap.</column>
+<column/>
+<column style="-uslm-lc:I29" class="tocHeaderRight">Sec.</column></header>
+<tocItem>
+<column style="-uslm-lc:I07" class="threeColumnLeft"><ref href="/us/usc/t1/ch1">1.</ref></column><column style="-uslm-lc:I08" class="threeColumnMiddle">Rules of construction</column><column style="-uslm-lc:I09" class="threeColumnRight"><ref href="/us/usc/t1/s1">1</ref></column></tocItem>
+<tocItem>
+<column style="-uslm-lc:I07" class="threeColumnLeft"><ref href="/us/usc/t1/ch2">2.</ref></column><column style="-uslm-lc:I08" class="threeColumnMiddle">Acts and resolutions; formalities of enactment; repeals; sealing of instruments</column><column style="-uslm-lc:I09" class="threeColumnRight"><ref href="/us/usc/t1/s101">101</ref></column></tocItem>
+<tocItem>
+<column style="-uslm-lc:I07" class="threeColumnLeft"><ref href="/us/usc/t1/ch3">3.</ref></column><column style="-uslm-lc:I08" class="threeColumnMiddle">Code of Laws of United States and Supplements; District of Columbia Code and Supplements</column><column style="-uslm-lc:I09" class="threeColumnRight"><ref href="/us/usc/t1/s201">201</ref></column></tocItem>
+</layout>
+</toc>
+<notes type="uscNote" id="id2293fb5d-ac5f-11f1-b305-cffed5d16a19">
+<note style="-uslm-lc:I74" role="crossHeading" topic="statutoryNotes" id="id2293fb5e-ac5f-11f1-b305-cffed5d16a19"><heading class="centered"><b>Statutory Notes and Related Subsidiaries</b></heading></note>
+<note style="-uslm-lc:I74" topic="codification" id="id2293fb5f-ac5f-11f1-b305-cffed5d16a19"><heading class="centered smallCaps">Positive Law; Citation</heading><p>This title has been made positive law by section 1 of <ref href="/us/act/1947-07-30/ch388">act July 30, 1947, ch. 388</ref>, <ref href="/us/stat/61/633">61 Stat. 633</ref>, which provided in part that: <quotedContent origin="/us/act/1947-07-30/ch388">“Title 1 of the United States Code entitled ‘General Provisions’, is codified and enacted into positive law and may be cited as ‘1 U. S. C., § ——.’ ”</quotedContent>
+</p>
+</note>
+<note style="-uslm-lc:I74" topic="miscellaneous" id="id2293fb61-ac5f-11f1-b305-cffed5d16a19"><heading class="centered smallCaps">Writs of Error</heading><p><ref href="/us/act/1948-06-25/ch646/s23">Act June 25, 1948, ch. 646, § 23</ref>, <ref href="/us/stat/62/990">62 Stat. 990</ref>, provided that: <quotedContent origin="/us/act/1948-06-25/ch646/s23">“All Acts of Congress referring to writs of error shall be construed as amended to the extent necessary to substitute appeal for writ of error.”</quotedContent>
+</p>
+</note>
+</notes>
+<chapter style="-uslm-lc:I81" id="id2293fb64-ac5f-11f1-b305-cffed5d16a19" identifier="/us/usc/t1/ch1"><num value="1">CHAPTER 1—</num><heading>RULES OF CONSTRUCTION</heading>
+<section style="-uslm-lc:I80" id="id22966c69-ac5f-11f1-b305-cffed5d16a19" identifier="/us/usc/t1/s1"><num value="1">§ 1.</num><heading> Words denoting number, gender, and so forth</heading><content>
+<p style="-uslm-lc:I11" class="indent0">In determining the meaning of any Act of Congress, unless the context indicates otherwise—</p>
+<p style="-uslm-lc:I12" role="listItem" class="indent1">words importing the singular include and apply to several persons, parties, or things;</p>
+<p style="-uslm-lc:I12" role="listItem" class="indent1">words importing the plural include the singular;</p>
+<p style="-uslm-lc:I12" role="listItem" class="indent1">words importing the masculine gender include the feminine as well;</p>
+<p style="-uslm-lc:I12" role="listItem" class="indent1">words used in the present tense include the future as well as the present;</p>
+<p style="-uslm-lc:I12" role="listItem" class="indent1">the words “insane” and “insane person” shall include every idiot, insane person, and person non compos mentis;</p>
+<p style="-uslm-lc:I12" role="listItem" class="indent1">the words “person” and “whoever” include corporations, companies, associations, firms, partnerships, societies, and joint stock companies, as well as individuals;</p>
+<p style="-uslm-lc:I12" role="listItem" class="indent1">“officer” includes any person authorized by law to perform the duties of the office;</p>
+<p style="-uslm-lc:I12" role="listItem" class="indent1">“signature” or “subscription” includes a mark when the person making the same intended it as such;</p>
+<p style="-uslm-lc:I12" role="listItem" class="indent1">“oath” includes affirmation, and “sworn” includes affirmed;</p>
+<p style="-uslm-lc:I12" role="listItem" class="indent1">“writing” includes printing and typewriting and reproductions of visual symbols by photographing, multigraphing, mimeographing, manifolding, or otherwise.</p>
+</content><sourceCredit id="id22966c6a-ac5f-11f1-b305-cffed5d16a19">(<ref href="/us/act/1947-07-30/ch388">July 30, 1947, ch. 388</ref>, <ref href="/us/stat/61/633">61 Stat. 633</ref>; <ref href="/us/act/1948-06-25/ch645/s6">June 25, 1948, ch. 645, § 6</ref>, <ref href="/us/stat/62/859">62 Stat. 859</ref>; <ref href="/us/act/1951-10-31/ch655/s1">Oct. 31, 1951, ch. 655, § 1</ref>, <ref href="/us/stat/65/710">65 Stat. 710</ref>; <ref href="/us/pl/112/231/s2/a">Pub. L. 112–231, § 2(a)</ref>, <date date="2012-12-28">Dec. 28, 2012</date>, <ref href="/us/stat/126/1619">126 Stat. 1619</ref>.)</sourceCredit>
+<notes type="uscNote" id="id22966c6b-ac5f-11f1-b305-cffed5d16a19">
+<note style="-uslm-lc:I74" role="crossHeading" topic="editorialNotes" id="id22966c6c-ac5f-11f1-b305-cffed5d16a19"><heading class="centered"><b>Editorial Notes</b></heading></note>
+<note style="-uslm-lc:I74" topic="amendments" id="id22966c6d-ac5f-11f1-b305-cffed5d16a19"><heading class="centered smallCaps">Amendments</heading><p style="-uslm-lc:I21" class="indent0">2012—<ref href="/us/pl/112/231">Pub. L. 112–231</ref>, in fifth clause after opening clause, struck out “and ‘lunatic’ ” before “shall include every” and “lunatic,” before “insane person,”.</p>
+<p style="-uslm-lc:I21" class="indent0">1951—Act <date date="1951-10-31">Oct. 31, 1951</date>, substituted, in fourth clause after opening clause, “used” for “use”.</p>
+<p style="-uslm-lc:I21" class="indent0">1948—Act <date date="1948-06-25">June 25, 1948</date>, included “tense”, “whoever”, “signature”, “subscription”, “writing” and a broader definition of “person”.</p>
+</note>
+<note style="-uslm-lc:I74" role="crossHeading" topic="statutoryNotes" id="id22966c6e-ac5f-11f1-b305-cffed5d16a19"><heading class="centered"><b>Statutory Notes and Related Subsidiaries</b></heading></note>
+<note style="-uslm-lc:I74" topic="shortTitleOfAmendment" id="id22966c6f-ac5f-11f1-b305-cffed5d16a19"><heading class="centered smallCaps">Short Title of 2022 Amendment</heading><p><ref href="/us/pl/117/228/s1">Pub. L. 117–228, § 1</ref>, <date date="2022-12-13">Dec. 13, 2022</date>, <ref href="/us/stat/136/2305">136 Stat. 2305</ref>, provided that: <quotedContent origin="/us/pl/117/228/s1">“This Act [enacting <ref href="/us/usc/t28/s1738C">section 1738C of Title 28</ref>, Judiciary and Judicial Procedure, amending <ref href="/us/usc/t1/s7">section 7 of this title</ref>, repealing <ref href="/us/usc/t28/s1738C">section 1738C of Title 28</ref>, and enacting provisions set out as notes under <ref href="/us/usc/t1/s7">section 7 of this title</ref>] may be cited as the ‘Respect for Marriage Act’.”</quotedContent>
+</p>
+</note>
+<note style="-uslm-lc:I74" topic="shortTitleOfAmendment" id="id22966c70-ac5f-11f1-b305-cffed5d16a19"><heading class="centered smallCaps">Short Title of 2012 Amendment</heading><p><ref href="/us/pl/112/231/s1">Pub. L. 112–231, § 1</ref>, <date date="2012-12-28">Dec. 28, 2012</date>, <ref href="/us/stat/126/1619">126 Stat. 1619</ref>, provided that: <quotedContent origin="/us/pl/112/231/s1">“This Act [amending this section and sections 92a, 215, and 215a of Title 12, Banks and Banking] may be cited as the ‘21st Century Language Act of 2012’.”</quotedContent>
+</p>
+</note>
+<note style="-uslm-lc:I74" topic="shortTitleOfAmendment" id="id22966c71-ac5f-11f1-b305-cffed5d16a19"><heading class="centered smallCaps">Short Title of 2002 Amendment</heading><p><ref href="/us/pl/107/207/s1">Pub. L. 107–207, § 1</ref>, <date date="2002-08-05">Aug. 5, 2002</date>, <ref href="/us/stat/116/926">116 Stat. 926</ref>, provided that: <quotedContent origin="/us/pl/107/207/s1">“This Act [enacting <ref href="/us/usc/t1/s8">section 8 of this title</ref>] may be cited as the ‘Born-Alive Infants Protection Act of 2002’.”</quotedContent>
+</p>
+</note>
+<note style="-uslm-lc:I74" topic="shortTitleOfAmendment" id="id22966c72-ac5f-11f1-b305-cffed5d16a19"><heading class="centered smallCaps">Short Title of 1996 Amendment</heading><p><ref href="/us/pl/104/199/s1">Pub. L. 104–199, § 1</ref>, <date date="1996-09-21">Sept. 21, 1996</date>, <ref href="/us/stat/110/2419">110 Stat. 2419</ref>, provided that: <quotedContent origin="/us/pl/104/199/s1">“This Act [enacting <ref href="/us/usc/t1/s7">section 7 of this title</ref> and <ref href="/us/usc/t28/s1738C">section 1738C of Title 28</ref>, Judiciary and Judicial Procedure] may be cited as the ‘Defense of Marriage Act’.”</quotedContent>
+</p>
+</note>
+</notes>
+</section>
+<section style="-uslm-lc:I80" id="id2298b6a1-ac5f-11f1-b305-cffed5d16a19" identifier="/us/usc/t1/s7"><num value="7">§ 7.</num><heading> Marriage</heading><subsection style="-uslm-lc:I11" class="indent0" id="id2298b6a2-ac5f-11f1-b305-cffed5d16a19" identifier="/us/usc/t1/s7/a"><num value="a">(a)</num><content> For the purposes of any Federal law, rule, or regulation in which marital status is a factor, an individual shall be considered married if that individual’s marriage is between 2 individuals and is valid in the State where the marriage was entered into or, in the case of a marriage entered into outside any State, if the marriage is between 2 individuals and is valid in the place where entered into and the marriage could have been entered into in a State.</content>
+</subsection>
+<subsection style="-uslm-lc:I11" class="indent0" id="id2298b6a3-ac5f-11f1-b305-cffed5d16a19" identifier="/us/usc/t1/s7/b"><num value="b">(b)</num><content> In this section, the term “State” means a State, the District of Columbia, the Commonwealth of Puerto Rico, or any other territory or possession of the United States.</content>
+</subsection>
+<subsection style="-uslm-lc:I11" class="indent0" id="id2298b6a4-ac5f-11f1-b305-cffed5d16a19" identifier="/us/usc/t1/s7/c"><num value="c">(c)</num><content> For purposes of subsection (a), in determining whether a marriage is valid in a State or the place where entered into, if outside of any State, only the law of the jurisdiction applicable at the time the marriage was entered into may be considered.</content>
+</subsection>
+<sourceCredit id="id2298b6a5-ac5f-11f1-b305-cffed5d16a19">(Added <ref href="/us/pl/104/199/s3/a">Pub. L. 104–199, § 3(a)</ref>, <date date="1996-09-21">Sept. 21, 1996</date>, <ref href="/us/stat/110/2419">110 Stat. 2419</ref>; amended <ref href="/us/pl/117/228/s5">Pub. L. 117–228, § 5</ref>, <date date="2022-12-13">Dec. 13, 2022</date>, <ref href="/us/stat/136/2306">136 Stat. 2306</ref>.)</sourceCredit>
+<notes type="uscNote" id="id2298b6a6-ac5f-11f1-b305-cffed5d16a19">
+<note style="-uslm-lc:I74" role="crossHeading" topic="editorialNotes" id="id2298b6a7-ac5f-11f1-b305-cffed5d16a19"><heading class="centered"><b>Editorial Notes</b></heading></note>
+<note style="-uslm-lc:I74" topic="amendments" id="id2298b6a8-ac5f-11f1-b305-cffed5d16a19"><heading class="centered smallCaps">Amendments</heading><p style="-uslm-lc:I21" class="indent0">2022—<ref href="/us/pl/117/228">Pub. L. 117–228</ref> amended section generally. Prior to amendment, text read as follows: “In determining the meaning of any Act of Congress, or of any ruling, regulation, or interpretation of the various administrative bureaus and agencies of the United States, the word ‘marriage’ means only a legal union between one man and one woman as husband and wife, and the word ‘spouse’ refers only to a person of the opposite sex who is a husband or a wife.”</p>
+</note>
+<note style="-uslm-lc:I74" role="crossHeading" topic="statutoryNotes" id="id2298b6a9-ac5f-11f1-b305-cffed5d16a19"><heading class="centered"><b>Statutory Notes and Related Subsidiaries</b></heading></note>
+<note style="-uslm-lc:I74" topic="separability" id="id2298b6aa-ac5f-11f1-b305-cffed5d16a19"><heading class="centered smallCaps">Severability</heading><p><ref href="/us/pl/117/228/s8">Pub. L. 117–228, § 8</ref>, <date date="2022-12-13">Dec. 13, 2022</date>, <ref href="/us/stat/136/2307">136 Stat. 2307</ref>, provided that: <quotedContent origin="/us/pl/117/228/s8">“If any provision of this Act [see Short Title of 2022 Amendment note set out under <ref href="/us/usc/t1/s1">section 1 of this title</ref>], or any amendment made by this Act, or the application of such provision to any person, entity, government, or circumstance, is held to be unconstitutional, the remainder of this Act, or any amendment made thereby, or the application of such provision to all other persons, entities, governments, or circumstances, shall not be affected thereby.”</quotedContent>
+</p>
+</note>
+<note style="-uslm-lc:I74" topic="miscellaneous" id="id229b27ac-ac5f-11f1-b305-cffed5d16a19"><heading class="centered smallCaps">No Impact on Religious Liberty and Conscience</heading><p><ref href="/us/pl/117/228/s6">Pub. L. 117–228, § 6</ref>, <date date="2022-12-13">Dec. 13, 2022</date>, <ref href="/us/stat/136/2306">136 Stat. 2306</ref>, provided that:<quotedContent origin="/us/pl/117/228/s6">
+<subsection style="-uslm-lc:I21" class="indent0"><num value="a">“(a)</num><heading> <inline class="small-caps">In General</inline>.—</heading><content>Nothing in this Act [see Short Title of 2022 Amendment note set out under <ref href="/us/usc/t1/s1">section 1 of this title</ref>], or any amendment made by this Act, shall be construed to diminish or abrogate a religious liberty or conscience protection otherwise available to an individual or organization under the Constitution of the United States or Federal law.</content>
+</subsection>
+<subsection style="-uslm-lc:I21" class="indent0"><num value="b">“(b)</num><heading> <inline class="small-caps">Goods or Services</inline>.—</heading><content>Consistent with the First Amendment to the Constitution, nonprofit religious organizations, including churches, mosques, synagogues, temples, nondenominational ministries, interdenominational and ecumenical organizations, mission organizations, faith-based social agencies, religious educational institutions, and nonprofit entities whose principal purpose is the study, practice, or advancement of religion, and any employee of such an organization, shall not be required to provide services, accommodations, advantages, facilities, goods, or privileges for the solemnization or celebration of a marriage. Any refusal under this subsection to provide such services, accommodations, advantages, facilities, goods, or privileges shall not create any civil claim or cause of action.”</content>
+</subsection>
+</quotedContent>
+</p>
+</note>
+</notes>
+</section>
+</chapter>
+</title>
+</main>
+</uscDoc>

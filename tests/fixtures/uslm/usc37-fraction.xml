@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t37" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 37</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>37</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">yes</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-03-26T12:27:30</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="idb05056bb-2930-11f1-a69d-9cbca84c43f0" identifier="/us/usc/t37"><num value="37">Title 37—</num><heading>PAY AND ALLOWANCES OF THE UNIFORMED SERVICES</heading>
+<chapter style="-uslm-lc:I81" id="idb0bb9b99-2930-11f1-a69d-9cbca84c43f0" identifier="/us/usc/t37/ch19"><num value="19">CHAPTER 19—</num><heading>ADMINISTRATION</heading>
+<section style="-uslm-lc:I80" id="idb0be0cc8-2930-11f1-a69d-9cbca84c43f0" identifier="/us/usc/t37/s1004"><num value="1004">§ 1004.</num><heading> Computation of pay and allowances for month or part of month</heading><content>
+<p style="-uslm-lc:I11" class="indent0">A member of a uniformed service who is entitled to pay and allowances under this title for a continuous period of less than one month is entitled to his pay and allowances for each day of that period at the rate of <sup>1</sup>⁄<sub>30</sub> of the monthly amount of his pay and allowances. The thirty-first day of a calendar month may not be excluded from a computation under this section.</p>
+</content><sourceCredit id="idb0be0cc9-2930-11f1-a69d-9cbca84c43f0">(<ref href="/us/pl/87/649">Pub. L. 87–649</ref>, <date date="1962-09-07">Sept. 7, 1962</date>, <ref href="/us/stat/76/490">76 Stat. 490</ref>.)</sourceCredit>
+<notes type="uscNote" id="idb0be0cca-2930-11f1-a69d-9cbca84c43f0">
+<note topic="historicalAndRevision" id="idb0be0ccb-2930-11f1-a69d-9cbca84c43f0">
+<table class="HNR" width="50%" style="border-collapse:collapse;  border-bottom:1px solid black; -uslm-lc: c3,L2,tp7,s10,xls80,xs80,tp7,s10,xls80,xs80; " id="idb0be0ccc-2930-11f1-a69d-9cbca84c43f0" xmlns="http://www.w3.org/1999/xhtml">
+<colgroup>
+<col style="min-width: 38pt;"/>
+<col style="width:84pt ; max-width:84pt;"/>
+<col style="width:84pt ; max-width:84pt;"/>
+</colgroup>
+<thead>
+<tr class="title" style="font-size:7pt; border-bottom:1px solid black; -uslm-lc:I95;">
+<th colspan="3">
+<p style=""><span style="font-variant:small-caps">Historical and Revision Notes</span></p></th>
+</tr>
+<tr class="header" style="font-size:6pt; border-bottom:1px solid black;  border-top:1px solid black; -uslm-lc:h1;">
+<th style="min-width: 38.0pt; text-align:center; vertical-align:middle; border-right:1px solid black;"><p style=" text-align:center;"><i>Revised section</i></p></th><th style="width:84.0pt ; max-width:84.0pt; text-align:center; vertical-align:middle; border-right:1px solid black; border-left:1px solid black;"><p style=" text-align:center;"><i>Source (U.S. Code)</i></p></th><th style="width:84.0pt ; max-width:84.0pt; text-align:center; vertical-align:middle; border-left:1px solid black;"><p style=" text-align:center;"><i>Source (Statutes at Large)</i></p></th></tr>
+</thead>
+<tbody style="line-height:7pt; font-size:6pt;">
+<tr style="border-top:1px solid black; -uslm-lc:I01;"><td style=" text-align:left; vertical-align:top; border-right:1px solid black; padding-right:2pt;"><p style=" text-align:left; text-indent: -1em; padding-left:1em;" class="leaders"><span>1004</span></p></td><td style=" text-align:left; vertical-align:top; border-right:1px solid black; border-left:1px solid black; padding-right:2pt; padding-left: 2pt;"><p style=" text-align:left; text-indent: -1em; padding-left:1em;">37:310.</p></td><td style=" text-align:left; vertical-align:top; border-left:1px solid black; padding-left: 2pt;"><p style=" text-align:left; text-indent: -1em; padding-left:1em;"><a href="/us/act/1949-10-12/ch681/s510">Oct. 12, 1949, ch. 681, § 510</a>, <a href="/us/stat/63/828">63 Stat. 828</a>.</p></td></tr>
+</tbody>
+</table>
+</note>
+</notes>
+</section>
+</chapter>
+</title>
+</main>
+</uscDoc>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t54" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 54</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>54</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">yes</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-10-23T11:36:59</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id96c8c5c6-cef7-11f1-b845-eb1f79d71d20" identifier="/us/usc/t54"><num value="54">Title 54—</num><heading>NATIONAL PARK SERVICE AND RELATED PROGRAMS</heading>
+<subtitle style="-uslm-lc:I52" id="id96f3cd76-cef7-11f1-b845-eb1f79d71d20" identifier="/us/usc/t54/stIII"><num value="III">Subtitle III—</num><heading>National Preservation Programs</heading>
+<division style="-uslm-lc:I81" id="id970224ea-cef7-11f1-b845-eb1f79d71d20" identifier="/us/usc/t54/stIII/dB"><num value="B">DIVISION B—</num><heading>ORGANIZATIONS AND PROGRAMS</heading>
+<subdivision style="-uslm-lc:I81" id="id970224eb-cef7-11f1-b845-eb1f79d71d20" identifier="/us/usc/t54/stIII/dB/sd1"><num value="1"><inline class="small-caps">Subdivision</inline> 1<inline class="small-caps">—</inline></num><heading class="small-caps">Administered by National Park Service</heading>
+<chapter style="-uslm-lc:I81" id="id97046f5d-cef7-11f1-b845-eb1f79d71d20" identifier="/us/usc/t54/stIII/dB/sd1/ch3084"><num value="3084">CHAPTER 3084—</num><heading>AFRICAN AMERICAN CIVIL RIGHTS NETWORK</heading>
+<section style="-uslm-lc:I80" id="id97046f62-cef7-11f1-b845-eb1f79d71d20" identifier="/us/usc/t54/s308401"><num value="308401">§ 308401.</num><heading> Definition of network <ref class="footnoteRef" idref="fn002030">1</ref><note type="footnote" id="fn002030"><num>1</num> So in original. Probably should be capitalized.</note></heading><content>
+<p style="-uslm-lc:I11" class="indent0">In this chapter, the term “Network” means the African American Civil Rights Network established under section 308402(a).</p>
+</content><sourceCredit id="id97046f63-cef7-11f1-b845-eb1f79d71d20">(Added <ref href="/us/pl/115/104/s3/a">Pub. L. 115–104, § 3(a)</ref>, <date date="2018-01-08">Jan. 8, 2018</date>, <ref href="/us/stat/131/2260">131 Stat. 2260</ref>.)</sourceCredit>
+<notes type="uscNote" id="id97046f64-cef7-11f1-b845-eb1f79d71d20">
+<note style="-uslm-lc:I74" role="crossHeading" topic="statutoryNotes" id="id97046f65-cef7-11f1-b845-eb1f79d71d20"><heading class="centered"><b>Statutory Notes and Related Subsidiaries</b></heading></note>
+<note style="-uslm-lc:I74" topic="miscellaneous" id="id97046f66-cef7-11f1-b845-eb1f79d71d20"><heading class="centered smallCaps">Purposes</heading><p><ref href="/us/pl/115/104/s2">Pub. L. 115–104, § 2</ref>, <date date="2018-01-08">Jan. 8, 2018</date>, <ref href="/us/stat/131/2260">131 Stat. 2260</ref>, provided that: <quotedContent origin="/us/pl/115/104/s2">
+<inline>“The purposes of this Act [enacting this chapter] are—</inline>
+<paragraph style="-uslm-lc:I22" class="indent1"><num value="1">“(1)</num><chapeau> to recognize—</chapeau><subparagraph style="-uslm-lc:I23" class="indent2"><num value="A">“(A)</num><content> the importance of the African American civil rights movement; and</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I23" class="indent2"><num value="B">“(B)</num><content> the sacrifices made by the people who fought against discrimination and segregation; and</content>
+</subparagraph>
+</paragraph>
+<paragraph style="-uslm-lc:I22" class="indent1"><num value="2">“(2)</num><chapeau> to authorize the National Park Service to coordinate and facilitate Federal and non-Federal activities to commemorate, honor, and interpret—</chapeau><subparagraph style="-uslm-lc:I23" class="indent2"><num value="A">“(A)</num><content> the history of the African American civil rights movement;</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I23" class="indent2"><num value="B">“(B)</num><content> the significance of the civil rights movement as a crucial element in the evolution of the Civil Rights Act of 1964 (<ref href="/us/usc/t42/s2000a">42 U.S.C. 2000a</ref> et seq.); and</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I23" class="indent2"><num value="C">“(C)</num><content> the relevance of the African American civil rights movement in fostering the spirit of social justice and national reconciliation.”</content>
+</subparagraph>
+</paragraph>
+</quotedContent>
+</p>
+</note>
+</notes>
+</section>
+<section style="-uslm-lc:I80" id="id97046f67-cef7-11f1-b845-eb1f79d71d20" identifier="/us/usc/t54/s308402"><num value="308402">§ 308402.</num><heading> African American Civil Rights Network</heading><subsection style="-uslm-lc:I11" class="indent0" id="id97046f68-cef7-11f1-b845-eb1f79d71d20" identifier="/us/usc/t54/s308402/a"><num value="a">(a)</num><heading> <inline class="small-caps">In General</inline>.—</heading><content>The Secretary shall establish, within the Service, a program to be known as the “African American Civil Rights Network”.</content>
+</subsection>
+<sourceCredit id="id97046f77-cef7-11f1-b845-eb1f79d71d20">(Added <ref href="/us/pl/115/104/s3/a">Pub. L. 115–104, § 3(a)</ref>, <date date="2018-01-08">Jan. 8, 2018</date>, <ref href="/us/stat/131/2261">131 Stat. 2261</ref>; amended <ref href="/us/pl/116/9/tII/s2407/a">Pub. L. 116–9, title II, § 2407(a)</ref>, <date date="2019-03-12">Mar. 12, 2019</date>, <ref href="/us/stat/133/750">133 Stat. 750</ref>.)</sourceCredit>
+</section>
+</chapter>
+</subdivision>
+</division>
+</subtitle>
+</title>
+</main>
+</uscDoc>

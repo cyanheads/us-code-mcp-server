@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t26" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 26</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>26</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-12-17T11:12:16</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="idadf69de5-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26"><num value="26">Title 26—</num><heading>INTERNAL REVENUE CODE</heading>
+<subtitle style="-uslm-lc:I52" id="idae003ae7-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/stA"><num value="A">Subtitle A—</num><heading>Income Taxes</heading>
+<chapter style="-uslm-lc:I81" id="idae003aec-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/stA/ch1"><num value="1">CHAPTER 1—</num><heading>NORMAL TAXES AND SURTAXES</heading>
+<subchapter style="-uslm-lc:I81" id="idb142e312-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/stA/ch1/schP"><num value="P">Subchapter P—</num><heading>Capital Gains and Losses</heading>
+<part style="-uslm-lc:I81" id="idb149e782-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/stA/ch1/schP/ptIV"><num value="IV">PART IV—</num><heading>SPECIAL RULES FOR DETERMINING CAPITAL GAINS AND LOSSES</heading>
+<section style="-uslm-lc:I80" id="idb14ec9ed-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s1245"><num value="1245">§ 1245.</num><heading> Gain from dispositions of certain depreciable property</heading><subsection style="-uslm-lc:I19" class="indent2 firstIndent-2" id="idb14ec9ee-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s1245/a"><num value="a" class="bold">(a)</num><heading class="bold"> General rule</heading><paragraph style="-uslm-lc:I79" class="indent3 firstIndent-2" id="idb14ec9ef-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s1245/a/1"><num value="1" class="bold">(1)</num><heading class="bold"> Ordinary income</heading><chapeau style="-uslm-lc:I12" class="indent1">Except as otherwise provided in this section, if section 1245 property is disposed of the amount by which the lower of—</chapeau><subparagraph style="-uslm-lc:I13" class="indent2" id="idb14ec9f0-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s1245/a/1/A"><num value="A">(A)</num><content> the recomputed basis of the property, or</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I13" class="indent2" id="idb14ec9f1-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s1245/a/1/B"><num value="B">(B)</num><clause style="-uslm-lc:I13" class="indent2" id="idb14ec9f2-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s1245/a/1/B/i"><num value="i">(i)</num><content> in the case of a sale, exchange, or involuntary conversion, the amount realized, or</content>
+</clause>
+<clause style="-uslm-lc:I13" class="indent2" id="idb14ec9f3-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s1245/a/1/B/ii"><num value="ii">(ii)</num><content> in the case of any other disposition, the fair market value of such property,</content>
+</clause>
+</subparagraph>
+
+<continuation style="-uslm-lc:I17" class="indent1 firstIndent0">exceeds the adjusted basis of such property shall be treated as ordinary income. Such gain shall be recognized notwithstanding any other provision of this subtitle.</continuation>
+</paragraph>
+</subsection>
+<sourceCredit id="idb14eca18-fa34-11f1-a7d6-a3285cedbdec">(Added <ref href="/us/pl/87/834/s13/a/1">Pub. L. 87–834, § 13(a)(1)</ref>, <date date="1962-10-16">Oct. 16, 1962</date>, <ref href="/us/stat/76/1032">76 Stat. 1032</ref>; amended <ref href="/us/pl/88/272/tII/s203/d">Pub. L. 88–272, title II, § 203(d)</ref>, <date date="1964-02-26">Feb. 26, 1964</date>, <ref href="/us/stat/78/35">78 Stat. 35</ref>; <ref href="/us/pl/91/172/tII/s212/a/1">Pub. L. 91–172, title II, § 212(a)(1)</ref>, (2), title VII, § 704(b)(4), <date date="1969-12-30">Dec. 30, 1969</date>, <ref href="/us/stat/83/571">83 Stat. 571</ref>, 670; <ref href="/us/pl/92/178/tI/s104/a/2">Pub. L. 92–178, title I, § 104(a)(2)</ref>, title III, § 303(c)(1), (2), <date date="1971-12-10">Dec. 10, 1971</date>, <ref href="/us/stat/85/501">85 Stat. 501</ref>, 522; <ref href="/us/pl/94/81/s2/a">Pub. L. 94–81, § 2(a)</ref>, <date date="1975-08-09">Aug. 9, 1975</date>, <ref href="/us/stat/89/417">89 Stat. 417</ref>; <ref href="/us/pl/94/455/tII/s212/b/1">Pub. L. 94–455, title II, § 212(b)(1)</ref>, title XIX, §§ 1901(a)(140), (b)(3)(K), (11)(D), 1906(b) (13)(A), 1951(c)(2)(C), title XXI, §§ 2122(b)(3), 2124(a)(2), <date date="1976-10-04">Oct. 4, 1976</date>, <ref href="/us/stat/90/1546">90 Stat. 1546</ref>, 1787, 1793, 1795, 1834, 1840, 1915, 1917; <ref href="/us/pl/95/600/tVII/s701/f/3/A">Pub. L. 95–600, title VII, § 701(f)(3)(A)</ref>, (B), (w)(1), (2), <date date="1978-11-06">Nov. 6, 1978</date>, <ref href="/us/stat/92/2901">92 Stat. 2901</ref>, 2920; <ref href="/us/pl/96/223/tII/s251/a/2/C">Pub. L. 96–223, title II, § 251(a)(2)(C)</ref>, <date date="1980-04-02">Apr. 2, 1980</date>, <ref href="/us/stat/94/287">94 Stat. 287</ref>; <ref href="/us/pl/96/451/tIII/s301/c/1">Pub. L. 96–451, title III, § 301(c)(1)</ref>, <date date="1980-10-14">Oct. 14, 1980</date>, <ref href="/us/stat/94/1990">94 Stat. 1990</ref>; <ref href="/us/pl/97/34/tII">Pub. L. 97–34, title II</ref>, §§ 201(b), 202(b), 204(a)–(d), 212(d)(2)(F), <date date="1981-08-13">Aug. 13, 1981</date>, <ref href="/us/stat/95/218">95 Stat. 218</ref>, 220, 222, 223, 239; <ref href="/us/pl/97/448/tI/s102/e/2/B">Pub. L. 97–448, title I, § 102(e)(2)(B)</ref>, <date date="1983-01-12">Jan. 12, 1983</date>, <ref href="/us/stat/96/2371">96 Stat. 2371</ref>; <ref href="/us/pl/98/369/dA/tI/s111/e/5">Pub. L. 98–369, div. A, title I, § 111(e)(5)</ref>, (10), <date date="1984-07-18">July 18, 1984</date>, <ref href="/us/stat/98/633">98 Stat. 633</ref>; <ref href="/us/pl/99/121/tI/s103/b/1/D">Pub. L. 99–121, title I, § 103(b)(1)(D)</ref>, <date date="1985-10-11">Oct. 11, 1985</date>, <ref href="/us/stat/99/509">99 Stat. 509</ref>; <ref href="/us/pl/99/514/tII/s201/d/11">Pub. L. 99–514, title II, § 201(d)(11)</ref>, <date date="1986-10-22">Oct. 22, 1986</date>, <ref href="/us/stat/100/2141">100 Stat. 2141</ref>; <ref href="/us/pl/100/647/tI/s1002/i/2/I">Pub. L. 100–647, title I, § 1002(i)(2)(I)</ref>, <date date="1988-11-10">Nov. 10, 1988</date>, <ref href="/us/stat/102/3371">102 Stat. 3371</ref>; <ref href="/us/pl/101/239/tVII/s7622/b/2/s2">Pub. L. 101–239, title VII, § 7622(b)(2)[(d)(2)]</ref>, <date date="1989-12-19">Dec. 19, 1989</date>, <ref href="/us/stat/103/2378">103 Stat. 2378</ref>; <ref href="/us/pl/101/508/tXI">Pub. L. 101–508, title XI</ref>, §§ 11704(a)(13), 11801(c)(6)(E), (8)(H), 11813(b)(21), <date date="1990-11-05">Nov. 5, 1990</date>, <ref href="/us/stat/104/1388-518">104 Stat. 1388–518</ref>, 1388–524, 1388–555; <ref href="/us/pl/103/66/tXIII/s13261/f/4">Pub. L. 103–66, title XIII, § 13261(f)(4)</ref>, (5), <date date="1993-08-10">Aug. 10, 1993</date>, <ref href="/us/stat/107/539">107 Stat. 539</ref>; <ref href="/us/pl/104/7/s2/b">Pub. L. 104–7, § 2(b)</ref>, <date date="1995-04-11">Apr. 11, 1995</date>, <ref href="/us/stat/109/93">109 Stat. 93</ref>; <ref href="/us/pl/104/188/tI/s1703/n/6">Pub. L. 104–188, title I, § 1703(n)(6)</ref>, <date date="1996-08-20">Aug. 20, 1996</date>, <ref href="/us/stat/110/1877">110 Stat. 1877</ref>; <ref href="/us/pl/105/34/tXVI/s1604/a/3">Pub. L. 105–34, title XVI, § 1604(a)(3)</ref>, <date date="1997-08-05">Aug. 5, 1997</date>, <ref href="/us/stat/111/1097">111 Stat. 1097</ref>; <ref href="/us/pl/108/357/tIII/s338/b/5">Pub. L. 108–357, title III, § 338(b)(5)</ref>, title VIII, § 886(b)(2), <date date="2004-10-22">Oct. 22, 2004</date>, <ref href="/us/stat/118/1481">118 Stat. 1481</ref>, 1641; <ref href="/us/pl/109/58/tXIII">Pub. L. 109–58, title XIII</ref>, §§ 1323(b)(1), 1331(b)(2), 1363(a), <date date="2005-08-08">Aug. 8, 2005</date>, <ref href="/us/stat/119/1014">119 Stat. 1014</ref>, 1024, 1060; <ref href="/us/pl/109/135/tIV">Pub. L. 109–135, title IV</ref>, §§ 402(a)(6), 403(e)(2), (i)(2), <date date="2005-12-21">Dec. 21, 2005</date>, <ref href="/us/stat/119/2610">119 Stat. 2610</ref>, 2623, 2625; <ref href="/us/pl/109/432/dA/tIV/s404/b/3">Pub. L. 109–432, div. A, title IV, § 404(b)(3)</ref>, <date date="2006-12-20">Dec. 20, 2006</date>, <ref href="/us/stat/120/2956">120 Stat. 2956</ref>; <ref href="/us/pl/113/295/dA/tII/s221/a/34/H">Pub. L. 113–295, div. A, title II, § 221(a)(34)(H)</ref>, <date date="2014-12-19">Dec. 19, 2014</date>, <ref href="/us/stat/128/4042">128 Stat. 4042</ref>; <ref href="/us/pl/115/141/dU/tIV/s401/b/31">Pub. L. 115–141, div. U, title IV, § 401(b)(31)</ref>, <date date="2018-03-23">Mar. 23, 2018</date>, <ref href="/us/stat/132/1203">132 Stat. 1203</ref>; <ref href="/us/pl/119/21/tVII/s70307/b">Pub. L. 119–21, title VII, § 70307(b)</ref>, <date date="2025-07-04">July 4, 2025</date>, <ref href="/us/stat/139/201">139 Stat. 201</ref>.)</sourceCredit>
+</section>
+<section style="-uslm-lc:I80" id="idb15384fa-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s1252"><num value="1252">§ 1252.</num><heading> Gain from disposition of farm land</heading><subsection style="-uslm-lc:I19" class="indent2 firstIndent-2" id="idb15384fb-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s1252/a"><num value="a" class="bold">(a)</num><heading class="bold"> General rule</heading><paragraph style="-uslm-lc:I79" class="indent3 firstIndent-2" id="idb15384fc-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s1252/a/1"><num value="1" class="bold">(1)</num><heading class="bold"> Ordinary income</heading><chapeau style="-uslm-lc:I12" class="indent1">Except as otherwise provided in this section, if farm land which the taxpayer has held for less than 10 years is disposed of, the lower of—</chapeau><subparagraph style="-uslm-lc:I13" class="indent2" id="idb15384fd-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s1252/a/1/A"><num value="A">(A)</num><content> the applicable percentage of the aggregate of the deductions allowed under section 175 (relating to soil and water conservation expenditures) for expenditures made by the taxpayer with respect to the farm land or</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I13" class="indent2" id="idb15384fe-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s1252/a/1/B"><num value="B">(B)</num><chapeau> the excess of—</chapeau><clause style="-uslm-lc:I14" class="indent3" id="idb15384ff-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s1252/a/1/B/i"><num value="i">(i)</num><content> the amount realized (in the case of a sale, exchange, or involuntary conversion), or the fair market value of the farm land (in the case of any other disposition), over</content>
+</clause>
+<clause style="-uslm-lc:I14" class="indent3" id="idb1538500-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s1252/a/1/B/ii"><num value="ii">(ii)</num><content> the adjusted basis of such land,</content>
+</clause>
+
+<continuation style="-uslm-lc:I32" class="indent2 firstIndent0">shall be treated as ordinary income. Such gain shall be recognized notwithstanding any other provision of this subtitle.</continuation>
+</subparagraph>
+</paragraph>
+<paragraph style="-uslm-lc:I79" class="indent3 firstIndent-2" id="idb1538501-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s1252/a/2"><num value="2" class="bold">(2)</num><heading class="bold"> Farm land</heading><content><p style="-uslm-lc:I12" class="indent1">For purposes of this section, the term “farm land” means any land with respect to which deductions have been allowed under section 175 (relating to soil and water conservation expenditures).</p>
+</content>
+</paragraph>
+<paragraph style="-uslm-lc:I79" class="indent3 firstIndent-2" id="idb1538502-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s1252/a/3"><num value="3" class="bold">(3)</num><heading class="bold"> Applicable percentage</heading><content><p style="-uslm-lc:I12" class="indent1">For purposes of this section—<table width="50%" style="border-collapse:collapse; border=0;  -uslm-lc: c2,L0,tp0,p7,7/8,i1,s10,17,tp0,p7,7/8,i1,s10,17; " id="idb1538503-fa34-11f1-a7d6-a3285cedbdec" xmlns="http://www.w3.org/1999/xhtml">
+<colgroup>
+<col style="min-width: 143pt;"/>
+<col style="width:63pt ; max-width:63pt;"/>
+</colgroup>
+<thead>
+<tr class="header" style="font-size:7pt;-uslm-lc:h1;">
+<th style="min-width: 143.0pt; text-align:center; vertical-align:bottom;"><p style=" text-align:left;"><b>If the farm land is disposed of—</b></p></th><th style="width:63.0pt ; max-width:63.0pt; text-align:center; vertical-align:middle;"><p style=" text-align:right; margin-bottom:0em;"><b>The applicable</b></p><p style=" text-align:center; margin-top:0em;"><b>percentage is—</b></p></th></tr>
+</thead>
+<tbody style="line-height:8pt; font-size:7pt;">
+<tr style="-uslm-lc:I02;"><td style=" text-align:justify; vertical-align:bottom; padding-right:2pt;"><p style=" text-align:justify; text-indent: -1em; padding-left:2em;" class="leaders"><span>Within 5 years after the date it was acquired</span></p></td><td style=" text-align:right; vertical-align:bottom; padding-left: 2pt;"><p style=" text-align:right;">100 percent.</p></td></tr>
+<tr style="-uslm-lc:I02;"><td style=" text-align:justify; vertical-align:bottom; padding-right:2pt;"><p style=" text-align:justify; text-indent: -1em; padding-left:2em;" class="leaders"><span>Within the sixth year after it was acquired</span></p></td><td style=" text-align:right; vertical-align:bottom; padding-left: 2pt;"><p style=" text-align:right;">80 percent.</p></td></tr>
+<tr style="-uslm-lc:I02;"><td style=" text-align:justify; vertical-align:bottom; padding-right:2pt;"><p style=" text-align:justify; text-indent: -1em; padding-left:2em;" class="leaders"><span>Within the seventh year after it was acquired</span></p></td><td style=" text-align:right; vertical-align:bottom; padding-left: 2pt;"><p style=" text-align:right;">60 percent.</p></td></tr>
+<tr style="-uslm-lc:I02;"><td style=" text-align:justify; vertical-align:bottom; padding-right:2pt;"><p style=" text-align:justify; text-indent: -1em; padding-left:2em;" class="leaders"><span>Within the eighth year after it was acquired</span></p></td><td style=" text-align:right; vertical-align:bottom; padding-left: 2pt;"><p style=" text-align:right;">40 percent.</p></td></tr>
+<tr style="-uslm-lc:I02;"><td style=" text-align:justify; vertical-align:bottom; padding-right:2pt;"><p style=" text-align:justify; text-indent: -1em; padding-left:2em;" class="leaders"><span>Within the ninth year after it was acquired</span></p></td><td style=" text-align:right; vertical-align:bottom; padding-left: 2pt;"><p style=" text-align:right;">20 percent.</p></td></tr>
+<tr style="-uslm-lc:I02;"><td style=" text-align:justify; vertical-align:bottom; padding-right:2pt;"><p style=" text-align:justify; text-indent: -1em; padding-left:2em;" class="leaders"><span>10 years or more years after it was acquired</span></p></td><td style=" text-align:right; vertical-align:bottom; padding-left: 2pt;"><p style=" text-align:right;">0 percent.</p></td></tr>
+</tbody>
+</table>
+</p>
+</content>
+</paragraph>
+</subsection>
+<subsection style="-uslm-lc:I19" class="indent2 firstIndent-2" id="idb1538504-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s1252/b"><num value="b" class="bold">(b)</num><heading class="bold"> Special rules</heading><content><p style="-uslm-lc:I11" class="indent0">Under regulations prescribed by the Secretary, rules similar to the rules of section 1245 shall be applied for purposes of this section.</p>
+</content>
+</subsection>
+<sourceCredit id="idb1538505-fa34-11f1-a7d6-a3285cedbdec">(Added <ref href="/us/pl/91/172/tII/s214/a">Pub. L. 91–172, title II, § 214(a)</ref>, <date date="1969-12-30">Dec. 30, 1969</date>, <ref href="/us/stat/83/572">83 Stat. 572</ref>; amended <ref href="/us/pl/94/455/tXIX">Pub. L. 94–455, title XIX</ref>, §§ 1901(b)(3)(K), 1906(b)(13)(A), <date date="1976-10-04">Oct. 4, 1976</date>, <ref href="/us/stat/90/1793">90 Stat. 1793</ref>, 1834; <ref href="/us/pl/98/369/dA/tIV/s492/b/5">Pub. L. 98–369, div. A, title IV, § 492(b)(5)</ref>, <date date="1984-07-18">July 18, 1984</date>, <ref href="/us/stat/98/854">98 Stat. 854</ref>; <ref href="/us/pl/99/514/tIV/s402/b/2">Pub. L. 99–514, title IV, § 402(b)(2)</ref>, <date date="1986-10-22">Oct. 22, 1986</date>, <ref href="/us/stat/100/2221">100 Stat. 2221</ref>; <ref href="/us/pl/113/295/dA/tII/s221/a/85">Pub. L. 113–295, div. A, title II, § 221(a)(85)</ref>, <date date="2014-12-19">Dec. 19, 2014</date>, <ref href="/us/stat/128/4049">128 Stat. 4049</ref>; <ref href="/us/pl/115/141/dU/tIV/s401/b/32">Pub. L. 115–141, div. U, title IV, § 401(b)(32)</ref>, <date date="2018-03-23">Mar. 23, 2018</date>, <ref href="/us/stat/132/1204">132 Stat. 1204</ref>.)</sourceCredit>
+<notes type="uscNote" id="idb1538506-fa34-11f1-a7d6-a3285cedbdec">
+<note style="-uslm-lc:I74" role="crossHeading" topic="editorialNotes" id="idb1538507-fa34-11f1-a7d6-a3285cedbdec"><heading class="centered"><b>Editorial Notes</b></heading></note>
+<note style="-uslm-lc:I74" topic="amendments" id="idb1538508-fa34-11f1-a7d6-a3285cedbdec"><heading class="centered smallCaps">Amendments</heading><p style="-uslm-lc:I21" class="indent0">2018—Subsec. (a)(1). <ref href="/us/pl/115/141/s401/b/32/A">Pub. L. 115–141, § 401(b)(32)(A)</ref>, struck out “during a taxable year beginning” after “disposed of” in introductory provisions.</p>
+<p style="-uslm-lc:I21" class="indent0">Subsec. (a)(1)(A). <ref href="/us/pl/115/141/s401/b/32/B">Pub. L. 115–141, § 401(b)(32)(B)</ref>, substituted “section” for “sections” and “for expenditures” for “and 182 (as in effect on the day before the date of the enactment of the Tax Reform Act of 1986) for expenditures”.</p>
+<p style="-uslm-lc:I21" class="indent0">Subsec. (a)(2). <ref href="/us/pl/115/141/s401/b/32/C">Pub. L. 115–141, § 401(b)(32)(C)</ref>, substituted “section” for “sections” and struck out “or 182 (relating to expenditures by farmers for clearing land)” before period at end.</p>
+<p style="-uslm-lc:I21" class="indent0">2014—Subsec. (a)(1). <ref href="/us/pl/113/295/s221/a/85/A">Pub. L. 113–295, § 221(a)(85)(A)</ref>, struck out “after <date date="1969-12-31">December 31, 1969</date>” after “beginning” in introductory provisions.</p>
+<p style="-uslm-lc:I21" class="indent0">Subsec. (a)(1)(A). <ref href="/us/pl/113/295/s221/a/85/B">Pub. L. 113–295, § 221(a)(85)(B)</ref>, struck out “after <date date="1969-12-31">December 31, 1969</date>,” after “taxpayer”.</p>
+<p style="-uslm-lc:I21" class="indent0">1986—Subsec. (a)(1)(A). <ref href="/us/pl/99/514">Pub. L. 99–514</ref> substituted “(as in effect on the day before the date of the enactment of the Tax Reform Act of 1986)” for “(relating to expenditures by farmers for clearing land)”.</p>
+<p style="-uslm-lc:I21" class="indent0">1984—Subsec. (a)(1). <ref href="/us/pl/98/369">Pub. L. 98–369</ref> struck out “, except that this section shall not apply to the extent section 1251 applies to such gain” after “of this subtitle” in last sentence.</p>
+<p style="-uslm-lc:I21" class="indent0">1976—Subsec. (a)(1). <ref href="/us/pl/94/455/s1901/b/3/K">Pub. L. 94–455, § 1901(b)(3)(K)</ref>, substituted “ordinary income” for “gain from the sale or exchange of property which is neither a capital asset nor property described in section 1231”.</p>
+<p style="-uslm-lc:I21" class="indent0">Subsec. (b). <ref href="/us/pl/94/455/s1906/b/13/A">Pub. L. 94–455, § 1906(b)(13)(A)</ref>, struck out “or his delegate” after “Secretary”.</p>
+</note>
+<note style="-uslm-lc:I74" role="crossHeading" topic="statutoryNotes" id="idb1538509-fa34-11f1-a7d6-a3285cedbdec"><heading class="centered"><b>Statutory Notes and Related Subsidiaries</b></heading></note>
+<note style="-uslm-lc:I74" topic="effectiveDateOfAmendment" id="idb153850a-fa34-11f1-a7d6-a3285cedbdec"><heading class="centered smallCaps">Effective Date of 2014 Amendment</heading><p style="-uslm-lc:I21" class="indent0">Amendment by <ref href="/us/pl/113/295">Pub. L. 113–295</ref> effective <date date="2014-12-19">Dec. 19, 2014</date>, subject to a savings provision, see <ref href="/us/pl/113/295/s221/b">section 221(b) of Pub. L. 113–295</ref>, set out as a note under <ref href="/us/usc/t26/s1">section 1 of this title</ref>.</p>
+</note>
+</notes>
+</section>
+</part>
+</subchapter>
+</chapter>
+</subtitle>
+<subtitle style="-uslm-lc:I52" id="idb1f5b835-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/stD"><num value="D">Subtitle D—</num><heading>Miscellaneous Excise Taxes</heading>
+<chapter status="repealed" style="-uslm-lc:I81" id="idb2196cff-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/stD/ch38"><num value="38">[CHAPTER 38—</num><heading>REPEALED] <ref class="footnoteRef" idref="fn002258">1</ref><note type="footnote" id="fn002258"><num>1</num><b/> A new chapter 38 (§ 4611 et seq.) follows.</note></heading>
+<section status="repealed" style="-uslm-lc:I80" id="idb2196d00-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s4521"><num value="4521">[§ 4521.</num><heading> Repealed. <ref href="/us/pl/87/456/tIII/s302/d">Pub. L. 87–456, title III, § 302(d)</ref>, <date date="1962-05-24">May 24, 1962</date>, <ref href="/us/stat/76/77">76 Stat. 77</ref>]</heading><notes type="uscNote" id="idb2196d01-fa34-11f1-a7d6-a3285cedbdec">
+<note topic="removalDescription" id="idb2196d02-fa34-11f1-a7d6-a3285cedbdec">
+<p style="-uslm-lc:I21" class="indent0">Section, <ref href="/us/act/1954-08-16/ch736">act Aug. 16, 1954, ch. 736</ref>, <ref href="/us/stat/68A/539">68A Stat. 539</ref>, imposed a tax on petroleum products imported into the United States.</p>
+</note>
+</notes>
+</section>
+<section status="repealed" style="-uslm-lc:I80" id="idb2196d05-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s4531 /us/usc/t26/s4532"><num value="4531, 4532">[§§ 4531, 4532.</num><heading> Repealed. <ref href="/us/pl/87/456/tIII/s302/d">Pub. L. 87–456, title III, § 302(d)</ref>, <date date="1962-05-24">May 24, 1962</date>, <ref href="/us/stat/76/77">76 Stat. 77</ref>]</heading><notes type="uscNote" id="idb2196d06-fa34-11f1-a7d6-a3285cedbdec">
+<note topic="removalDescription" id="idb2196d07-fa34-11f1-a7d6-a3285cedbdec">
+<p style="-uslm-lc:I21" class="indent0">Sections, <ref href="/us/act/1954-08-16/ch736">act Aug. 16, 1954, ch. 736</ref>, <ref href="/us/stat/68A/540">68A Stat. 540</ref>, imposed a tax on coal imported into the United States.</p>
+</note>
+</notes>
+</section>
+<section status="repealed" style="-uslm-lc:I80" id="idb2196d0f-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s4551...4553"><num value="4551 to 4553">[§§ 4551 to 4553.</num><heading> Repealed. <ref href="/us/pl/87/456/tIII/s302/d">Pub. L. 87–456, title III, § 302(d)</ref>, <date date="1962-05-24">May 24, 1962</date>, <ref href="/us/stat/76/77">76 Stat. 77</ref>]</heading><notes type="uscNote" id="idb2196d10-fa34-11f1-a7d6-a3285cedbdec">
+<note topic="removalDescription" id="idb2196d11-fa34-11f1-a7d6-a3285cedbdec">
+<p style="-uslm-lc:I21" class="indent0">Sections, <ref href="/us/act/1954-08-16/ch736">act Aug. 16, 1954, ch. 736</ref>, <ref href="/us/stat/68A/542">68A Stat. 542</ref>, imposed a tax on lumber imported into the United States.</p>
+</note>
+</notes>
+</section>
+</chapter>
+<chapter style="-uslm-lc:I81" id="idb2196d35-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/stD/ch38"><num value="38">CHAPTER 38—</num><heading>ENVIRONMENTAL TAXES</heading>
+<notes type="uscNote" id="idb2196d37-fa34-11f1-a7d6-a3285cedbdec">
+<note style="-uslm-lc:I74" role="crossHeading" topic="editorialNotes" id="idb2196d38-fa34-11f1-a7d6-a3285cedbdec"><heading class="centered"><b>Editorial Notes</b></heading></note>
+<note style="-uslm-lc:I74" topic="priorProvisions" id="idb2196d39-fa34-11f1-a7d6-a3285cedbdec"><heading class="centered smallCaps">Prior Provisions</heading><p style="-uslm-lc:I21" class="indent0">A prior chapter 38, consisting of sections 4521 to 4603 and relating to import taxes, was repealed by <ref href="/us/pl/87/456/tIII/s302/d">Pub. L. 87–456, title III, § 302(d)</ref>, <date date="1962-05-24">May 24, 1962</date>, <ref href="/us/stat/76/77">76 Stat. 77</ref>, and <ref href="/us/pl/94/455/tXIX/s1904/a/15">Pub. L. 94–455, title XIX, § 1904(a)(15)</ref>, <date date="1976-10-04">Oct. 4, 1976</date>, <ref href="/us/stat/90/1814">90 Stat. 1814</ref>.</p>
+</note>
+</notes>
+<subchapter style="-uslm-lc:I81" id="idb21bde27-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/stD/ch38/schC"><num value="C">Subchapter C—</num><heading>Tax on Certain Imported Substances</heading>
+<section style="-uslm-lc:I80" id="idb21bde2c-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s4671"><num value="4671">§ 4671.</num><heading> Imposition of tax</heading><subsection style="-uslm-lc:I19" class="indent2 firstIndent-2" id="idb21bde2d-fa34-11f1-a7d6-a3285cedbdec" identifier="/us/usc/t26/s4671/a"><num value="a" class="bold">(a)</num><heading class="bold"> General rule</heading><content><p style="-uslm-lc:I11" class="indent0">There is hereby imposed a tax on any taxable substance sold or used by the importer thereof.</p>
+</content>
+</subsection>
+</section>
+</subchapter>
+</chapter>
+</subtitle>
+</title>
+</main>
+</uscDoc>

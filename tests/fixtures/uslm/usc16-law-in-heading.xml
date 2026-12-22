@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t16" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 16</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>16</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-12-08T07:54:45</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id927f1039-f306-11f1-bb4d-afff664fb4d1" identifier="/us/usc/t16"><num value="16">Title 16—</num><heading>CONSERVATION</heading>
+<chapter style="-uslm-lc:I81" id="id93a20cfc-f306-11f1-bb4d-afff664fb4d1" identifier="/us/usc/t16/ch1A"><num value="1A">CHAPTER 1A—</num><heading>HISTORIC SITES, BUILDINGS, OBJECTS, AND ANTIQUITIES</heading>
+<subchapter style="-uslm-lc:I81" id="id93a20d9c-f306-11f1-bb4d-afff664fb4d1" identifier="/us/usc/t16/ch1A/schII"><num value="II">SUBCHAPTER II—</num><heading>NATIONAL HISTORIC PRESERVATION</heading>
+<part style="-uslm-lc:I81" id="id93a20da4-f306-11f1-bb4d-afff664fb4d1" identifier="/us/usc/t16/ch1A/schII/ptA"><num value="A" class="small-caps">Part A—</num><heading class="small-caps">Programs</heading>
+<section status="repealed" style="-uslm-lc:I80" id="id93a20dbd-f306-11f1-bb4d-afff664fb4d1" identifier="/us/usc/t16/s470f"><num value="470f">§ 470f.</num><heading> Repealed. <ref href="/us/pl/113/287/s7">Pub. L. 113–287, § 7</ref>, <date date="2014-12-19">Dec. 19, 2014</date>, <ref href="/us/stat/128/3272">128 Stat. 3272</ref></heading><notes type="uscNote" id="id93a20dbe-f306-11f1-bb4d-afff664fb4d1">
+<note topic="removalDescription" id="id93a20dbf-f306-11f1-bb4d-afff664fb4d1">
+<p style="-uslm-lc:I21" class="indent0">Section, <ref href="/us/pl/89/665/tI/s106">Pub. L. 89–665, title I, § 106</ref>, <date date="1966-10-15">Oct. 15, 1966</date>, <ref href="/us/stat/80/917">80 Stat. 917</ref>; <ref href="/us/pl/94/422/tII/s201/3">Pub. L. 94–422, title II, § 201(3)</ref>, <date date="1976-09-28">Sept. 28, 1976</date>, <ref href="/us/stat/90/1320">90 Stat. 1320</ref>, related to effect of Federal undertakings upon property listed in National Register and comment by Advisory Council on Historic Preservation. See <ref href="/us/usc/t54/s306108">section 306108 of Title 54</ref>, National Park Service and Related Programs.</p>
+</note>
+</notes>
+</section>
+</part>
+</subchapter>
+</chapter>
+</title>
+</main>
+</uscDoc>
