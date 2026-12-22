@@ -108,16 +108,16 @@ describe('USCODE_INDEX_DIR', () => {
 describe('USCODE_REFRESH_HOURS', () => {
   it.each([
     ['0', 0],
-    ['0.5', 0.5],
+    ['1', 1],
     ['24', 24],
     [' 168 ', 168],
     ['8760', 8760],
-  ])('is a number of hours: %j', async (value, hours) => {
+  ])('is a whole number of hours: %j', async (value, hours) => {
     expect((await readConfig({ USCODE_REFRESH_HOURS: value })).refreshHours).toBe(hours);
   });
 
-  it.each(['-1', '8761', 'daily', '24h', 'NaN', 'Infinity', '1,000'])(
-    'is refused by name when it is not one from 0 to 8,760: %j',
+  it.each(['-1', '0.001', '0.5', '8761', 'daily', '24h', 'NaN', 'Infinity', '1,000'])(
+    'is refused by name when it is not a whole number from 0 to 8,760: %j',
     async (value) => {
       await expect(readConfig({ USCODE_REFRESH_HOURS: value })).rejects.toMatchObject({
         code: JsonRpcErrorCode.ConfigurationError,

@@ -36,8 +36,8 @@ const ServerConfigSchema = z.object({
     .describe('Directory that holds the index. Processes may share it.'),
   // An empty string coerces to 0, which would turn refreshing off, so the default comes first.
   refreshHours: z
-    .preprocess((value) => present(value) ?? 24, z.coerce.number().min(0).max(HOURS_PER_YEAR))
-    .describe('Hours between checks for a new release point. 0 never checks again.'),
+    .preprocess((value) => present(value) ?? 24, z.coerce.number().int().min(0).max(HOURS_PER_YEAR))
+    .describe('Whole hours between checks for a new release point. 0 never checks again.'),
   clampLimits: z
     .preprocess((value) => present(value) ?? 'true', z.stringbool())
     .describe('Whether a limit above the cap is reduced to it. When false it is rejected.'),
