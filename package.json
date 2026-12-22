@@ -1,6 +1,6 @@
 {
   "name": "@cyanheads/us-code-mcp-server",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "mcpName": "io.github.cyanheads/us-code-mcp-server",
   "description": "Resolve US Code citations, read sections with their notes and amendment history, search statutes, and find citing provisions via MCP. STDIO or Streamable HTTP.",
   "type": "module",
