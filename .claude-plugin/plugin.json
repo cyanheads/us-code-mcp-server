@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "us-code-mcp-server",
+  "version": "0.1.0",
+  "description": "Resolve US Code citations, read sections with their notes and amendment history, search statutes, and find citing provisions via MCP. STDIO or Streamable HTTP.",
+  "author": {
+    "name": "Casey Hand",
+    "email": "casey@caseyjhand.com",
+    "url": "https://caseyjhand.com"
+  },
+  "homepage": "https://github.com/cyanheads/us-code-mcp-server#readme",
+  "repository": "https://github.com/cyanheads/us-code-mcp-server",
+  "license": "Apache-2.0",
+  "keywords": [
+    "us-code",
+    "usc",
+    "united-states-code",
+    "federal-law",
+    "statutes",
+    "legislation",
+    "legal-research",
+    "legal-citations",
+    "olrc",
+    "uslm",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "ai-agents",
+    "ai-tools",
+    "typescript",
+    "bun",
+    "stdio",
+    "streamable-http",
+    "cyanheads"
+  ],
+  "mcpServers": {
+    "us-code-mcp-server": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@cyanheads/us-code-mcp-server"
+      ],
+      "env": {
+        "MCP_TRANSPORT_TYPE": "stdio"
+      }
+    }
+  }
+}

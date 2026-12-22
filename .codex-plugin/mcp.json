@@ -1,0 +1,12 @@
+{
+  "us-code-mcp-server": {
+    "command": "npx",
+    "args": [
+      "-y",
+      "@cyanheads/us-code-mcp-server"
+    ],
+    "env": {
+      "MCP_TRANSPORT_TYPE": "stdio"
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "name": "us-code-mcp-server",
+  "version": "0.1.0",
+  "description": "Resolve US Code citations, read sections with their notes and amendment history, search statutes, and find citing provisions via MCP. STDIO or Streamable HTTP.",
+  "author": {
+    "name": "Casey Hand",
+    "email": "casey@caseyjhand.com",
+    "url": "https://caseyjhand.com"
+  },
+  "homepage": "https://github.com/cyanheads/us-code-mcp-server#readme",
+  "repository": "https://github.com/cyanheads/us-code-mcp-server",
+  "license": "Apache-2.0",
+  "keywords": [
+    "us-code",
+    "usc",
+    "united-states-code",
+    "federal-law",
+    "statutes",
+    "legislation",
+    "legal-research",
+    "legal-citations",
+    "olrc",
+    "uslm",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "ai-agents",
+    "ai-tools",
+    "typescript",
+    "bun",
+    "stdio",
+    "streamable-http",
+    "cyanheads"
+  ],
+  "mcpServers": "./.codex-plugin/mcp.json",
+  "interface": {
+    "displayName": "us-code-mcp-server",
+    "shortDescription": "Resolve US Code citations, read sections with notes and amendment history, and search statutes.",
+    "longDescription": "Look up federal statutes in the United States Code, as published by the House Office of the Law Revision Counsel. Paste a citation in any common form, down to the subsection, and read the text with its source credits, amendment history, and editorial notes. Search the Code by words, browse titles and chapters, and list the provisions elsewhere in the Code that cite a section. Every answer names the release point it is current through and whether the title is positive law.",
+    "developerName": "cyanheads",
+    "category": "research",
+    "capabilities": [
+      "Read"
+    ],
+    "websiteURL": "https://github.com/cyanheads/us-code-mcp-server",
+    "defaultPrompt": []
+  }
+}
