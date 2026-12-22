@@ -5,6 +5,7 @@
  */
 
 import { toRoman } from './citation-grammar.js';
+import type { CitationLookup, CitationUnit } from './citation-lookup.js';
 import { type RuleSet, ruleNumberOf, ruleSetOf } from './court-rules.js';
 import {
   type ChapterPart,
@@ -19,7 +20,7 @@ import { guidance } from './guidance.js';
 import { parseCitation } from './parse-citation.js';
 import type { ParsedCitation, SectionItem } from './parsed-citation.js';
 import { countInPlanSection } from './plan-section.js';
-import { countUnmarked, findMisplaced } from './printed-labels.js';
+import type { Resolution, ResolvedCitation, ResolvedUnit } from './resolved-citation.js';
 import {
   isSectionNumber,
   listNames,
@@ -33,147 +34,15 @@ import {
   SectionTable,
   suggestRange,
 } from './section-table.js';
+import { answerPath, answerUnits, nameOf, PROVISION_KINDS, select } from './select-provision.js';
 import { listSetAside } from './set-aside.js';
-import {
-  childIndices,
-  matchKeyPath,
-  matchPath,
-  type OutlineEntry,
-  type PathMatch,
-  subdivisionKeys,
-} from './subdivision.js';
-
-/** A row of the index's `units` table. */
-export interface CitationUnit {
-  /** As `formatCitation` gives it. */
-  readonly citation?: string;
-  readonly heading: string;
-  /** Position in document order across the Code. */
-  readonly id: number;
-  readonly identifier?: string;
-  /** Unique address, with `~n` when the identifier is shared. */
-  readonly key: string;
-  /** OLRC element name. */
-  readonly kind: string;
-  /** Printed number without the section sign. */
-  readonly num?: string;
-  /** Id of the enclosing unit. Absent for a title or an appendix. */
-  readonly parent?: number;
-  /** `current`, or OLRC's own value: `repealed`, `transferred`, `unknown`. */
-  readonly status: string;
-  /** Lower-case title number: `42`, `18a`. */
-  readonly title: string;
-}
-
-/** Where OLRC's own heading or note on a placeholder points. */
-export interface PlaceholderTarget {
-  readonly citation: string;
-  readonly from: 'codification_note' | 'heading';
-  readonly key?: string;
-}
-
-/** A note under a unit. */
-export interface CitationNote {
-  readonly id: number;
-  /** Number callers select it by, from 1. */
-  readonly number: number;
-  /** OLRC's topic: `priorProvisions`. */
-  readonly topic?: string;
-}
-
-/** The reads the resolver needs. All are synchronous and come from one index. */
-export interface CitationLookup {
-  /** Units directly under a unit, in document order. */
-  children(unitId: number): readonly CitationUnit[];
-  /** Text of a note, by its `id`. */
-  noteContent(noteId: number): { readonly text: string } | undefined;
-  /** Notes directly under a unit, in document order. */
-  notes(unitId: number): readonly CitationNote[];
-  /** Marked subdivisions of a unit, in document order. Empty when it has none. */
-  outline(unitId: number): readonly OutlineEntry[];
-  /** Where a placeholder points. Empty when it points nowhere. */
-  pointsTo(unitId: number): readonly PlaceholderTarget[];
-  /** How many stored references cite a section number, whether or not the section exists. */
-  referenceCount(title: string, sectionNumber: string): number;
-  /**
-   * Hits of the notes search `"<title>:<number>"` on topic `historicalAndRevision`. For the acts of
-   * the former title 5 appendix the notes print a short name in place of a title: `FACA \u{a7} 10`.
-   */
-  revisionNoteCount(title: string, sectionNumber: string): number;
-  /**
-   * Every section number of a title. Empty for a title without any. The resolver builds a lookup
-   * table from the array and keeps it for as long as the same array comes back, so an
-   * implementation should return one array per title.
-   */
-  sectionRecords(title: string): readonly SectionRecord[];
-  /** Statutory text of a unit. Empty when it has none. */
-  text(unitId: number): string;
-  unitById(unitId: number): CitationUnit | undefined;
-  unitByKey(key: string): CitationUnit | undefined;
-  /** Unit with this path on the official site, such as `/us/usc/t28/s1932-1/`. */
-  unitByUrlPath(path: string): CitationUnit | undefined;
-  /** Units that carry this identifier, in document order. */
-  unitsByIdentifier(identifier: string): readonly CitationUnit[];
-}
-
-export type CitationOutcome =
-  | 'ambiguous'
-  | 'enclosing_provision'
-  | 'found'
-  | 'not_found'
-  | 'subdivision_not_found'
-  | 'unparsed';
-
-/** How a unit was matched. */
-export type MatchedBy = 'key' | 'listed_placeholder' | 'number' | 'range_placeholder';
-
-/** The subdivision a citation selects, or the closest level above it that exists. */
-export interface ResolvedSubdivision {
-  readonly heading?: string;
-  /** Position in the unit's outline. */
-  readonly index: number;
-  readonly key: string;
-  /** `(c)(3)` */
-  readonly label: string;
-  /** `c/3` */
-  readonly path: string;
-}
-
-export interface ResolvedUnit {
-  readonly matchedBy: MatchedBy;
-  /** Absent when the whole unit is meant, or when no level of the path exists. */
-  readonly subdivision?: ResolvedSubdivision;
-  readonly unit: CitationUnit;
-}
-
-/** Answer to one citation, or to one provision of a list or range. */
-export interface ResolvedCitation {
-  readonly guidance?: string;
-  readonly input: string;
-  readonly outcome: CitationOutcome;
-  /** Empty for `not_found` and `unparsed`. */
-  readonly units: readonly ResolvedUnit[];
-}
-
-/** An answer whose input is known to the caller. */
-interface Resolution {
-  readonly guidance: readonly string[];
-  readonly outcome: CitationOutcome;
-  readonly units: readonly ResolvedUnit[];
-}
+import { matchKeyPath, type PathMatch } from './subdivision.js';
 
 /** One answer in a sequence, and the citations that would give it and everything after it. */
 interface Answer {
   remainder(): readonly string[];
   readonly result: ResolvedCitation;
 }
-
-/** Units that hold statutory text. The other kinds hold units. */
-const PROVISION_KINDS: ReadonlySet<string> = new Set([
-  'courtRule',
-  'reorganizationPlan',
-  'section',
-]);
 
 /** Appendix that prints each rule set. */
 const RULE_TITLES = {
@@ -238,7 +107,7 @@ class Resolver {
         return { outcome: 'unparsed', units: [], guidance: [this.#unparsed(parsed)] };
       case 'url': {
         const unit = this.#lookup.unitByUrlPath(parsed.path);
-        if (unit) return this.#units([{ unit, matchedBy: 'key' }], parsed.path);
+        if (unit) return answerUnits(this.#lookup, [{ unit, matchedBy: 'key' }], parsed.path);
         return this.#key(parsed.path.replaceAll('-', '\u{2013}').replace(/\/$/, ''));
       }
       case 'key':
@@ -335,7 +204,7 @@ class Resolver {
     return found.sort((a, b) => a.id - b.id);
   }
 
-  /* ------------------------------ Units and paths ------------------------------ */
+  /* ---------------------------------- Misses ----------------------------------- */
 
   #notFound(...lines: string[]): Resolution {
     return { outcome: 'not_found', units: [], guidance: lines };
@@ -352,185 +221,6 @@ class Resolver {
     const notes =
       section === undefined ? 0 : this.#lookup.revisionNoteCount(`${title} App.`, section);
     return this.#notFound(guidance.noSuchAppendix(title, section, notes));
-  }
-
-  /** Answer for units named without a path. */
-  #units(units: readonly ResolvedUnit[], citation: string): Resolution {
-    if (units.length > 1) {
-      const choices = units.map(({ unit }) => unit);
-      return {
-        outcome: 'ambiguous',
-        units,
-        guidance: [guidance.ambiguousSection(citation, choices)],
-      };
-    }
-    const unit = units[0]?.unit;
-    const isContainer =
-      unit && !PROVISION_KINDS.has(unit.kind) && this.#lookup.text(unit.id) === '';
-    return {
-      outcome: 'found',
-      units,
-      guidance: isContainer ? [guidance.hierarchyUnit(unit.key)] : [],
-    };
-  }
-
-  /**
-   * Answer for a path inside one or more units. The units that have the path win over those that
-   * do not. When none has it, the closest level that exists is returned, and the text decides
-   * whether the label is printed without markup, or marked in another place.
-   */
-  #path(
-    candidates: readonly ResolvedUnit[],
-    labels: readonly string[],
-    citation: string,
-    match: (outline: readonly OutlineEntry[]) => PathMatch,
-  ): Resolution {
-    const attempts = candidates.map((candidate) => {
-      const outline = this.#lookup.outline(candidate.unit.id);
-      return { candidate, outline, match: match(outline) };
-    });
-
-    const found = attempts.flatMap(({ candidate, outline, match: { kind, indices } }) =>
-      kind === 'found' ? indices.map((index) => this.#subdivision(candidate, outline, index)) : [],
-    );
-    if (found.length > 1) {
-      return {
-        outcome: 'ambiguous',
-        units: found,
-        guidance: [this.#ambiguousPath(found, labels, citation)],
-      };
-    }
-    if (found.length === 1) return { outcome: 'found', units: found, guidance: [] };
-
-    const levels = attempts.flatMap(({ candidate, outline, match: past }) => {
-      if (past.kind === 'found') return [];
-      const text = this.#lookup.text(candidate.unit.id);
-      const parents = past.indices.length > 0 ? past.indices : [undefined];
-      return parents.map((parent) => ({
-        candidate,
-        depth: past.depth,
-        isPlaceholder: candidate.unit.status !== 'current' && text === '',
-        outline,
-        parent,
-        text,
-        unit: this.#level(candidate, outline, parent),
-      }));
-    });
-
-    const printed = levels.map(({ depth, outline, parent, text }) =>
-      countUnmarked(text, outline, parent, labels.slice(depth)),
-    );
-    const most = Math.max(...printed);
-    if (most > 0) {
-      const printing = levels.filter((_, position) => printed[position] === most);
-      const lines = printing.map(({ depth, unit }) =>
-        guidance.enclosing(
-          formatPath(labels.slice(depth, depth + most)),
-          nameOf(unit),
-          formatPath(labels.slice(depth + most)),
-        ),
-      );
-      return {
-        outcome: 'enclosing_provision',
-        units: printing.map(({ unit }) => unit),
-        guidance: [...new Set(lines)],
-      };
-    }
-
-    const misplaced = levels.flatMap(({ candidate, depth, outline, parent, text }) => {
-      const missing = labels.slice(depth);
-      const found = findMisplaced(text, outline, parent, missing);
-      if (!found) return [];
-      const { count, enclosing, markedAs } = found;
-      const above = enclosing === undefined ? 0 : (outline[enclosing]?.[0].split('/').length ?? 0);
-      const unit = this.#level(candidate, outline, enclosing);
-      const line = guidance.misplaced(
-        formatPath(missing.slice(0, 1)),
-        formatPath(markedAs),
-        formatPath(labels.slice(above, depth + count)),
-        nameOf(unit),
-        formatPath(labels.slice(depth + count)),
-      );
-      return [{ line, unit }];
-    });
-    if (misplaced.length > 0) {
-      return {
-        outcome: 'enclosing_provision',
-        units: misplaced.map(({ unit }) => unit),
-        guidance: [...new Set(misplaced.map(({ line }) => line))],
-      };
-    }
-
-    const depth = Math.max(...levels.map((level) => level.depth));
-    const deepest = levels.filter((level) => level.depth === depth);
-    const live = deepest.filter(({ isPlaceholder }) => !isPlaceholder);
-    const closest = live.length > 0 ? live : deepest;
-    const isRepeated = new Set(closest.map(({ unit: { unit } }) => unit)).size > 1;
-    const lines = closest.map(({ isPlaceholder, outline, parent, unit: { subdivision, unit } }) => {
-      const name = isRepeated ? unit.key : (unit.citation ?? unit.key);
-      if (isPlaceholder) {
-        const targets = this.#lookup.pointsTo(unit.id).map((target) => target.citation);
-        return guidance.placeholder(name, unit.status, [...new Set(targets)]);
-      }
-      const level = subdivision?.label ?? name;
-      const siblings = childIndices(outline, parent).map(
-        (index) => `(${outline[index]?.[0].split('/').at(-1)})`,
-      );
-      return siblings.length > 0
-        ? guidance.noSuchLabel(name, formatPath(labels), level, siblings)
-        : guidance.noLabels(level, `(${labels[depth]})`);
-    });
-    return {
-      outcome: 'subdivision_not_found',
-      units: closest.map(({ unit }) => unit),
-      guidance: [...new Set(lines)],
-    };
-  }
-
-  /** A level of a unit, or the unit itself when no level is given. */
-  #level(
-    candidate: ResolvedUnit,
-    outline: readonly OutlineEntry[],
-    index: number | undefined,
-  ): ResolvedUnit {
-    return index === undefined ? candidate : this.#subdivision(candidate, outline, index);
-  }
-
-  #subdivision(
-    { matchedBy, unit }: ResolvedUnit,
-    outline: readonly OutlineEntry[],
-    index: number,
-  ): ResolvedUnit {
-    const [path, heading] = outline[index] as OutlineEntry;
-    const key = subdivisionKeys(unit.key, outline)[index] as string;
-    return {
-      matchedBy,
-      unit,
-      subdivision: { index, key, label: formatPath(path), path, ...(heading && { heading }) },
-    };
-  }
-
-  #ambiguousPath(
-    found: readonly ResolvedUnit[],
-    labels: readonly string[],
-    citation: string,
-  ): string {
-    const units = new Set(found.map(({ unit }) => unit));
-    const label = formatPath(labels);
-    if (units.size === 1) return guidance.ambiguousSubdivision(citation, label, found.length);
-    return guidance.ambiguousSection(
-      citation + label,
-      found.map(({ subdivision, unit }) => ({
-        heading: subdivision?.heading ?? unit.heading,
-        key: subdivision?.key ?? unit.key,
-      })),
-    );
-  }
-
-  /** Answer for units with the path a citation gave, which is often empty. */
-  #select(units: readonly ResolvedUnit[], path: readonly string[], citation: string): Resolution {
-    if (path.length === 0) return this.#units(units, citation);
-    return this.#path(units, path, citation, (outline) => matchPath(outline, path));
   }
 
   /* --------------------------------- Sections ---------------------------------- */
@@ -615,7 +305,7 @@ class Resolver {
           const units = this.#sectionUnits(named.length > 0 ? named : table.enclosing(number));
           yield single(
             units.length > 0
-              ? this.#select(units, path, formatSection(title, number))
+              ? select(this.#lookup, units, path, formatSection(title, number))
               : this.#noSuchSection(title, number, table, plural),
           );
           continue;
@@ -701,7 +391,9 @@ class Resolver {
 
   #title(title: string): Resolution {
     const unit = this.#titleUnit(title);
-    return unit ? this.#units([{ unit, matchedBy: 'number' }], title) : this.#noSuchTitle(title);
+    return unit
+      ? answerUnits(this.#lookup, [{ unit, matchedBy: 'number' }], title)
+      : this.#noSuchTitle(title);
   }
 
   #chapter({
@@ -721,7 +413,8 @@ class Resolver {
       units = units.flatMap((unit) => this.#partsOf(unit, part));
     }
     if (units.length === 0) return this.#notFound(guidance.noSuchUnit(holder.key));
-    return this.#units(
+    return answerUnits(
+      this.#lookup,
       units.map((unit) => ({ unit, matchedBy: 'number' })),
       formatChapter(title, chapter, below),
     );
@@ -751,7 +444,7 @@ class Resolver {
     const root = this.#titleUnit(title);
     if (!root) return this.#noSuchAppendix(title, section ?? item?.toString());
     if (item === undefined && section === undefined) {
-      return this.#units([{ unit: root, matchedBy: 'number' }], formatCode(title));
+      return answerUnits(this.#lookup, [{ unit: root, matchedBy: 'number' }], formatCode(title));
     }
     if (title === '5a') {
       const acts = TITLE_5_ACTS.filter(
@@ -769,12 +462,14 @@ class Resolver {
     const act = item === undefined ? undefined : acts[item - 1];
     if (item !== undefined && !act) return nowhere;
     if (section === undefined) {
-      return act ? this.#units([{ unit: act, matchedBy: 'number' }], act.key) : nowhere;
+      return act
+        ? answerUnits(this.#lookup, [{ unit: act, matchedBy: 'number' }], act.key)
+        : nowhere;
     }
     const units = (act ? [act] : acts).flatMap(({ id }) => this.#actSections(id, section));
     if (units.length > 0) {
       const name = `${formatCode(title)}${item === undefined ? '' : ` ${item}`} \u{a7} ${section}`;
-      return this.#select(units, path, name);
+      return select(this.#lookup, units, path, name);
     }
     return act ? this.#notFound(guidance.noSuchUnit(act.key)) : nowhere;
   }
@@ -789,10 +484,11 @@ class Resolver {
     if (!root) return this.#noSuchAppendix(title);
     const [act] = this.#lookup.unitsByIdentifier(`${root.key}/pl/${law.replace('-', '/')}`);
     if (!act) return this.#notFound(guidance.noSuchUnit(root.key));
-    if (section === undefined) return this.#units([{ unit: act, matchedBy: 'number' }], act.key);
+    if (section === undefined)
+      return answerUnits(this.#lookup, [{ unit: act, matchedBy: 'number' }], act.key);
     const units = this.#actSections(act.id, section);
     if (units.length === 0) return this.#notFound(guidance.noSuchUnit(act.key));
-    return this.#select(units, path, units[0]?.unit.citation ?? act.key);
+    return select(this.#lookup, units, path, units[0]?.unit.citation ?? act.key);
   }
 
   /** Sections of an appendix act with this number. A placeholder there has only its printed number. */
@@ -823,7 +519,7 @@ class Resolver {
     if (units.length === 0) return this.#notFound(guidance.noSuchUnit('/us/usc/t5a'));
     const [found] = units;
     if (!section || !found) {
-      return this.#units(units, `Reorganization Plan No. ${number} of ${year}`);
+      return answerUnits(this.#lookup, units, `Reorganization Plan No. ${number} of ${year}`);
     }
     const { number: sectionNumber, path } = section;
     const text = this.#lookup.text(found.unit.id);
@@ -866,7 +562,7 @@ class Resolver {
       .filter((unit) => this.#ruleSet(unit) === set)
       .map((unit): ResolvedUnit => ({ unit, matchedBy: 'number' }));
     if (units.length === 0) return this.#notFound(guidance.noSuchUnit(root?.key));
-    return this.#select(units, path, formatRule(set, rule));
+    return select(this.#lookup, units, path, formatRule(set, rule));
   }
 
   #ruleSet(unit: CitationUnit): RuleSet | undefined {
@@ -881,7 +577,7 @@ class Resolver {
   /** Resolves a key, an OLRC identifier, or either one with a subdivision path after it. */
   #key(key: string): Resolution {
     const exact = this.#unitsAt(key);
-    if (exact.length > 0) return this.#units(exact, key);
+    if (exact.length > 0) return answerUnits(this.#lookup, exact, key);
 
     const section = /^\/us\/usc\/t(\d{1,3}a?)\/s([^/~]{1,80})(?:\/(.*))?$/is.exec(key);
     if (section && isSectionNumber(section[2] ?? '')) {
@@ -919,7 +615,7 @@ class Resolver {
   }
 
   #keyPath(units: readonly ResolvedUnit[], path: string, citation: string): Resolution {
-    if (path === '') return this.#units(units, citation);
+    if (path === '') return answerUnits(this.#lookup, units, citation);
     const labels = path.split('/').map((segment) => segment.replace(/~\d{1,3}$/, ''));
     // `~n` that picks nothing is a key from another release point. It must not lead elsewhere.
     const selectable = units.filter(({ unit }) =>
@@ -929,18 +625,14 @@ class Resolver {
       const parent = units[0] && this.#parent(units[0].unit);
       return this.#notFound(guidance.noSuchUnit(parent?.key));
     }
-    return this.#path(
+    return answerPath(
+      this.#lookup,
       selectable,
       labels,
       citation,
       (outline) => matchKeyPath(outline, path) as PathMatch,
     );
   }
-}
-
-/** `(c)(3)`, or the citation of a whole unit. */
-function nameOf({ subdivision, unit }: ResolvedUnit): string {
-  return subdivision?.label ?? unit.citation ?? unit.key;
 }
 
 /**
@@ -962,8 +654,9 @@ function formatItems(title: string, items: readonly SectionItem[], plural: boole
 }
 
 /**
- * Citations that stand for the rest of one, with what was set aside from it. Words and the edition go
- * with each of them. A closing `note` or `et seq.` is about the last provision of the whole citation.
+ * Citations that stand for the rest of one, with what was set aside from it. Words and the edition
+ * go with each of them. A closing `note` or `et seq.` is about the last provision of the whole
+ * citation.
  */
 function close(
   citations: readonly string[],
@@ -989,9 +682,9 @@ export interface ResolvedBatch {
 const MAX_RESULTS = 200;
 
 /**
- * Answers citations in order until `maxUnits` provisions are taken, or 200 citations answered. An ambiguous citation is never
- * split: when it does not fit it is left whole for the next call, unless it comes first, in which
- * case it is answered whole so that every call makes progress.
+ * Answers citations in order until `maxUnits` provisions are taken, or 200 citations answered. An
+ * ambiguous citation is never split: when it does not fit it is left whole for the next call,
+ * unless it comes first, in which case it is answered whole so that every call makes progress.
  */
 export function resolveCitations(
   citations: readonly string[],

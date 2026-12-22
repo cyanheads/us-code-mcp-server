@@ -6,10 +6,8 @@
 
 import { z } from '@cyanheads/mcp-ts-core';
 import { notFound } from '@cyanheads/mcp-ts-core/errors';
-import {
-  type ResolvedCitation,
-  resolveCitations,
-} from '../../../services/us-code/citation/resolve-citation.js';
+import { resolveCitations } from '../../../services/us-code/citation/resolve-citation.js';
+import type { ResolvedCitation } from '../../../services/us-code/citation/resolved-citation.js';
 import type { UnitScope } from '../../../services/us-code/types.js';
 import type { UsCodeIndex } from '../../../services/us-code/us-code-index.js';
 import { nameUnit } from './unit-summary.js';

@@ -7,6 +7,7 @@
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { escapeMarkdownInline, markdownLink } from '@cyanheads/mcp-ts-core/utils';
+import type { CitationUnit } from '../../../services/us-code/citation/citation-lookup.js';
 import {
   formatLaw,
   formatPath,
@@ -19,11 +20,8 @@ import {
   parseLawCitation,
 } from '../../../services/us-code/citation/parse-law-citation.js';
 import type { ParsedCitation } from '../../../services/us-code/citation/parsed-citation.js';
-import {
-  type CitationUnit,
-  type ResolvedUnit,
-  resolveCitations,
-} from '../../../services/us-code/citation/resolve-citation.js';
+import { resolveCitations } from '../../../services/us-code/citation/resolve-citation.js';
+import type { ResolvedUnit } from '../../../services/us-code/citation/resolved-citation.js';
 import { listSetAside } from '../../../services/us-code/citation/set-aside.js';
 import { getIndexManager } from '../../../services/us-code/index-manager.js';
 import type {

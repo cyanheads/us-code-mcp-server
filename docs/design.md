@@ -810,7 +810,7 @@ The download takes from 3 seconds to a few minutes with the connection, the buil
 | `uslm/render-text.ts`, `uslm/render-table.ts`, `uslm/text-writer.ts`, `uslm/unit-heading.ts`, `uslm/source-credit.ts`, `uslm/notes.ts` | Trees to text, outline, headings, credits, and notes |
 | `uslm/text-citations.ts`, `uslm/law-names.ts`, `uslm/law-links.ts` | Citations, names of laws, and provisions of laws read from wording |
 | `citation/parse-citation.ts`, `citation/set-aside.ts`, `citation/parse-chapter.ts`, `citation/parse-plan-citation.ts`, `citation/parse-habeas-rule.ts`, `citation/parse-rule-citation.ts`, `citation/parse-code-url.ts`, `citation/parse-law-citation.ts` | Input to a parsed citation. They share `citation-grammar.ts`, `normalize-citation.ts`, `scanner.ts`, `label-run.ts`, and `court-rules.ts` |
-| `citation/resolve-citation.ts`, `citation/section-table.ts`, `citation/section-number.ts`, `citation/subdivision.ts`, `citation/printed-labels.ts`, `citation/plan-section.ts`, `citation/guidance.ts` | Parsed citation to units, and what to do when there are none |
+| `citation/resolve-citation.ts`, `citation/select-provision.ts`, `citation/section-table.ts`, `citation/section-number.ts`, `citation/subdivision.ts`, `citation/printed-labels.ts`, `citation/plan-section.ts`, `citation/guidance.ts` | Parsed citation to units, and what to do when there are none. `citation-lookup.ts` declares what they read, `resolved-citation.ts` what they answer |
 | `citation/format-citation.ts`, `citation/source-url.ts`, `citation/unit-address.ts` | Unit to its citation and page |
 | `search-query.ts`, `word-list.ts` | Query translation, and the words a prefix is looked up in |
 | `search-snippet.ts` | The words shown with a hit |

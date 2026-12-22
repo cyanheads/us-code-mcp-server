@@ -7,11 +7,11 @@
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { escapeMarkdownInline, markdownLink } from '@cyanheads/mcp-ts-core/utils';
-import {
-  type CitationOutcome,
-  type ResolvedUnit,
-  resolveCitations,
-} from '../../../services/us-code/citation/resolve-citation.js';
+import { resolveCitations } from '../../../services/us-code/citation/resolve-citation.js';
+import type {
+  CitationOutcome,
+  ResolvedUnit,
+} from '../../../services/us-code/citation/resolved-citation.js';
 import { getIndexManager } from '../../../services/us-code/index-manager.js';
 import type { FootnoteInfo, NoteInfo } from '../../../services/us-code/types.js';
 import type { UsCodeIndex } from '../../../services/us-code/us-code-index.js';

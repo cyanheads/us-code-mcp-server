@@ -5,12 +5,12 @@
  */
 
 import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite';
-import { formatLaw, formatPath, formatSection } from './citation/format-citation.js';
 import type {
   CitationLookup,
   CitationUnit,
   PlaceholderTarget,
-} from './citation/resolve-citation.js';
+} from './citation/citation-lookup.js';
+import { formatLaw, formatPath, formatSection } from './citation/format-citation.js';
 import { isSectionNumber, sortKey } from './citation/section-number.js';
 import type { SectionRecord } from './citation/section-table.js';
 import { sourceUrl } from './citation/source-url.js';

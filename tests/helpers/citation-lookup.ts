@@ -4,8 +4,8 @@
  * @module tests/helpers/citation-lookup
  */
 
+import type { CitationLookup, CitationUnit } from '@/services/us-code/citation/citation-lookup.js';
 import { formatCitation } from '@/services/us-code/citation/format-citation.js';
-import type { CitationLookup, CitationUnit } from '@/services/us-code/citation/resolve-citation.js';
 import { sectionNumbers, sortKey } from '@/services/us-code/citation/section-number.js';
 import type { SectionRecord } from '@/services/us-code/citation/section-table.js';
 import { sourceUrlPath } from '@/services/us-code/citation/source-url.js';
