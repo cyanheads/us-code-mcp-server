@@ -4,6 +4,8 @@
  * @module services/us-code/citation/normalize-citation
  */
 
+import { composeText } from '../compose-text.js';
+
 const DASHES = /[-\u{2010}-\u{2015}\u{2212}]/gu;
 const QUOTATION_MARKS = /["'`\u{2018}-\u{201f}]/gu;
 /** U+200B is not white space to JavaScript, and separates words all the same. */
@@ -43,7 +45,7 @@ export function openingOfLast(text: string): number | undefined {
  * treat a closing period as optional.
  */
 export function normalizeCitation(input: string): string {
-  const text = foldDashes(input.normalize('NFC'))
+  const text = foldDashes(composeText(input))
     .replace(QUOTATION_MARKS, '')
     .replace(SPACES, ' ')
     .replace(/ ?\u{2013} ?/gu, '\u{2013}');

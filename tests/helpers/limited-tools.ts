@@ -16,7 +16,7 @@ export const LIMITED_TOOLS = [
   {
     name: 'uscode_search_sections',
     tool: searchSectionsTool,
-    cap: 1500,
+    cap: 500,
     input: { query: 'rights' },
   },
   {

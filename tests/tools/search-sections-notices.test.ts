@@ -210,7 +210,7 @@ describe('an answer without rows', () => {
       [
         'beside a reduced limit',
         { query: 'zyzzyva', limit: 2000 },
-        `limit 2000 was reduced to 1500, the most one call returns. ${NOTHING}`,
+        `limit 2000 was reduced to 500, the most one call returns. ${NOTHING}`,
       ],
       [
         'beside what the query reads as',

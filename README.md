@@ -142,7 +142,7 @@ A number that Congress used twice returns both sections, each with its own key:
 
 - `in` is `text` (headings and statutory text, without repealed and other placeholders), `notes` (amendment history, effective dates, earlier wording, uncodified provisions), or `names` (names of laws). Every answer counts the `matches` in all three
 - All words must appear. `OR`, `"phrases"`, `-word` or `NOT`, and a trailing `*` on three or more letters are supported. `within` scopes to a title or chapter, and `note_topics` narrows a notes search
-- 10 hits by default and up to 1,500, continued with `offset`. A `names` hit carries the `law` that OLRC credits, which `uscode_find_references` takes. For an old act named later that is the naming law (the Sherman Act gives Pub. L. 94–435), and acronyms that OLRC does not print as names, such as `HIPAA`, are not there
+- 10 hits by default and up to 500, continued with `offset`. A `names` hit carries the `law` that OLRC credits, which `uscode_find_references` takes. For an old act named later that is the naming law (the Sherman Act gives Pub. L. 94–435), and acronyms that OLRC does not print as names, such as `HIPAA`, are not there
 
 ---
 
@@ -222,7 +222,7 @@ Every variable is optional.
 
 | Variable | Description | Default |
 |:---|:---|:---|
-| `USCODE_INDEX_DIR` | Directory of the index. Processes may share it. Use a local disk. | user cache directory |
+| `USCODE_INDEX_DIR` | Directory of the index. Processes may share it. Use a local disk, and let no other user write there. | user cache directory |
 | `USCODE_REFRESH_HOURS` | Whole hours between checks for a new release point, 0 to 8760. `0` builds a missing index and never checks again. | `24` |
 | `USCODE_CLAMP_LIMITS` | `false` rejects a `limit` above a tool's cap instead of reducing it. | `true` |
 | `MCP_TRANSPORT_TYPE` | Transport: `stdio` or `http`. | `stdio` |

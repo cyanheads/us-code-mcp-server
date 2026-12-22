@@ -15,6 +15,11 @@ const CLOSING_WORDS =
   /,? (?:(?<sequel>et\.? seqq?|ff)|(?<remark>as amended|as added|et al)|\(?n(?:otes?|t)\.?\)?)$/i;
 /** Longer than any of the closing words. */
 const CLOSING_LENGTH = 14;
+/**
+ * Most characters set aside from one citation. Every provision of a list is answered with them, and
+ * no edition or name of an act is this long.
+ */
+const MAX_LENGTH = 300;
 
 /** A year from 1925 to 2099, or a word that only an edition has. */
 const EDITION = /(?<!\d)(?:19(?:2[5-9]|[3-9]\d)|20\d\d)(?!\d)|\bed\.|\bsupp\. ?[0-9ivx]|\bwest/i;
@@ -95,12 +100,16 @@ export function splitSetAside(text: string, takesNames: boolean): Split {
   let ff = false;
   let note = false;
   const words: string[] = [];
+  let room = MAX_LENGTH;
   for (;;) {
     const closing = CLOSING_WORDS.exec(body.slice(-CLOSING_LENGTH));
     const { remark, sequel } = closing?.groups ?? {};
     if (closing && (takesNames || !remark)) {
-      if (remark) words.push(remark);
-      else if (sequel) {
+      if (remark) {
+        room -= remark.length;
+        if (room < 0) break;
+        words.push(remark);
+      } else if (sequel) {
         etSeq = true;
         ff = sequel.toLowerCase() === 'ff';
       } else note = true;
@@ -110,6 +119,8 @@ export function splitSetAside(text: string, takesNames: boolean): Split {
     const open = openingOfLast(body);
     if (!open || body.charAt(open - 1) !== ' ') break;
     const parenthesis = body.slice(open);
+    room -= parenthesis.length;
+    if (room < 0) break;
     const inner = parenthesis.slice(1, -1);
     if (namesAnother(inner)) break;
     if (EDITION.test(inner) && !CITES_SECTION.test(inner)) {

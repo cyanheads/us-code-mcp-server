@@ -513,7 +513,8 @@ export const getSectionTool = tool('uscode_get_section', {
       'auto: text inline up to 40,000 characters per provision, an outline above that. outline: structure, status, and the number of notes, for checking that citations exist. full: the whole text and every selected note whatever the size, one provision per call.',
     ),
     notes: z
-      .array(z.string().describe('"all", a topic in any case, or a number'))
+      .array(z.string().max(200).describe('"all", a topic in any case, or a number'))
+      .max(100)
       .default([])
       .describe(
         'Notes to return in full: "all", note numbers from a previous answer, or topics such as amendments, effectiveDate, effectiveDateOfAmendment, shortTitleOfAmendment, codification, priorProvisions, or miscellaneous. An effective date can be under either of its two topics. Omitted, notes are only listed, and with detail outline only counted.',

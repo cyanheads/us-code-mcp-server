@@ -148,7 +148,8 @@ function stretch({ head, repeated, tail }: Stretchable, length: number): string 
   return head + repeated.repeat(Math.ceil(length / repeated.length)) + tail;
 }
 
-const SHORT = 250;
+/** Longer than what is set aside from a citation at most, after which it is read another way. */
+const SHORT = 500;
 const GROWTH = 4;
 
 /** Four times the length may take four times the work, with some room, and not sixteen times. */

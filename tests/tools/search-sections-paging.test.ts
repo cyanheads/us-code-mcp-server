@@ -1,6 +1,6 @@
 /**
  * @fileoverview Tests for `limit` and `offset` of `uscode_search_sections`: full and short pages of
- * each corpus, the cap of 1,500 rows, and a walk from page to page.
+ * each corpus, the cap of 500 rows, and a walk from page to page.
  * @module tests/tools/search-sections-paging.test
  */
 
@@ -21,7 +21,7 @@ import { fail } from '../helpers/tool-calls.js';
 import { packFixtures, packTitles } from '../helpers/uslm-index.js';
 import { writeSection } from '../helpers/written-sections.js';
 
-const CAP = 1500;
+const CAP = 500;
 /** Two more rows than one page can hold. */
 const ROWS = CAP + 2;
 
@@ -130,7 +130,7 @@ describe('a page', () => {
   });
 });
 
-describe('the cap of 1,500 rows', () => {
+describe('the cap of 500 rows', () => {
   it('is a page like any other when it is asked for', async () => {
     const { data, text } = await rowans({ limit: CAP });
     expect(data.hits).toHaveLength(CAP);
@@ -138,7 +138,7 @@ describe('the cap of 1,500 rows', () => {
     expect(data.nextOffset).toBe(CAP);
     expect(data.notice).toBeUndefined();
     expect(text.match(/^### /gm)).toHaveLength(CAP);
-    expect(text).toContain('\nNext page: offset 1500\n');
+    expect(text).toContain('\nNext page: offset 500\n');
   });
 
   it('is what a larger limit gives, with a notice', async () => {
@@ -146,7 +146,7 @@ describe('the cap of 1,500 rows', () => {
     expect(data.hits).toHaveLength(CAP);
     expect(data.nextOffset).toBe(CAP);
     expect(data.notice).toBe(
-      'limit 1501 was reduced to 1500, the most one call returns. Continue with offset 1500.',
+      'limit 501 was reduced to 500, the most one call returns. Continue with offset 500.',
     );
   });
 
@@ -157,9 +157,9 @@ describe('the cap of 1,500 rows', () => {
   });
 
   it('leaves the rest to a next page, without a gap or a repeat', async () => {
-    const reduced = 'limit 100000000000000000000 was reduced to 1500, the most one call returns.';
+    const reduced = 'limit 100000000000000000000 was reduced to 500, the most one call returns.';
     const first = await rowans({ limit: 1e20 });
-    expect(first.data.notice).toBe(`${reduced} Continue with offset 1500.`);
+    expect(first.data.notice).toBe(`${reduced} Continue with offset 500.`);
     const second = await rowans({ limit: 1e20, offset: first.data.nextOffset ?? 0 });
     expect(second.data.notice).toBe(reduced);
     expect(second.data.nextOffset).toBeUndefined();

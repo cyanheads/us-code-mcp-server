@@ -1,6 +1,6 @@
 # us-code-mcp-server - Directory Structure
 
-Generated on: 2026-12-22 19:18:57
+Generated on: 2026-12-22 19:56:49
 
 ```text
 us-code-mcp-server/
@@ -195,6 +195,7 @@ us-code-mcp-server/
 │   │       │   ├── uslm-node.ts
 │   │       │   └── uslm-reader.ts
 │   │       ├── build-in-worker.ts
+│   │       ├── compose-text.ts
 │   │       ├── index-build.worker.ts
 │   │       ├── index-builder.ts
 │   │       ├── index-directory.ts
@@ -311,6 +312,7 @@ us-code-mcp-server/
 │   │       │   ├── unit-heading.test.ts
 │   │       │   └── uslm-reader.test.ts
 │   │       ├── build-in-worker.test.ts
+│   │       ├── compose-text.test.ts
 │   │       ├── index-builder.test.ts
 │   │       ├── index-directory.test.ts
 │   │       ├── index-manager.test.ts

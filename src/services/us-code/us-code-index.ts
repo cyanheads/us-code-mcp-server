@@ -860,8 +860,9 @@ function printedLaw(law: string): string {
 function topicCondition(topics: readonly string[] | undefined): Condition {
   if (!topics?.length) return EVERYTHING;
   return {
-    sql: ` AND lower(n.topic) IN (${topics.map(() => '?').join(', ')})`,
-    values: topics.map((topic) => topic.toLowerCase()),
+    // One parameter, so that lists of every length share a statement.
+    sql: ' AND lower(n.topic) IN (SELECT value FROM json_each(?))',
+    values: [JSON.stringify(topics.map((topic) => topic.toLowerCase()))],
   };
 }
 

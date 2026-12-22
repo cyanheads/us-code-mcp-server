@@ -32,7 +32,8 @@ import {
 } from '../shared/unit-summary.js';
 
 const DEFAULT_ROWS = 10;
-const MAX_ROWS = 1500;
+/** Marking the matches in long texts is most of what a large page costs, on the main thread. */
+const MAX_ROWS = 500;
 
 const CORPORA = ['text', 'notes', 'names'] as const satisfies readonly SearchCorpus[];
 
@@ -201,7 +202,7 @@ export const searchSectionsTool = tool('uscode_search_sections', {
     {
       reason: 'invalid_query',
       code: JsonRpcErrorCode.ValidationError,
-      when: 'No searchable word, a prefix under three characters, too many terms (over 50, or over 10 with a *), or over 100 words with those in phrases',
+      when: 'No searchable word, a prefix under three characters, too many terms (over 50, or over 10 with a *), or over 100 words with those in phrases and those a prefix stands for',
       recovery:
         'Give 1 to 50 words to match, at most 10 of them with a * after three or more letters, or call uscode_browse_titles to look through a title.',
       thrownBy: 'service',
@@ -218,7 +219,7 @@ export const searchSectionsTool = tool('uscode_search_sections', {
       reason: 'limit_too_large',
       code: JsonRpcErrorCode.ValidationError,
       when: 'Above the cap with clamping off',
-      recovery: 'Ask for 1500 rows or fewer and continue with offset.',
+      recovery: 'Ask for 500 rows or fewer and continue with offset.',
       thrownBy: 'service',
     },
     {

@@ -109,7 +109,7 @@ describe('a hit in the text', () => {
   });
 
   it('comes from every kind of live provision, and from no placeholder', async () => {
-    const { hits, matches } = await search({ query: COMMON, limit: 1500 });
+    const { hits, matches } = await search({ query: COMMON, limit: 500 });
     const places = hits.map(placeOf);
     expect(places).toHaveLength(matches.text);
     expect(places).toEqual(
@@ -316,7 +316,7 @@ describe('a snippet', () => {
     ['alternatives', 'zyzzyva OR equity', ['equity']],
     ['a prefix', 'telemarket*', ['telemarketing']],
   ])('marks %s', async (_, query, expected) => {
-    const { hits } = await search({ query, limit: 1500 });
+    const { hits } = await search({ query, limit: 500 });
     const marked = hits
       .flatMap(({ snippet }) => markedIn(snippet))
       .map((words) => words.toLowerCase());
@@ -326,7 +326,7 @@ describe('a snippet', () => {
   it.each(['text', 'notes'] as const)(
     'in %s is up to 32 words of the source, unchanged',
     async (corpus) => {
-      const { hits } = await search({ query: COMMON, in: corpus, limit: 1500 });
+      const { hits } = await search({ query: COMMON, in: corpus, limit: 500 });
       expect(hits.length).toBeGreaterThan(30);
       for (const hit of hits) {
         const words = wordsOfSnippet(hit.snippet ?? '');
@@ -362,7 +362,7 @@ describe('a value of a hit as input', () => {
   /** Every place where the cut titles have words, a note, or the name of a law. */
   async function everyHit(): Promise<Hit[]> {
     const pages = await Promise.all(
-      CORPORA.map((corpus) => search({ query: COMMON, in: corpus, limit: 1500 })),
+      CORPORA.map((corpus) => search({ query: COMMON, in: corpus, limit: 500 })),
     );
     return pages.flatMap(({ hits }) => hits);
   }
@@ -399,12 +399,12 @@ describe('a value of a hit as input', () => {
   it.each(CORPORA)(
     'finds the hits of its unit again in %s, for a key in within',
     async (corpus) => {
-      const { hits } = await search({ query: COMMON, in: corpus, limit: 1500 });
+      const { hits } = await search({ query: COMMON, in: corpus, limit: 500 });
       const divided = ['appendix', 'chapter', 'courtRules', 'title'];
       const undivided = hits.filter(({ kind }) => !divided.includes(kind));
       expect(undivided.length).toBeGreaterThan(5);
       for (const key of new Set(undivided.map((hit) => hit.key))) {
-        const again = await search({ query: COMMON, in: corpus, within: key, limit: 1500 });
+        const again = await search({ query: COMMON, in: corpus, within: key, limit: 500 });
         expect(sorted(again.hits.map(placeOf))).toEqual(
           sorted(hits.filter((hit) => hit.key === key).map(placeOf)),
         );
@@ -477,9 +477,9 @@ describe('the query', () => {
     ['a minus', 'civil -rights'],
     ['an upper-case NOT', 'civil NOT rights'],
   ])('leaves out what holds a word behind %s', async (_, query) => {
-    const all = await search({ query: 'civil', limit: 1500 });
-    const both = await search({ query: 'civil rights', limit: 1500 });
-    const { hits, totalCount } = await search({ query, limit: 1500 });
+    const all = await search({ query: 'civil', limit: 500 });
+    const both = await search({ query: 'civil rights', limit: 500 });
+    const { hits, totalCount } = await search({ query, limit: 500 });
     const excluded = new Set(both.hits.map(placeOf));
     expect(excluded).toContain('/us/usc/t42/s1983');
     expect(sorted(hits.map(placeOf))).toEqual(

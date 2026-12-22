@@ -30,7 +30,7 @@ const TITLES =
   '1 2 3 5 5a 7 8 10 11 11a 15 16 18 18a 21 25 26 28 28a 29 37 42 47 48 50 50a 54'.split(' ');
 
 async function placesOf(input: SearchInput): Promise<string[]> {
-  const { hits, nextOffset, totalCount } = await search({ limit: 1500, ...input });
+  const { hits, nextOffset, totalCount } = await search({ limit: 500, ...input });
   expect(nextOffset).toBeUndefined();
   expect(totalCount).toBe(hits.length);
   return hits.map(placeOf).toSorted();
@@ -206,7 +206,7 @@ describe('note_topics', () => {
   });
 
   it('matches a topic as a whole', async () => {
-    const effective = { query: 'effective', in: 'notes', limit: 1500 } as const;
+    const effective = { query: 'effective', in: 'notes', limit: 500 } as const;
     const topicsOf = async (note_topics: string[]) => {
       const { hits } = await search({ ...effective, note_topics });
       return [...new Set(hits.map(({ note }) => note?.topic))];
@@ -261,7 +261,7 @@ describe('matches', () => {
   ])('of %s within %s are what each corpus returns', async (query, within, expected) => {
     for (const corpus of CORPORA) {
       const scope = within === undefined ? {} : { within };
-      const found = await search({ query, in: corpus, limit: 1500, ...scope });
+      const found = await search({ query, in: corpus, limit: 500, ...scope });
       expect(found.matches).toEqual(expected);
       expect(found.totalCount).toBe(expected[corpus]);
       expect(found.hits).toHaveLength(expected[corpus]);
@@ -282,7 +282,7 @@ describe('matches', () => {
   });
 
   it('count notes of every topic, whichever are asked for', async () => {
-    const every = await search({ query: 'section', in: 'notes', limit: 1500 });
+    const every = await search({ query: 'section', in: 'notes', limit: 500 });
     const topics = [...new Set(every.hits.map(({ note }) => note?.topic ?? ''))];
     expect(topics.length).toBeGreaterThan(8);
     let sum = 0;
@@ -291,7 +291,7 @@ describe('matches', () => {
         query: 'section',
         in: 'notes',
         note_topics: [topic],
-        limit: 1500,
+        limit: 500,
       });
       expect(matches).toEqual(every.matches);
       expect(totalCount).toBe(hits.length);

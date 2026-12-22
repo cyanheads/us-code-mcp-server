@@ -5,10 +5,11 @@
  */
 
 import type { z } from '@cyanheads/mcp-ts-core';
+import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { describe, expect, it } from 'vitest';
 import { getSectionTool } from '@/mcp-server/tools/definitions/get-section.tool.js';
 import { serveIndex } from '../helpers/served-index.js';
-import { call, type Data } from '../helpers/tool-calls.js';
+import { call, type Data, fail } from '../helpers/tool-calls.js';
 import { packTitles } from '../helpers/uslm-index.js';
 import { note, type WrittenSection, wordsOf, writeSection } from '../helpers/written-sections.js';
 
@@ -289,6 +290,17 @@ describe('detail full', () => {
     expect(wordsIn(results)).toEqual(
       [1, 2, 3, 60, 61, 5].map((number) => `Words of section ${number}.`),
     );
+  });
+});
+
+describe('the values of notes', () => {
+  it.each([
+    ['101 of them', Array(101).fill('amendments'), 'notes: Too big: expected array to have <=100'],
+    ['one of 201 characters', ['a'.repeat(201)], 'notes.0: Too big: expected string to have <=200'],
+  ])('are refused with %s', async (_, notes, message) => {
+    const refusal = await fail(getSectionTool, { citations: ['12 U.S.C. § 1'], notes });
+    expect(refusal.code).toBe(JsonRpcErrorCode.InvalidParams);
+    expect(refusal.message).toContain(message);
   });
 });
 

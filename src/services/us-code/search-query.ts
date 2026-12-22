@@ -5,6 +5,7 @@
  */
 
 import { validationError } from '@cyanheads/mcp-ts-core/errors';
+import { composeText } from './compose-text.js';
 import type { WordList } from './word-list.js';
 
 /** A query ready for `MATCH`. */
@@ -40,12 +41,15 @@ const PIECE = /(-?)(?:"([^"]*)"(\*?)|([^\s"]+)|")/gu;
 
 /**
  * Most different terms in a query, and most of them with a `*`. A search answers on the main thread,
- * and FTS5 weighs every hit against every term: 50 common words joined with OR take 2 to 3 s of CPU
+ * and FTS5 weighs every hit against every term: 50 common words joined with OR take 2 to 4 s of CPU
  * on the whole Code, 4,000 take 45.
  */
 const MAX_TERMS = 50;
 const MAX_PREFIXES = 10;
-/** Most words in all terms together. A phrase of 600 common words takes 6 s, one of 4,000 takes 80. */
+/**
+ * Most words in all terms together. A phrase of 600 common words takes 6 s, one of 4,000 takes 80.
+ * A prefix counts as the words it is written out as: `dis*` alone is 111.
+ */
 const MAX_WORDS = 100;
 /** Fewest characters in front of a `*`. Shorter ones match most of the Code. */
 const MIN_PREFIX_LENGTH = 3;
@@ -56,8 +60,7 @@ function toTerm(text: string, isPrefix: boolean): Term | undefined {
 }
 
 function readPieces(query: string): Piece[] {
-  const text = query
-    .normalize('NFC')
+  const text = composeText(query)
     .replace(DOUBLE_QUOTES, '"')
     .replace(LEADING_LONG_DASH, ' ')
     .replace(DASHES, '-');
@@ -126,14 +129,22 @@ function splitLast(words: string): readonly [lead: string, last: string] {
   return [words.slice(0, at), words.slice(at)];
 }
 
+const countWords = ({ words }: Term): number => words.split(' ').length;
+
 /** A prefix becomes the terms that find the words it starts, since the search indexes hold stems. */
-function toFts({ isPrefix, words }: Term, list: WordList): string {
-  if (!isPrefix) return `"${words}"`;
+function expand({ isPrefix, words }: Term, list: WordList): readonly string[] {
+  if (!isPrefix) return [`"${words}"`];
   const [lead, last] = splitLast(words);
-  const found = list.termsForPrefix(last);
+  return list
+    .termsForPrefix(last)
+    .map((term) => `"${lead}${term.word}"${term.isPrefix ? '*' : ''}`);
+}
+
+/** The expression for a term, from what it was expanded to. */
+function toFts({ isPrefix, words }: Term, expanded: readonly string[]): string {
+  if (!isPrefix) return `"${words}"`;
   // The way to say "nothing" in FTS5.
-  if (found.length === 0) return `("${words}" NOT "${words}")`;
-  return `(${found.map((term) => `"${lead}${term.word}"${term.isPrefix ? '*' : ''}`).join(' OR ')})`;
+  return expanded.length === 0 ? `("${words}" NOT "${words}")` : `(${expanded.join(' OR ')})`;
 }
 
 /** A phrase and a quoted operator need their quotation marks to be read the same way again. */
@@ -143,17 +154,16 @@ function toText({ isPrefix, words }: Term): string {
 }
 
 /** Why a query cannot run as it is, in words for the caller. */
-function findProblem(required: readonly Term[], excluded: readonly Term[]): string | undefined {
-  if (required.length === 0) {
-    return excluded.length > 0
+function findProblem(terms: readonly Term[], hasRequired: boolean): string | undefined {
+  if (!hasRequired) {
+    return terms.length > 0
       ? 'The query only excludes words, so there is nothing to look for.'
       : 'The query has no word to look for.';
   }
-  const terms = unique([...required, ...excluded]);
   if (terms.length > MAX_TERMS) {
     return `The query has ${terms.length} different terms, and one search takes at most ${MAX_TERMS}.`;
   }
-  const wordCount = terms.reduce((total, { words }) => total + words.split(' ').length, 0);
+  const wordCount = terms.reduce((total, term) => total + countWords(term), 0);
   if (wordCount > MAX_WORDS) {
     return `The query has ${wordCount} words, those in phrases included, and one search takes at most ${MAX_WORDS}. Quote a shorter part.`;
   }
@@ -178,18 +188,32 @@ function findProblem(required: readonly Term[], excluded: readonly Term[]): stri
  *
  * @param words the words of the index the query will run on.
  * @throws {McpError} `invalid_query` when nothing is left to look for, a prefix is too short, or there
- *   are too many terms.
+ *   are too many terms or words, those that prefixes stand for included.
  */
 export function translateQuery(query: string, words: WordList): SearchQuery {
   const { excluded, required } = group(readPieces(query));
-  const problem = findProblem(required.flat(), excluded);
-  if (problem !== undefined) throw validationError(problem, { reason: 'invalid_query' });
+  const terms = unique([...required.flat(), ...excluded]);
+  const refuse = (problem: string) => validationError(problem, { reason: 'invalid_query' });
+  const problem = findProblem(terms, required.length > 0);
+  if (problem !== undefined) throw refuse(problem);
+
+  const expanded = new Map(terms.map((term) => [sameTerm(term), expand(term, words)]));
+  const expandedOf = (term: Term) => expanded.get(sameTerm(term)) ?? [];
+  const wordCount = terms.reduce(
+    (total, term) => total + countWords(term) * expandedOf(term).length,
+    0,
+  );
+  if (wordCount > MAX_WORDS) {
+    throw refuse(
+      `The query has ${wordCount} words with those that its prefixes stand for, and one search takes at most ${MAX_WORDS}. Give more letters before the *.`,
+    );
+  }
 
   const distinct = [
     ...new Map(required.map((terms) => [terms.map(sameTerm).join('|'), terms])).values(),
   ];
-  const anyOf = (terms: readonly Term[]): string =>
-    terms.map((term) => toFts(term, words)).join(' OR ');
+  const anyOf = (alternatives: readonly Term[]): string =>
+    alternatives.map((term) => toFts(term, expandedOf(term))).join(' OR ');
   const wanted = distinct
     .map((terms) => (terms.length > 1 ? `(${anyOf(terms)})` : anyOf(terms)))
     .join(' AND ');

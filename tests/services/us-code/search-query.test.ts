@@ -373,4 +373,33 @@ describe('the number of terms', () => {
       }),
     );
   });
+
+  describe('with a prefix', () => {
+    // Sixteen words that start with "dis", each with a stem of its own.
+    const starts = [...'abcdefghijklmnop'].map((letter) => `dis${letter}ax`);
+    const listed = indexTexts({ all: starts.join(' '), one: 'the disaax' });
+    const others = (count: number) =>
+      Array.from({ length: count }, (_, at) => ` -other${at}`).join('');
+    const TOO_WIDE = (count: number) =>
+      expect.objectContaining({
+        message: `The query has ${count} words with those that its prefixes stand for, and one search takes at most 100. Give more letters before the *.`,
+        data: expect.objectContaining({ reason: 'invalid_query' }),
+      });
+
+    it('counts each word that the prefix stands for', () => {
+      expect(find(`dis* the${others(48)}`, listed)).toEqual(['one']);
+      const phrase = (words: number) => `"${'the '.repeat(words - 1)}dis*"`;
+      expect(() => translate(phrase(6), listed)).not.toThrow();
+      expect(() => translate(phrase(7), listed)).toThrowError(TOO_WIDE(112));
+      expect(() => translate(`${phrase(6)} one two three four five`, listed)).toThrowError(
+        TOO_WIDE(101),
+      );
+    });
+
+    it('counts one word where FTS5 finds the prefix by itself', () => {
+      const many = Array.from({ length: 200 }, (_, at) => `reg${at}`);
+      const search = indexTexts({ all: many.join(' ') });
+      expect(find('reg*', search)).toEqual(['all']);
+    });
+  });
 });

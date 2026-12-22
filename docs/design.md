@@ -80,7 +80,7 @@ export const ReleaseSchema = z.object({
 
 | Tool | Default | Cap | Full page on real data |
 |:--|:--|:--|:--|
-| `uscode_search_sections` | 10 | 1,500 | about 0.9 MB of JSON (606 bytes a row) |
+| `uscode_search_sections` | 10 | 500 | about 0.3 MB of JSON (606 bytes a row). Lower than the others because marking the matches in long texts takes seconds of CPU |
 | `uscode_find_references` | 25 | 1,500 | 1.13 MB for the most-cited recent law (753 bytes a row) |
 | `uscode_browse_titles` | 100 | 500 | 126 KB for the largest unit (2 U.S.C. chapter 4, 354 children) |
 
@@ -269,7 +269,7 @@ z.object({
 
 A trailing `*` needs three characters before it. The search indexes hold stems (`regul` for "regulation"), so a prefix is looked up in the `words` table: up to 20 stems, it becomes one word for each; above that, FTS5's own prefix match on the stems, or on each longer start where the prefix would be stemmed itself (`dis*` to `di`) or would reach a word that starts otherwise (`mai*` and "may", stored as `mai`). The result is the same set of texts as every word written out, and `con*` takes 0.1 s instead of 1 s.
 
-One search takes at most 50 different terms, 10 of them with a `*`, and 100 words with those in phrases counted. FTS5 weighs every hit against every term on the main thread: 50 common words joined with OR take 2 to 3 s of CPU, 4,000 take 45, and one phrase of 4,000 takes 80. Too many terms, too short a prefix, only exclusions, or no indexable character throw `invalid_query`, each with its own message.
+One search takes at most 50 different terms, 10 of them with a `*`, and 100 words, where those in phrases count and a prefix counts as the words it is written out as (111 for `dis*`, 1 for `con*`). FTS5 weighs every hit against every term on the main thread, and `highlight()` copies its result at each match: the most expensive searches these caps let through take 2 to 4 s of CPU, 4,000 words joined with OR take 45, and one phrase of 4,000 takes 80. Too many terms or words, too short a prefix, only exclusions, or no indexable character throw `invalid_query`, each with its own message.
 
 **Notices** (joined into one string):
 
@@ -290,9 +290,9 @@ One search takes at most 50 different terms, 10 of them with a `*`, and 100 word
 
 | reason | code | when | recovery |
 |:--|:--|:--|:--|
-| `invalid_query` | ValidationError | No searchable word, a prefix under three characters, too many terms (over 50, or over 10 with a `*`), or over 100 words with those in phrases | `Give 1 to 50 words to match, at most 10 of them with a * after three or more letters, or call uscode_browse_titles to look through a title.` |
+| `invalid_query` | ValidationError | No searchable word, a prefix under three characters, too many terms (over 50, or over 10 with a `*`), or over 100 words with those in phrases and those a prefix stands for | `Give 1 to 50 words to match, at most 10 of them with a * after three or more letters, or call uscode_browse_titles to look through a title.` |
 | `within_not_found` | NotFound | `within` names no unit | `Call uscode_browse_titles with no unit to list titles, then pass a key it returns as within.` |
-| `limit_too_large` | ValidationError | Above the cap with clamping off | `Ask for 1500 rows or fewer and continue with offset.` |
+| `limit_too_large` | ValidationError | Above the cap with clamping off | `Ask for 500 rows or fewer and continue with offset.` |
 
 Plus the two index errors.
 
@@ -373,7 +373,7 @@ Two pure modules plus a small reader interface, all under `src/services/us-code/
 
 ### Normalization
 
-1. NFC. Every space character (U+00A0, U+2000 to U+200B, U+202F) becomes one space.
+1. NFC, with at most 30 combining marks on one letter: putting them in order takes the square of their number, and no language writes more. Every space character (U+00A0, U+2000 to U+200B, U+202F) becomes one space.
 2. `-`, U+2010 to U+2015, and U+2212 become `–`, the form OLRC's identifiers use.
 3. Quotation marks are dropped. Trailing `,`, `;`, and sentence periods are dropped, and so are parentheses around a whole citation.
 4. Set aside, and reported in guidance: `et seq.` (also `ff.`), a trailing `note` (also `nt.`), and a trailing edition. An edition is a parenthetical after a space that holds a year from 1925 to 2099, `ed.`, `Supp.` with a number, or `West`, and cites no section: `(2018)`, `(2018 ed.)`, `(2018 & Supp. IV 2022)`, `(West 2020)`.
@@ -382,6 +382,8 @@ Two pure modules plus a small reader interface, all under `src/services/us-code/
 A parenthetical is a name when it holds a word of three letters or more that is no label and no connective. It is not one when it cites the Code or a regulation, speaks of a part of the provision (`subsection`, `paragraph`, `sentence`, `note`, `App.`) or of another time (`former`, `repealed`), or holds a label outside the citation of an act's section. A single word of up to seven letters has the shape of a label, so it counts only when it opens with a capital and belongs to no numbering: `(FOIA)` does, `(XIII)` and `(AAA)` do not. No label in OLRC's markup has that form.
 
 A parenthetical that can mean another provision is never set aside, as an edition or as a name, because the answer would then be the wrong provision under `found`. The citation is refused, and guidance quotes the parenthetical. That covers more of the citation (`(and 1983)`, `(through 1988)`: section numbers from 1925 to 2099 look like years), the provision's other address (`(now § 252)`, `(recodified at 1002)`, `(was 43)`), and the Internal Revenue Code of 1939, whose section numbers are not those of title 26. The Code of 1954 is the one that was renamed in 1986, so both of those years are title 26.
+
+At most 300 characters are set aside from one citation. Each provision of a list is answered with them, so a longer text would come back up to 200 times. A citation with more is refused.
 
 ### Precedence
 
@@ -814,6 +816,7 @@ The download takes from 3 seconds to a few minutes with the connection, the buil
 | `citation/parse-citation.ts`, `citation/set-aside.ts`, `citation/parse-chapter.ts`, `citation/parse-plan-citation.ts`, `citation/parse-habeas-rule.ts`, `citation/parse-rule-citation.ts`, `citation/parse-code-url.ts`, `citation/parse-law-citation.ts` | Input to a parsed citation. They share `citation-grammar.ts`, `normalize-citation.ts`, `scanner.ts`, `label-run.ts`, and `court-rules.ts` |
 | `citation/resolve-citation.ts`, `citation/select-provision.ts`, `citation/section-table.ts`, `citation/section-number.ts`, `citation/subdivision.ts`, `citation/printed-labels.ts`, `citation/plan-section.ts`, `citation/guidance.ts` | Parsed citation to units, and what to do when there are none. `citation-lookup.ts` declares what they read, `resolved-citation.ts` what they answer |
 | `citation/format-citation.ts`, `citation/source-url.ts`, `citation/unit-address.ts` | Unit to its citation and page |
+| `compose-text.ts` | NFC for the words of a caller, in time that grows with their length |
 | `search-query.ts`, `word-list.ts` | Query translation, and the words a prefix is looked up in |
 | `search-snippet.ts` | The words shown with a hit |
 | `types.ts` | Shared types |
@@ -830,7 +833,7 @@ Tools: `src/mcp-server/tools/shared/{limits,release,scope,unit-summary}.ts`, `sr
 
 | Env var | Default | Description |
 |:--|:--|:--|
-| `USCODE_INDEX_DIR` | Per platform, above | Where the index is kept. Processes may share one directory. Use a local disk |
+| `USCODE_INDEX_DIR` | Per platform, above | Where the index is kept. Processes may share one directory. Use a local disk, and let no other user write there: file names are predictable, and what is found in the directory is trusted |
 | `USCODE_REFRESH_HOURS` | `24` | Whole hours between checks for a new release point. `0` builds a missing index and never checks again |
 | `USCODE_CLAMP_LIMITS` | `true` | `false` rejects a `limit` above the cap instead of reducing it |
 

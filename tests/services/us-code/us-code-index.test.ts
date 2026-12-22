@@ -7,7 +7,7 @@
 import { copyFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { translateQuery } from '@/services/us-code/search-query.js';
 import type { SearchCorpus, SearchRequest, UnitScope } from '@/services/us-code/types.js';
 import { IndexFormatError, UsCodeIndex } from '@/services/us-code/us-code-index.js';
@@ -378,6 +378,21 @@ describe('search', () => {
   it('keeps to note topics, in any case', () => {
     expect(keys('lighthouse', { noteTopics: ['EFFECTIVEDATE'] }, 'notes')).toEqual(['10/s3']);
     expect(found.search('notes', request('lighthouse'), ALL)[0]?.note).toMatchObject({ number: 1 });
+  });
+
+  it('takes any number of topics with the statements it has', () => {
+    const search = (noteTopics: readonly string[]) => {
+      const wanted = request('lighthouse', { noteTopics });
+      return [found.searchCount('notes', wanted), found.search('notes', wanted, ALL).length];
+    };
+    search(['amendments']);
+    const prepare = vi.spyOn(DatabaseSync.prototype, 'prepare');
+    onTestFinished(() => prepare.mockRestore());
+    expect(search(['amendments', 'effectiveDate'])).toEqual([2, 2]);
+    expect(search(['codification', 'amendments', 'shortTitle'])).toEqual([1, 1]);
+    // More than SQLite takes as parameters of one statement.
+    expect(search([...Array(300_000).fill('codification'), 'amendments'])).toEqual([1, 1]);
+    expect(prepare).not.toHaveBeenCalled();
   });
 
   it('pages without gaps or repeats, in document order where scores are equal', () => {

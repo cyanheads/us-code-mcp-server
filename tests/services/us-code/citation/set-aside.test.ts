@@ -376,6 +376,21 @@ describe('what the answer says', () => {
     expect(read(letters, 1)).toEqual(read(letters, 25));
   });
 
+  it('repeats no long text with each provision of a list', () => {
+    const list = Array.from({ length: 200 }, (_, at) => 70_000 + at).join(', ');
+    const said = (words: string) =>
+      resolveCitations([`42 U.S.C. §§ ${list} ${words}`], lookup, 25).results.map(
+        ({ outcome }) => outcome,
+      );
+    const name = (length: number) => `(${'A'.repeat(length - 6)} Act)`;
+    expect(said(name(300))).toEqual(Array(200).fill('not_found'));
+    expect(said(name(301))).toEqual(['unparsed']);
+    expect(said(`${name(150)} ${name(150)}`)).toHaveLength(200);
+    expect(said(`${name(150)} ${name(151)}`)).toEqual(['unparsed']);
+    expect(said('as amended '.repeat(30))).toHaveLength(200);
+    expect(said('as amended '.repeat(31))).toEqual(['unparsed']);
+  });
+
   it('keeps every other label a label', () => {
     expect(said('42 U.S.C. § 1983 (former)')).toEqual([
       [
