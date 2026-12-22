@@ -10,7 +10,7 @@ import { composeText } from '@/services/us-code/compose-text.js';
 import { translateQuery } from '@/services/us-code/search-query.js';
 import { indexTexts } from '../../helpers/text-index.js';
 
-/** An acute accent above and a grave accent below, which are out of order in every pair. */
+/** Two marks that NFC swaps. */
 const PAIR = '\u{301}\u{316}';
 
 afterEach(() => vi.restoreAllMocks());
