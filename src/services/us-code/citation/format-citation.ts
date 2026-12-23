@@ -4,6 +4,7 @@
  * @module services/us-code/citation/format-citation
  */
 
+import { REVISED_STATUTES } from '../schema.js';
 import { type RuleSet, ruleNumberOf, ruleSetOf } from './court-rules.js';
 import { type SectionNumbers, sectionNumbers } from './section-number.js';
 import type { UnitAddress } from './unit-address.js';
@@ -50,6 +51,16 @@ export function formatSection(title: string, section: SectionNumbers | string): 
   return `${formatCode(title)} ${mark} ${formatSectionNumbers(section)}`;
 }
 
+/**
+ * Citation of a range by its two ends: `5 U.S.C. §§ 551 to 559`, or `5 U.S.C. § 552(b)(1) to (b)(9)`
+ * inside one section. A few ranges are printed with ends of two levels, `(a) to (c)(1)`, and those
+ * are read back but not resolved.
+ */
+export function formatRange(title: string, first: string, last: string): string {
+  const mark = last.startsWith('(') ? '\u{a7}' : '\u{a7}\u{a7}';
+  return `${formatCode(title)} ${mark} ${first} to ${last}`;
+}
+
 /** A unit below a chapter. */
 export interface ChapterPart {
   readonly kind: 'division' | 'part' | 'subchapter' | 'subpart';
@@ -73,9 +84,14 @@ export function formatChapter(
   return [`${title} U.S.C. ch. ${chapter}`, ...parts].join(', ');
 }
 
-/** Citation of a rule. */
+/** Citation of a rule, or of a list of rules of one set: `12(b)(6), 56(a)`. */
 export function formatRule(set: RuleSet, rule: string): string {
   return RULE_CITATION[set](rule);
+}
+
+/** Citation of an article of the Uniform Code of Military Justice, or of a list of them. */
+export function formatArticle(article: string): string {
+  return `UCMJ art. ${article}`;
 }
 
 /** `(c)(3)` for the path `c/3`, and the empty string for no path. */
@@ -85,14 +101,28 @@ export function formatPath(path: readonly string[] | string): string {
 }
 
 /**
- * Printed form of a law's key: `Pub. L. 117\u{2013}228` for `117-228`, and `June 6, 1934, ch. 404`
- * for `1934-06-06/404`.
+ * Printed form of a law's key: `Pub. L. 117\u{2013}228` for `117-228`, `June 6, 1934, ch. 404` for
+ * `1934-06-06/404`, and `R.S.` for the Revised Statutes.
  */
 export function formatLaw(law: string): string {
+  if (law === REVISED_STATUTES) return 'R.S.';
   const act = /^(\d{4})-(\d{2})-(\d{2})\/(.+)$/.exec(law);
   if (!act) return `Pub. L. ${law.replace('-', '\u{2013}')}`;
   const [, year, month, day, chapter] = act;
   return `${MONTHS[Number(month) - 1]} ${Number(day)}, ${year}, ch. ${chapter}`;
+}
+
+/** `Pub. L. 93\u{2013}112, \u{a7} 504`, or `R.S. \u{a7} 1979`, which is printed without a comma. */
+export function formatLawSection(law: string, section: string): string {
+  const joint = law === REVISED_STATUTES ? ' ' : ', ';
+  return `${formatLaw(law)}${joint}\u{a7} ${section}`;
+}
+
+/** Printed form of a law's key in the index. A few old acts are linked by their date alone. */
+export function formatStoredLaw(law: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(law)
+    ? formatLaw(`${law}/`).replace(/, ch\. $/, '')
+    : formatLaw(law);
 }
 
 /**

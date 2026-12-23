@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t50" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 50</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>50</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-09-24T08:58:04</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id9800be2c-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50"><num value="50">Title 50—</num><heading>WAR AND NATIONAL DEFENSE</heading>
+<chapter style="-uslm-lc:I81" id="id98604323-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/ch36"><num value="36">CHAPTER 36—</num><heading>FOREIGN INTELLIGENCE SURVEILLANCE</heading>
+<subchapter style="-uslm-lc:I81" id="id9870e51b-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/ch36/schVI"><num value="VI">SUBCHAPTER VI—</num><heading>ADDITIONAL PROCEDURES REGARDING CERTAIN PERSONS OUTSIDE THE UNITED STATES</heading>
+<section style="-uslm-lc:I80" id="id9870e539-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s1881a">
+<num value="1881a">§ 1881a.</num>
+<heading> Procedures for targeting certain persons outside the United States other than United States persons</heading>
+<subsection style="-uslm-lc:I19" class="indent2 firstIndent-2" id="id9870e53a-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s1881a/a"><num value="a" class="bold">(a)</num><heading class="bold"> Authorization</heading><content><p style="-uslm-lc:I11" class="indent0">Notwithstanding any other provision of law, upon the issuance of an order in accordance with subsection (j)(3) or a determination under subsection (c)(2), the Attorney General and the Director of National Intelligence may authorize jointly, for a period of up to 1 year from the effective date of the authorization, the targeting of persons reasonably believed to be located outside the United States to acquire foreign intelligence information.</p>
+</content>
+</subsection>
+<sourceCredit id="id98735614-b817-11f1-b12d-8c5a06520415">(<ref href="/us/pl/95/511/tVII/s702">Pub. L. 95–511, title VII, § 702</ref>, as added <ref href="/us/pl/110/261/tI/s101/a/2">Pub. L. 110–261, title I, § 101(a)(2)</ref>, <date date="2008-07-10">July 10, 2008</date>, <ref href="/us/stat/122/2438">122 Stat. 2438</ref>; amended <ref href="/us/pl/114/23/tIII/s301">Pub. L. 114–23, title III, § 301</ref>, <date date="2015-06-02">June 2, 2015</date>, <ref href="/us/stat/129/278">129 Stat. 278</ref>; <ref href="/us/pl/115/118/tI">Pub. L. 115–118, title I</ref>, §§ 101(a)(1), (b)(1), 103, formerly 103(a), (b)(5), 104, title II, § 205(a)(6), <date date="2018-01-19">Jan. 19, 2018</date>, <ref href="/us/stat/132/4">132 Stat. 4</ref>, 6, 10, 12, 13, 21, renumbered § 103, <ref href="/us/pl/118/49/s22/b/2/B">Pub. L. 118–49, § 22(b)(2)(B)</ref>, <date date="2024-04-20">Apr. 20, 2024</date>, <ref href="/us/stat/138/892">138 Stat. 892</ref>; <ref href="/us/pl/118/49">Pub. L. 118–49</ref>, §§ 2(a), (b), (d)–3, 16(a)(1), 22(a), (b)(1), 24, <date date="2024-04-20">Apr. 20, 2024</date>, <ref href="/us/stat/138/862">138 Stat. 862</ref>, 863–866, 883, 892, 893.)</sourceCredit>
+<notes type="uscNote" id="id98735615-b817-11f1-b12d-8c5a06520415">
+<note style="-uslm-lc:I84" topic="prospectiveAmendment" id="id98735616-b817-11f1-b12d-8c5a06520415"><heading class="centered fontsize8 smallCaps">Repeal of Section</heading><p style="-uslm-lc:I88" class="indent1 fontsize8 italic"><ref href="/us/pl/110/261/tIV/s403/b/1">Pub. L. 110–261, title IV, § 403(b)(1)</ref>, <date date="2008-07-10">July 10, 2008</date>, <ref href="/us/stat/122/2474">122 Stat. 2474</ref>, as amended by <ref href="/us/pl/112/238/s2/a/1">Pub. L. 112–238, § 2(a)(1)</ref>, <date date="2012-12-30">Dec. 30, 2012</date>, <ref href="/us/stat/126/1631">126 Stat. 1631</ref>; <ref href="/us/pl/115/118/tII/s201/a/1">Pub. L. 115–118, title II, § 201(a)(1)</ref>, <date date="2018-01-19">Jan. 19, 2018</date>, <ref href="/us/stat/132/19">132 Stat. 19</ref>; <ref href="/us/pl/118/31/dG/tIX/s7902/a/1">Pub. L. 118–31, div. G, title IX, § 7902(a)(1)</ref>, <date date="2023-12-22">Dec. 22, 2023</date>, <ref href="/us/stat/137/1108">137 Stat. 1108</ref>; <ref href="/us/pl/118/49/s19/a/1">Pub. L. 118–49, § 19(a)(1)</ref>, <date date="2024-04-20">Apr. 20, 2024</date>, <ref href="/us/stat/138/891">138 Stat. 891</ref>; <ref href="/us/pl/119/84/s1/a/1">Pub. L. 119–84, § 1(a)(1)</ref>, <date date="2026-04-18">Apr. 18, 2026</date>, <ref href="/us/stat/140/770">140 Stat. 770</ref>; <ref href="/us/pl/119/87/s1/a/1">Pub. L. 119–87, § 1(a)(1)</ref>, <date date="2026-04-30">Apr. 30, 2026</date>, <ref href="/us/stat/140/811">140 Stat. 811</ref>, provided that, except as provided in <ref href="/us/pl/110/261/s404">section 404 of Pub. L. 110–261</ref>, set out as a note under <ref href="/us/usc/t50/s1801">section 1801 of this title</ref>, effective <date date="2026-06-12">June 12, 2026</date>, this section is repealed.</p>
+</note>
+<note style="-uslm-lc:I74" role="crossHeading" topic="statutoryNotes" id="id9873561a-b817-11f1-b12d-8c5a06520415"><heading class="centered"><b>Statutory Notes and Related Subsidiaries</b></heading></note>
+<note style="-uslm-lc:I74" topic="effectiveDate" id="id9873561d-b817-11f1-b12d-8c5a06520415"><heading class="centered smallCaps">Effective Date of Repeal</heading><p style="-uslm-lc:I21" class="indent0"><ref href="/us/pl/110/261/tIV/s403/b/1">Pub. L. 110–261, title IV, § 403(b)(1)</ref>, <date date="2008-07-10">July 10, 2008</date>, <ref href="/us/stat/122/2474">122 Stat. 2474</ref>, as amended by <ref href="/us/pl/112/238/s2/a/1">Pub. L. 112–238, § 2(a)(1)</ref>, <date date="2012-12-30">Dec. 30, 2012</date>, <ref href="/us/stat/126/1631">126 Stat. 1631</ref>; <ref href="/us/pl/115/118/tII/s201/a/1">Pub. L. 115–118, title II, § 201(a)(1)</ref>, <date date="2018-01-19">Jan. 19, 2018</date>, <ref href="/us/stat/132/19">132 Stat. 19</ref>; <ref href="/us/pl/118/31/dG/tIX/s7902/a/1">Pub. L. 118–31, div. G, title IX, § 7902(a)(1)</ref>, <date date="2023-12-22">Dec. 22, 2023</date>, <ref href="/us/stat/137/1108">137 Stat. 1108</ref>; <ref href="/us/pl/118/49/s19/a/1">Pub. L. 118–49, § 19(a)(1)</ref>, <date date="2024-04-20">Apr. 20, 2024</date>, <ref href="/us/stat/138/891">138 Stat. 891</ref>; <ref href="/us/pl/119/84/s1/a/1">Pub. L. 119–84, § 1(a)(1)</ref>, <date date="2026-04-18">Apr. 18, 2026</date>, <ref href="/us/stat/140/770">140 Stat. 770</ref>; <ref href="/us/pl/119/87/s1/a/1">Pub. L. 119–87, § 1(a)(1)</ref>, <date date="2026-04-30">Apr. 30, 2026</date>, <ref href="/us/stat/140/811">140 Stat. 811</ref>, provided that, except as provided in <ref href="/us/pl/110/261/s404">section 404 of Pub. L. 110–261</ref>, set out as a Transition Procedures note under <ref href="/us/usc/t50/s1801">section 1801 of this title</ref>, the repeals made by section 403(b)(1) are effective <date date="2026-06-12">June 12, 2026</date>.</p>
+</note>
+</notes>
+</section>
+</subchapter>
+</chapter>
+</title>
+</main>
+</uscDoc>

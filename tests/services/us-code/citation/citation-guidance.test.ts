@@ -10,7 +10,16 @@ import { CODE } from '../../../fixtures/citation/code.js';
 import { buildIndex } from '../../../helpers/citation-lookup.js';
 
 const { lookup } = buildIndex(CODE, {
+  names: {
+    'Clean Air Act': '1955-07-14/360',
+    'Administrative Procedure Act': '',
+    'Federal Register Act of 2024': '118-1',
+  },
   references: { '41:5': 138, '41:6': 1 },
+  renumbered: {
+    '42:99997': ['42 U.S.C. § 1983'],
+    '42:99998': ['42 U.S.C. § 1981', '42 U.S.C. § 1983'],
+  },
   revisionNotes: { '41:5': 2, '41:6': 1, '46 App.:688': 2 },
 });
 
@@ -33,6 +42,173 @@ describe('no guidance', () => {
     const [result] = resolveCitations([input], lookup, 25).results;
     expect(result?.outcome).toBe('found');
     expect(result).not.toHaveProperty('guidance');
+  });
+});
+
+describe('a number that a section had before', () => {
+  it.each([
+    ['99997', '42 U.S.C. § 1983'],
+    ['99998', '42 U.S.C. § 1981 or 42 U.S.C. § 1983'],
+  ])('leads to the section that has its text now: %s', (number, now) => {
+    expect(guidanceFor(`42 U.S.C. § ${number}`)).toBe(
+      `No § ${number} in title 42. Nearest: §§ 19521, 19531. OLRC's notes say that an earlier § ${number} was renumbered: it is now ${now}. Labels and wording can have changed since; read the amendments note there.`,
+    );
+  });
+});
+
+describe('a label beside the parts it is cited in', () => {
+  /** 5 U.S.C. 553(b) prints (A) and (B) after (1) to (4), and courts cite them as (b)(3)(B). */
+  const { lookup: rules } = buildIndex([
+    {
+      kind: 'title',
+      heading: 'GOVERNMENT ORGANIZATION AND EMPLOYEES',
+      identifier: '/us/usc/t5',
+      units: [
+        {
+          kind: 'section',
+          heading: 'Rule making',
+          identifier: '/us/usc/t5/s553',
+          num: '553',
+          body: {
+            parts: [
+              'a',
+              {
+                label: 'b',
+                text: 'The notice shall include—',
+                parts: ['1', { label: '2', parts: ['i'] }, '3', 'A', { label: 'B', parts: ['i'] }],
+              },
+              'c',
+            ],
+          },
+        },
+      ],
+    },
+  ]);
+  const answer = (path: string) => {
+    const [result] = resolveCitations([`5 U.S.C. § 553${path}`], rules, 25).results;
+    return [result?.outcome, result?.units[0]?.subdivision?.key, result?.guidance];
+  };
+
+  it.each([
+    ['(b)(3)(B)', '(B)', '(b)(B)'],
+    ['(b)(3)(a)', '(a)', '(b)(A)'],
+    ['(b)(3)(B)(i)', '(B)', '(b)(B)(i)'],
+  ])('returns the level that holds both: %s', (path, label, markedAs) => {
+    expect(answer(path)).toEqual([
+      'enclosing_provision',
+      '/us/usc/t5/s553/b',
+      `OLRC marks ${label} beside (3) and not inside it, as ${markedAs}. The text of (b) is returned and holds both.`,
+    ]);
+  });
+
+  it.each([
+    // Of the same kind as the part, so not one of its own: (a)(c) is no (c).
+    '(a)(c)',
+    // (2) has parts of its own.
+    '(b)(2)(B)',
+    '(b)(3)(C)',
+    '(b)(3)(B)(ii)',
+  ])('does not explain a label that is nowhere: %s', (path) => {
+    expect(answer(path)[0]).toBe('subdivision_not_found');
+  });
+});
+
+describe('a note of an advisory committee', () => {
+  const miscellaneous = (heading: string) => ({ heading, text: 'Words.', topic: 'miscellaneous' });
+  const rule = (num: string, ...headings: string[]) => ({
+    kind: 'courtRule',
+    heading: `Rule ${num}`,
+    identifier: `/us/usc/t28a/courtRules/Civil/rule${num}`,
+    num,
+    notes: headings.map(miscellaneous),
+  });
+  const { lookup: rules } = buildIndex([
+    {
+      kind: 'appendix',
+      heading: 'JUDICIARY',
+      identifier: '/us/usc/t28a',
+      units: [
+        {
+          kind: 'courtRules',
+          heading: 'FEDERAL RULES OF CIVIL PROCEDURE',
+          identifier: '/us/usc/t28a/courtRules/Civil',
+          units: [
+            rule(
+              '19',
+              'Notes of Advisory Committee on Rules—1937',
+              'Notes of Advisory Committee on Rules—1966 Amendment',
+              'General Considerations',
+              'Defects in the Original Rule',
+              'The Amended Rule',
+              'Committee Notes on Rules—2007 Amendment',
+              'Style Comment',
+            ),
+            rule('87', 'Prior Rule'),
+            rule('88', 'Notes of Advisory Committee on Proposed Rules'),
+          ],
+        },
+      ],
+    },
+  ]);
+  const said = (citation: string, maxUnits = 25) =>
+    resolveCitations([citation], rules, maxUnits).results.map(({ guidance }) => guidance);
+  const LIST =
+    'note 1 (1937); notes 2, 3, 4, and 5 (1966); notes 6 and 7 (2007). Pass the number of one in notes to read it.';
+
+  it.each([
+    [
+      'Fed. R. Civ. P. 19 advisory committee’s note (1937)',
+      'The citation points to note 1, Notes of Advisory Committee on Rules—1937. Pass notes: ["1"] to read it.',
+    ],
+    [
+      "Fed. R. Civ. P. 19 advisory committee's note to 1966 amendment",
+      'The citation points to note 2, Notes of Advisory Committee on Rules—1966 Amendment. Notes 3, 4, and 5 follow it under other headings. Pass detail: "outline", notes: ["2", "3", "4", "5"] to read them.',
+    ],
+    [
+      "Fed. R. Civ. P. 19(a) advisory committee's note to 2007 amendment",
+      'The citation points to note 6, Committee Notes on Rules—2007 Amendment. Note 7 follows it under another heading. Pass detail: "outline", notes: ["6", "7"] to read them.',
+    ],
+    [
+      "Fed. R. Civ. P. 19 advisory committee's note",
+      `The advisory committee's notes under Fed. R. Civ. P. 19: ${LIST}`,
+    ],
+    [
+      "Fed. R. Civ. P. 19 advisory committee's note to 1987 amendment",
+      `Fed. R. Civ. P. 19 has no advisory committee's note of 1987. The ones it has: ${LIST}`,
+    ],
+    [
+      "Fed. R. Civ. P. 19 advisory committee's note to 1972 proposed rules",
+      `Fed. R. Civ. P. 19 has no advisory committee's note on proposed rules. The ones it has: ${LIST}`,
+    ],
+    [
+      "Fed. R. Civ. P. 88 advisory committee's note",
+      'The citation points to note 1, Notes of Advisory Committee on Proposed Rules. Pass notes: ["1"] to read it.',
+    ],
+    [
+      "Fed. R. Civ. P. 88 advisory committee's note (1972)",
+      "Fed. R. Civ. P. 88 has no advisory committee's note of 1972. The ones it has: note 1 (Notes of Advisory Committee on Proposed Rules). Pass the number of one in notes to read it.",
+    ],
+    [
+      "Fed. R. Civ. P. 87 advisory committee's note",
+      "OLRC prints no advisory committee's note under Fed. R. Civ. P. 87.",
+    ],
+  ])('is named with every note that carries it: %s', (citation, guidance) => {
+    expect(said(citation).at(-1)).toContain(guidance);
+  });
+
+  it('is about the last rule of a list, on one page or on several', () => {
+    const [first, last] = said("Fed. R. Civ. P. 88, 19 advisory committee's note (1937)");
+    expect(first).toBeUndefined();
+    expect(last).toMatch(/^The citation points to note 1, /);
+    const one = resolveCitations(
+      ["Fed. R. Civ. P. 88, 19 (2018) advisory committee's note to 1937 rules"],
+      rules,
+      1,
+    );
+    expect(one.deferred).toEqual(["Fed. R. Civ. P. 19 (2018) advisory committee's note (1937)"]);
+    expect(said(one.deferred[0] ?? '')).toEqual([
+      `${last} (2018) was set aside. The text is current through the release point.`,
+    ]);
   });
 });
 
@@ -276,8 +452,16 @@ describe('what was set aside', () => {
 describe('a string that is not read', () => {
   it.each([
     [
-      '5 U.S.C. § 552(b)(6), (7)(C)',
-      '"(7)(C)" after 5 U.S.C. § 552(b)(6) could not be read. Send each provision as its own citation.',
+      '5 U.S.C. § 552(a), (ii)',
+      '"(ii)" after 5 U.S.C. § 552(a) could not be read. Send each provision as its own citation.',
+    ],
+    [
+      '5 U.S.C. § 552(b)(6) to (1)',
+      '"to (1)" after 5 U.S.C. § 552(b)(6) could not be read. Send each provision as its own citation.',
+    ],
+    [
+      'Rules 12 and 13',
+      'Name the set of rules: Fed. R. Civ. P. 12 and 13, or the same with Fed. R. Crim. P., Fed. R. Evid., Fed. R. App. P., or Fed. R. Bankr. P.',
     ],
     [
       '40 C.F.R. § 122.26',
@@ -303,21 +487,102 @@ describe('a string that is not read', () => {
     ],
     [
       '(Public Law 111-203)',
-      'That is a law, not a provision of the Code. Call uscode_find_references with "Public Law 111\u{2013}203" to list the sections it enacted, amended, or repealed.',
+      'That is a law, not a provision of the Code. Call uscode_find_references with "Pub. L. 111\u{2013}203" to list the sections it enacted, amended, or repealed.',
     ],
     [
       'Act of June 6, 1934, ch. 404',
-      'That is a law, not a provision of the Code. Call uscode_find_references with "Act of June 6, 1934, ch. 404" to list the sections it enacted, amended, or repealed.',
+      'That is a law, not a provision of the Code. Call uscode_find_references with "June 6, 1934, ch. 404" to list the sections it enacted, amended, or repealed.',
     ],
     [
       'title IX of Pub. L. 92-318',
-      'That is a law, not a provision of the Code. Call uscode_find_references with "title IX of Pub. L. 92\u{2013}318" to list the sections it enacted, amended, or repealed.',
+      'That is a law, not a provision of the Code. Call uscode_find_references with "Pub. L. 92\u{2013}318" to list the sections it enacted, amended, or repealed.',
+    ],
+    [
+      'Rule 12(b)(6)',
+      'Name the set of rules: Fed. R. Civ. P. 12(b)(6), or the same with Fed. R. Crim. P., Fed. R. Evid., Fed. R. App. P., or Fed. R. Bankr. P.',
+    ],
+    [
+      'former 42 U.S.C. § 1973',
+      '"former" before 42 U.S.C. § 1973 could not be read, and it can change what is cited. Send the citation alone, or a key or citation for the other provision.',
     ],
     [
       'Respect for Marriage Act',
-      'Not read as a citation. To find a law by name, call uscode_search_sections with in: "names"; for a section of that law, then call uscode_find_references with its law value and the section, for example "Pub. L. 93-112, § 504". To search by words, use in: "text".',
+      'Not read as a citation. For a section of an act, call uscode_find_references with the full name of the act and the section, for example "Clean Air Act § 111". To find a law by name, call uscode_search_sections with in: "names"; to search by words, use in: "text".',
     ],
   ])('is told apart by what it looks like: %s', (input, guidance) => {
     expect(guidanceFor(input)).toBe(guidance);
+  });
+});
+
+describe('a section of an act by the name of the act', () => {
+  const SEARCH = /^Not read as a citation\. For a section of an act, /;
+
+  it.each([
+    'Clean Air Act § 111',
+    'section 111(b) of the Clean Air Act',
+    // Words that are read as another form, where the name decides.
+    'Federal Register Act of 2024 § 2',
+    'title 1 of the Clean Air Act, § 111',
+    'Unknown Act, Pub. L. 93-112, § 504',
+  ])('is handed over in the same words: %s', (input) => {
+    expect(guidanceFor(` ${input} `)).toBe(
+      `That cites a section of an act. Call uscode_find_references with "${input}" to find where it is codified.`,
+    );
+  });
+
+  it('is a whole law when a law without a section stands beside the name', () => {
+    expect(guidanceFor('Unknown Act, Pub. L. 93-112')).toBe(
+      'That is a law, not a provision of the Code. Call uscode_find_references with "Pub. L. 93–112" to list the sections it enacted, amended, or repealed.',
+    );
+  });
+
+  it.each([
+    'Unknown Act § 5',
+    'Administrative Procedure Act § 10',
+    'Clean Air Act',
+    'Clean Air Act, section 111 of title 42',
+  ])('is not handed over where the call would be refused: %s', (input) => {
+    expect(guidanceFor(input)).toMatch(SEARCH);
+  });
+
+  it('leaves the other explanations as they are', () => {
+    expect(guidanceFor('40 C.F.R. § 60.1')).toMatch(/^That is a regulation/);
+    expect(guidanceFor('section 504')).toMatch(/^Add the title number/);
+    expect(guidanceFor('Clean Air Act, 42 U.S.C. § 1983')).toMatch(
+      /^"Clean Air Act" was set aside/,
+    );
+  });
+});
+
+describe('words of a citation that are quoted', () => {
+  it.each([
+    [
+      "42 U.S.C. § 1983 advisory committee's note",
+      '"advisory committee\'s" after 42 U.S.C. § 1983 could not be read.',
+    ],
+    [
+      '42 U.S.C. § 1983 as the workers’ “guide” to X-rays',
+      '"as the workers’ guide to X-rays" after 42 U.S.C. § 1983 could not be read.',
+    ],
+    ["the plaintiff's 42 U.S.C. § 1983", '"the plaintiff\'s" before 42 U.S.C. § 1983 could not'],
+    [
+      '42 U.S.C. § 1983: The Debtor’s duties',
+      '"The Debtor’s duties" after 42 U.S.C. § 1983 is not',
+    ],
+    ["42 U.S.C. § 1983 (Veterans' Self-Help Act)", "(Veterans' Self-Help Act) was set aside."],
+    ['Veterans’ Self-Help Act, 42 U.S.C. § 1983', '"Veterans’ Self-Help Act" was set aside.'],
+  ])('keep their apostrophes and dashes in %s', (input, expected) => {
+    expect(guidanceFor(input)).toContain(expected);
+  });
+
+  it('are those of the part that is refused, in several citations', () => {
+    const input = "42 U.S.C. § 1983: The Debtor's duties; 42 U.S.C. § 1981 (Workers' Act)";
+    const { results } = resolveCitations([input], lookup, 25);
+    expect(results.map((result) => result.input)).toEqual([
+      "42 U.S.C. § 1983: The Debtor's duties",
+      "42 U.S.C. § 1981 (Workers' Act)",
+    ]);
+    expect(results[0]?.guidance).toContain('"The Debtor\'s duties" after 42 U.S.C. § 1983 is not');
+    expect(results[1]?.guidance).toContain("(Workers' Act) was set aside.");
   });
 });

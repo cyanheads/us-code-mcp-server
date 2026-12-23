@@ -1,11 +1,16 @@
 /**
- * @fileoverview Why an attempt to check, download, or build ended without a new index. Every
- * failure becomes an `IndexProblem` before it is kept or shown, since a raw one can name a
- * filesystem path.
+ * @fileoverview Why an attempt to check, download, or build ended without a new index, or why the
+ * one in use could not be read. Every failure becomes an `IndexProblem` before it is kept or shown,
+ * since a raw one can name a filesystem path.
  * @module services/us-code/index-problem
  */
 
-/** What a caller is told. The words fit after `The US Code index is not available: `. */
+import { primaryCode } from './index-fault.js';
+
+/**
+ * What a caller is told. The words fit after `The US Code index is not available: ` and after
+ * `The US Code index was damaged and could not be built again: `.
+ */
 const CAUSES = {
   unreachable: 'could not reach uscode.house.gov',
   download_unfinished: 'the download from uscode.house.gov did not finish',
@@ -15,7 +20,18 @@ const CAUSES = {
   disk_full: 'not enough free disk space (1 GB is needed)',
   directory_unwritable:
     'the index directory cannot be written; set USCODE_INDEX_DIR to a writable directory',
+  file_unreadable: 'the index file could not be read',
+  damaged_again:
+    'each of the last two builds was damaged within a day; check the disk, or set USCODE_INDEX_DIR to a directory on another one',
 } as const;
+
+/** What to do where another call in a minute, which every tool advises, is not the way out. */
+const RECOVERIES: Partial<Record<IndexProblemCode, string>> = {
+  file_unreadable:
+    'Call the same tool again with the same arguments. The next call opens the file anew.',
+  damaged_again:
+    'Report the message to whoever runs the server. The next attempt starts a day after the last build, and no call starts one before that.',
+};
 
 type IndexProblemCode = keyof typeof CAUSES;
 
@@ -35,6 +51,11 @@ export class IndexProblem extends Error {
   get explanation(): string {
     return CAUSES[this.code];
   }
+
+  /** What the caller can do. Absent where the tool's own advice holds. */
+  get recovery(): string | undefined {
+    return RECOVERIES[this.code];
+  }
 }
 
 const DISK_FULL = new Set(['ENOSPC', 'EDQUOT']);
@@ -49,9 +70,8 @@ const SQLITE_FILE_ERRORS = new Set([3, 8, 10, 14]);
  */
 export function storageProblem(error: unknown): IndexProblem | undefined {
   if (!(error instanceof Error)) return undefined;
-  const { code, errcode } = error as { code?: unknown; errcode?: unknown };
-  // SQLite's extended codes keep the primary one in the low byte.
-  const sqliteCode = typeof errcode === 'number' ? errcode & 0xff : undefined;
+  const { code } = error as { code?: unknown };
+  const sqliteCode = primaryCode(error);
   if (sqliteCode === SQLITE_FULL || (typeof code === 'string' && DISK_FULL.has(code))) {
     return new IndexProblem('disk_full', undefined, { cause: error });
   }

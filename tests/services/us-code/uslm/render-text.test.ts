@@ -420,6 +420,24 @@ describe('the outline', () => {
 });
 
 describe('links and dates', () => {
+  it.each([
+    ['5701\u{2013}570', '7', false],
+    ['17', 'o(1)', false],
+    ['1395i', '-3(g)', false],
+    ['2671', '\u{2013}2680', false],
+    ['1983', '\u{2014}see also', true],
+    ['1983', ' and 1985', true],
+    // The section is 1962d\u{2013}17, which OLRC links as it is printed.
+    ['1962(d)', '\u{2013}17(a)', true],
+  ])('leave out a link that ends inside a number: %s before %j', (linked, after, isKept) => {
+    const { links } = renderUnit(
+      writtenSection(
+        `<content><ref href="/us/usc/t42/s1">42 U.S.C. ${linked}</ref>${after}</content>`,
+      ),
+    );
+    expect(links).toHaveLength(isKept ? 1 : 0);
+  });
+
   it('are placed on their words, in the innermost subdivision', () => {
     const { links, outline, text } = renderUnit(
       fixtureUnit('usc08-repeated-subsections.xml', '/us/usc/t8/s1182'),
@@ -499,7 +517,10 @@ function printedText(unit: UslmUnit): string {
 }
 
 describe('nothing is lost', () => {
-  const files = readdirSync(new URL('../../../fixtures/uslm/', import.meta.url));
+  const files = readdirSync(new URL('../../../fixtures/uslm/', import.meta.url), {
+    encoding: 'utf8',
+    recursive: true,
+  }).filter((name) => name.endsWith('.xml'));
 
   it.each(files)('between the source and the text, footnotes, and notes of %s', (name) => {
     for (const unit of readUnits(readFixture(name)).units) {

@@ -3,14 +3,23 @@
  * provisions, dates, and Statutes at Large pages.
  *
  * OLRC links only the first provision and the first page of an entry (`Pub. L. 111–203, title IX`
- * and `124 Stat. 1848`), so the rest is read from the words between the links.
+ * and `124 Stat. 1848`), so the rest is read from the words between the links. The Revised Statutes
+ * have no link at all, and `R.S. § 1979` opens an entry by its words.
  *
  * Also makes the official address of a public law or a Statutes at Large page.
  * @module services/us-code/uslm/source-credit
  */
 
-import { findPrintedLaw, type LawTarget, lawTarget, trimProvision } from './law-links.js';
+import { REVISED_STATUTES } from '../schema.js';
+import {
+  findPrintedLaw,
+  type LawTarget,
+  lawTarget,
+  risingRange,
+  trimProvision,
+} from './law-links.js';
 import { type Footnote, type RenderedText, renderText, type TextLink } from './render-text.js';
+import { findRevisedStatutes } from './revised-statutes.js';
 import type { UslmElement } from './uslm-node.js';
 
 /** One law of a source credit. */
@@ -31,7 +40,7 @@ interface LocatedCreditEntry {
   readonly entry: CreditEntry;
 }
 
-interface SourceCredit {
+export interface SourceCredit {
   readonly entries: readonly LocatedCreditEntry[];
   readonly footnotes: readonly Footnote[];
   readonly text: string;
@@ -68,30 +77,48 @@ function readPages(text: string, link: TextLink, volume: string): string[] {
   }
 }
 
+/** The place in a credit where a law is named. */
+interface LawMark {
+  readonly at: number;
+  readonly end: number;
+  /** The words of a link, which can hold a provision as well. Otherwise they are the name alone. */
+  readonly isLink: boolean;
+  readonly law: LawTarget;
+}
+
 /** The provision after a law's name, up to the entry's date, page, or next action. */
-function readProvision(text: string, link: TextLink, limit: number): string | undefined {
-  const words = text.slice(link.start, limit);
-  const name = findPrintedLaw(words);
-  const rest = words.slice(name && name.start < link.end - link.start ? name.end : 0);
+function readProvision(
+  text: string,
+  { at, end: markEnd, isLink }: LawMark,
+  limit: number,
+): string | undefined {
+  const words = text.slice(at, limit);
+  const name = isLink ? findPrintedLaw(words) : { start: 0, end: markEnd - at };
+  const rest = words.slice(name && name.start < markEnd - at ? name.end : 0);
   const end = PROVISION_END.exec(rest)?.index ?? rest.length;
   return trimProvision(rest.slice(0, end)) || undefined;
 }
 
 type EntryDraft = { -readonly [K in keyof CreditEntry]: CreditEntry[K] } & { statutes: string[] };
 
-/** A link to a law, a link to a page, or a date, in the order printed. */
+/** A law, a link to a page, or a date, in the order printed. */
 type CreditMark =
   | { readonly at: number; readonly date: string }
-  | { readonly at: number; readonly law: LawTarget; readonly link: TextLink }
+  | LawMark
   | { readonly at: number; readonly link: TextLink; readonly volume: string };
 
-function readMarks({ dates, links }: RenderedText): CreditMark[] {
+function readMarks({ dates, links, text }: RenderedText): CreditMark[] {
   const marks: CreditMark[] = [];
   for (const link of links) {
     const law = lawTarget(link.href);
     const volume = law ? undefined : STATUTE_LINK.exec(link.href)?.[1];
-    if (law) marks.push({ at: link.start, law, link });
+    if (law) marks.push({ at: link.start, end: link.end, law, isLink: true });
     else if (volume) marks.push({ at: link.start, link, volume });
+  }
+  for (const { end, start } of findRevisedStatutes(text)) {
+    if (text.startsWith(' \u{a7}', end)) {
+      marks.push({ at: start, end, law: { law: REVISED_STATUTES }, isLink: false });
+    }
   }
   for (const { date, start } of dates) {
     // A date inside a link is part of an act's name.
@@ -125,15 +152,15 @@ export function readSourceCredit(element: UslmElement): SourceCredit {
       }
       continue;
     }
-    const { link } = mark;
     if ('law' in mark) {
-      const provision = readProvision(text, link, marks[index + 1]?.at ?? text.length);
-      current = open(link.start, { ...mark.law, ...(provision && { provision }) });
+      const provision = readProvision(text, mark, marks[index + 1]?.at ?? text.length);
+      current = open(mark.at, { ...mark.law, ...(provision && { provision }) });
+      lastEnd = mark.end;
     } else {
-      current ??= open(link.start, {});
-      current.statutes.push(...readPages(text, link, mark.volume));
+      current ??= open(mark.at, {});
+      current.statutes.push(...readPages(text, mark.link, mark.volume));
+      lastEnd = mark.link.end;
     }
-    lastEnd = link.end;
   }
   return { text, footnotes, entries };
 }
@@ -150,9 +177,14 @@ export function lawUrl(law: string): string | undefined {
   return `https://www.govinfo.gov/link/plaw/${congress}/public/${number}?link-type=html`;
 }
 
-/** Official page of a Statutes at Large citation, where volume and page are plain numbers. */
+/**
+ * Official page of a Statutes at Large citation, the first one of a range, where volume and page are
+ * plain numbers. `1561–1564` rises, so it is a range. `3207–48` is one page.
+ */
 export function statuteUrl(citation: string): string | undefined {
-  const [, volume, page] = /^(\d+) Stat\. (\d+)$/.exec(citation) ?? [];
+  const [, volume, pages = ''] = /^(\d+) Stat\. (\S+)$/.exec(citation) ?? [];
   if (!volume || Number(volume) < 1 || Number(volume) > LAST_LINKED_VOLUME) return;
+  const page = /^\d+$/.test(pages) ? pages : risingRange(pages)?.[0];
+  if (page === undefined) return;
   return `https://www.govinfo.gov/link/statute/${volume}/${page}`;
 }

@@ -47,6 +47,8 @@ export interface ResolvedCitation {
 /** An answer whose input is known to the caller. */
 export interface Resolution {
   readonly guidance: readonly string[];
+  /** Set when the provision returned prints the first labels of a path and not all of them. */
+  readonly isPartial?: true;
   readonly outcome: CitationOutcome;
   readonly units: readonly ResolvedUnit[];
 }

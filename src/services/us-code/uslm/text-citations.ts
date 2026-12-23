@@ -7,15 +7,30 @@
  * @module services/us-code/uslm/text-citations
  */
 
-/** A citation read from the wording. */
-export interface TextCitation {
-  /** Offset of the number, or of the word `section` before the first one of a list. */
+import { continuedLevels, endOfRange } from '../citation/list-levels.js';
+import type { CitedProvision } from '../citation/range-key.js';
+import { sortKey } from '../citation/section-number.js';
+
+/** A citation read from the wording. The dashes of its number are U+2013. */
+export interface TextCitation extends CitedProvision {
+  /** Offset of the number or label, or of the words before the first number of a list. */
   readonly at: number;
-  /** Section number, dashes as U+2013. */
-  readonly number: string;
-  /** Subdivision: `c/3`, or empty. */
-  readonly path: string;
   readonly title: string;
+}
+
+/** A range of sections, or of subdivisions of one section. Its ends are citations of their own. */
+export interface CitedRange {
+  /** Offset of its first end, as for a citation. */
+  readonly at: number;
+  readonly from: CitedProvision;
+  readonly title: string;
+  readonly to: CitedProvision;
+}
+
+export interface TextCitations {
+  readonly citations: readonly TextCitation[];
+  /** Without those that can be one number: `3114–3116` is a citation. */
+  readonly ranges: readonly CitedRange[];
 }
 
 /** What decides how a text's citations are read. */
@@ -34,21 +49,23 @@ export interface CitationContext {
 }
 
 /**
- * `6013`, `1395w–4`, or a range such as `3114–3116`. A decimal (`section 27.952`) is a regulation.
+ * `6013`, `1395w–4`, or a range such as `3114–3116`. Of `1320f–1320f–7`, it is the part before the
+ * first dash. A decimal (`section 27.952`) is a regulation, and the number in front of `U.S.C.` or
+ * `Stat.` a title or a volume.
  */
-const NUMBER = String.raw`\d{1,6}[A-Za-z]{0,5}(?:[\u{2013}-]\d{1,6}[A-Za-z]{0,2})?(?![0-9A-Za-z]|\.\d)`;
-const PATH = String.raw`(?: ?\([0-9A-Za-z]{1,6}\))*`;
+const NUMBER = String.raw`\d{1,6}[A-Za-z]{0,5}(?:[\u{2013}-](?!\d{1,6}[A-Za-z]{0,5}[\u{2013}-]\d{1,6}[A-Za-z]{0,2}(?![0-9A-Za-z\u{2013}-]))\d{1,6}[A-Za-z]{0,2})?(?![0-9A-Za-z]|\.\d| ?U\. ?S\. ?C\.| Stat\.)`;
+const LABEL = String.raw`\([0-9A-Za-z]{1,6}\)`;
+const PATH = `(?: ?${LABEL})*`;
 const LIST_START = /\b[Ss]ections? (?=\d)/g;
-/**
- * The rest of a range of subdivisions, which counts as its first one: the `–(3)` of `(b)(1)–(3)`.
- */
-const PATH_RANGE = String.raw`(?:[\u{2013}-]\([0-9A-Za-z]{1,6}\))?`;
-const LIST_ITEM = new RegExp(`(${NUMBER})(${PATH})${PATH_RANGE}`, 'uy');
-/** A further subdivision of the section before: the `(b)` of `section 401(a) and (b)`. */
-const PATH_ITEM = new RegExp(String.raw`\([0-9A-Za-z]{1,6}\)${PATH}${PATH_RANGE}`, 'uy');
+/** A number with its subdivision, or a further subdivision: the `(b)` of `section 401(a) and (b)`. */
+const LIST_ITEM = new RegExp(`(${NUMBER})(${PATH})|(${LABEL}${PATH})`, 'uy');
 /** Footnote calls stand between a number and the words that go with it. */
 const CALLS = String.raw`(?: ?(?:\[\^\w+\]|\^\d+))*`;
-const SEPARATOR = new RegExp(`${CALLS},${CALLS} (?:(and|or) )?|${CALLS} (and|or|through|to) `, 'y');
+/** What joins two items: a comma, a word such as `and`, or the word or dash of a range. */
+const SEPARATOR = new RegExp(
+  String.raw`${CALLS}(?:,${CALLS} (?:(?:(and|or)|(to|through)) )?| (?:(and|or|&)|(to|through)) |([\u{2013}-](?=[(\d])|\u{2014}(?=\d)))`,
+  'uy',
+);
 /** The parts a section can be placed in before its title: the `subtitle I of` of title 41. */
 const WITHIN = `(?:(?:subtitle|(?:sub)?chapter|(?:sub)?part) [0-9A-Z]{1,8} of ){0,3}`;
 const TITLE = String.raw`(?:(this title\b)|[Tt]itle (\d{1,2})\b(?!,? (?:of the )?(?:Code of Federal|C\.? ?F\.? ?R|[Aa]pp(?:endix\b|\.))))`;
@@ -67,61 +84,83 @@ const FOLLOWED_LATER = new RegExp(
   String.raw`${CALLS}(?:\)|,? (?:(?:and|or) )?(?:sub)?(?:chapter|part)s? [^.;()\u{2014}]{1,80}?) of (?:${WITHIN}${TITLE}|such Act\b)`,
   'uy',
 );
-const CODE_CITATION = new RegExp(
-  String.raw`\b(\d{1,2}) ?U\. ?S\. ?C\. ?(?:\u{a7}+ ?)?(${NUMBER})(${PATH})`,
-  'gu',
-);
+const CODE_CITATION = /\b(\d{1,2}) ?U\. ?S\. ?C\. ?(?:\u{a7}+ ?)?(?=\d)/gu;
+/** What closes a list behind `U.S.C.`, so that all of it belongs to the citation. */
+const CLOSED = new RegExp(String.raw`${CALLS}(?:[)\].;"\u{201d}|]|,? (?:et seq|note)\b|$)`, 'uy');
 const QUOTE_MARKS = /["\u{201c}\u{201d}[\]]/gu;
 
-interface ListItem {
+interface ListItem extends CitedProvision {
   readonly at: number;
   readonly end: number;
-  readonly number: string;
-  readonly path: string;
 }
 
-function toPath(printed: string): string {
-  return Array.from(printed.matchAll(/[0-9A-Za-z]+/g), ([label]) => label).join('/');
-}
+const labelsOf = (printed: string): string[] =>
+  Array.from(printed.matchAll(/[0-9A-Za-z]+/g), ([label]) => label);
 
-/** The numbers after `section`, and how many of them a word such as `and` holds together. */
-interface SectionList {
+/** The provisions after a citation's opening. */
+interface CitedList {
   readonly end: number;
   readonly items: readonly ListItem[];
+  /** How many of the items a word such as `and` holds together. */
   readonly joined: number;
+  readonly ranges: readonly (readonly [from: ListItem, to: ListItem])[];
 }
 
-function readList(text: string, start: number): SectionList {
+/**
+ * Path of a further subdivision, from the one before it. The end of a range has the labels around
+ * its start. Undefined when the labels fit no level or several.
+ */
+function continuePath(
+  path: readonly string[],
+  labels: readonly string[],
+  endsRange: boolean,
+): readonly string[] | undefined {
+  const end = endsRange ? endOfRange(path, labels) : undefined;
+  if (end) return end;
+  const [level, other] = continuedLevels(path, labels[0] ?? '');
+  return level === undefined || other !== undefined
+    ? undefined
+    : [...path.slice(0, level), ...labels];
+}
+
+/** Reads the list that starts with the number at `start`. Its first item opens at `opening`. */
+function readList(text: string, opening: number, start: number): CitedList {
   const items: ListItem[] = [];
+  const ranges: [ListItem, ListItem][] = [];
   let at = start;
   let end = start;
   let joined = 0;
   let isJoined = true;
+  let endsRange = false;
+  /** Labels of the item before. Undefined when they are not known. */
+  let path: readonly string[] | undefined;
   for (;;) {
     LIST_ITEM.lastIndex = at;
     const match = LIST_ITEM.exec(text);
-    if (match) {
-      at = LIST_ITEM.lastIndex;
-      items.push({
-        at: match.index,
-        end: at,
-        number: match[1] ?? '',
-        path: toPath(match[2] ?? ''),
-      });
-    } else {
-      PATH_ITEM.lastIndex = at;
-      if (items.length === 0 || !PATH_ITEM.test(text)) break;
-      at = PATH_ITEM.lastIndex;
+    const last = items.at(-1);
+    const [, printed, below = '', further = ''] = match ?? [];
+    if (!match || !(printed || last)) break;
+    end = LIST_ITEM.lastIndex;
+    const number = printed?.replaceAll('-', '\u{2013}') ?? last?.number ?? '';
+    if (!printed) path = path && continuePath(path, labelsOf(further), endsRange);
+    // The second number of `460l\u{2013}4 through 11` is not a section's own.
+    else if (endsRange && last && sortKey(last.number) > sortKey(number)) path = undefined;
+    else path = labelsOf(below);
+    if (path) {
+      const item = { at: last ? at : opening, end, number, path: path.join('/') };
+      if (endsRange && last) ranges.push([last, item]);
+      items.push(item);
     }
     if (isJoined) joined = items.length;
-    end = at;
-    SEPARATOR.lastIndex = at;
+    SEPARATOR.lastIndex = end;
     const separator = SEPARATOR.exec(text);
     if (!separator) break;
-    isJoined = separator[1] !== undefined || separator[2] !== undefined;
+    const [, afterComma, rangeAfterComma, word, rangeWord, dash] = separator;
+    endsRange = (rangeAfterComma ?? rangeWord ?? dash) !== undefined;
+    isJoined = endsRange || (afterComma ?? word) !== undefined;
     at = SEPARATOR.lastIndex;
   }
-  return { end, items, joined };
+  return { end, items, joined, ranges };
 }
 
 /** Says of rising offsets whether they stand in a quotation and outside square brackets. */
@@ -155,42 +194,43 @@ function linkTracker(links: CitationContext['links']): (start: number, end: numb
 }
 
 /** Citations the wording makes and OLRC did not link, whether or not the sections exist. */
-export function readTextCitations(text: string, context: CitationContext): TextCitation[] {
+export function readTextCitations(text: string, context: CitationContext): TextCitations {
   const { bareMeansSameTitle, links, quotesOtherActs, title } = context;
   const citations: TextCitation[] = [];
-  const add = (citedTitle: string, { at, number, path }: ListItem): void => {
-    citations.push({ title: citedTitle, number: number.replace('-', '\u{2013}'), path, at });
+  const ranges: CitedRange[] = [];
+  let isLinked = linkTracker(links);
+  // Without a title behind it, a tail that only commas join may not belong to the list: `under
+  // section 14526, 75 percent of` cites one section.
+  const cite = (citedTitle: string, list: CitedList, isWhole: boolean): void => {
+    const cited = isWhole ? list.items : list.items.slice(0, list.joined);
+    for (const { at, end, number, path } of cited) {
+      if (!isLinked(at, end)) citations.push({ title: citedTitle, number, path, at });
+    }
+    const end = cited.at(-1)?.end ?? 0;
+    for (const [from, to] of list.ranges) {
+      if (to.end <= end) ranges.push({ title: citedTitle, from, to, at: from.at });
+    }
   };
 
   const isQuoted = quotationTracker(text);
-  let isLinked = linkTracker(links);
-  for (const start of text.matchAll(LIST_START)) {
-    const { end, items, joined } = readList(text, start.index + start[0].length);
-    if (items.length === 0) continue;
-    FOLLOWED_BY.lastIndex = end;
-    FOLLOWED_LATER.lastIndex = end;
+  for (const { 0: opening, index } of text.matchAll(LIST_START)) {
+    const list = readList(text, index, index + opening.length);
+    if (list.items.length === 0) continue;
+    FOLLOWED_BY.lastIndex = list.end;
+    FOLLOWED_LATER.lastIndex = list.end;
     const followed = FOLLOWED_BY.exec(text) ?? FOLLOWED_LATER.exec(text);
     let citedTitle: string | undefined;
     if (!followed) citedTitle = bareMeansSameTitle ? title : undefined;
     else if (followed[2]) citedTitle = String(Number(followed[2]));
-    else if (followed[1] && !(quotesOtherActs && isQuoted(start.index))) citedTitle = title;
-    if (citedTitle === undefined) continue;
-    // Without a title behind it, a tail that only commas join may not belong to the list: `under
-    // section 14526, 75 percent of` cites one section.
-    const cited = followed ? items : items.slice(0, joined);
-    cited.forEach((item, index) => {
-      if (!isLinked(item.at, item.end)) {
-        add(citedTitle, index === 0 ? { ...item, at: start.index } : item);
-      }
-    });
+    else if (followed[1] && !(quotesOtherActs && isQuoted(index))) citedTitle = title;
+    if (citedTitle !== undefined) cite(citedTitle, list, followed !== null);
   }
 
   isLinked = linkTracker(links);
-  for (const match of text.matchAll(CODE_CITATION)) {
-    const end = match.index + match[0].length;
-    if (isLinked(match.index, end)) continue;
-    const [, citedTitle, number = '', path = ''] = match;
-    add(String(Number(citedTitle)), { at: match.index, end, number, path: toPath(path) });
+  for (const { 0: opening, 1: citedTitle, index } of text.matchAll(CODE_CITATION)) {
+    const list = readList(text, index, index + opening.length);
+    CLOSED.lastIndex = list.end;
+    cite(String(Number(citedTitle)), list, CLOSED.test(text));
   }
-  return citations;
+  return { citations, ranges };
 }

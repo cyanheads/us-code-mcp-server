@@ -1,6 +1,6 @@
 <div align="center">
   <h1>@cyanheads/us-code-mcp-server</h1>
-  <p><b>Resolve US Code citations, read sections with their notes and amendment history, search statutes, and find citing provisions via MCP. STDIO or Streamable HTTP.</b>
+  <p><b>Read US Code sections by citation with notes and amendment history, trace what a law changed, find citing provisions, and search statutes via MCP. STDIO or Streamable HTTP.</b>
   <div>4 Tools</div>
   </p>
 </div>
@@ -19,145 +19,61 @@
 
 </div>
 
+<div align="center">
+
+**Public Hosted Server:** [https://us-code.caseyjhand.com/mcp](https://us-code.caseyjhand.com/mcp)
+
+</div>
+
 ---
 
 ## Overview
 
-The United States Code as the House Office of the Law Revision Counsel (OLRC) publishes it: 53 titles, the appendices with their court rules and reorganization plans, and OLRC's notes. Resolve a citation down to the subsection, read the text with its source credit and amendment history, search statutes and names of laws, and list the provisions that cite a section or a law. Runs as a stdio process or a Streamable HTTP server that you host. Ships the `us-code-guide` agent skill (`skill://us-code-guide/SKILL.md`), which covers going from a section of an act to the Code, updating old citations, finding earlier wording, and the checks to make before saying that nothing cites a section.
+The United States Code as the House Office of the Law Revision Counsel (OLRC) publishes it: 53 titles, the appendices with the federal court rules and reorganization plans, and OLRC's notes. Read a provision by citation, down to the subsection, with its source credit and amendment history. Search statutory text, notes, and the names of laws, list what cites a section, or start from an act: section 504 of the Rehabilitation Act leads to 29 U.S.C. § 794. Runs as a stdio process, a local Streamable HTTP server, or the public hosted endpoint above, without an API key. Ships the `us-code-guide` agent skill (`skill://us-code-guide/SKILL.md`), which MCP clients read for tracing an act to the Code, updating old citations, finding earlier wording, and checking before they say that nothing cites a section.
 
-No API key is needed. On first run the server downloads the current Code from OLRC (109 MB) and builds a local index of about 670 MB, so read [First run](#first-run) before installing.
-
-What it does not do:
-
-- It holds one release point, the current one. There are no earlier editions and no text as of a past date.
-- There are no regulations, no case law, and no text of public laws.
-- It is not legal advice.
-
-Editorial notes, footnotes, and the classification of laws into the titles that are not positive law are OLRC's work. The text of the Code is in the public domain (17 U.S.C. 105).
+On first run a local server downloads the current Code (109 MB) and builds a local index of about 670 MB; see [First run](#first-run). It holds only OLRC's current release point, so there is no text as of a past date. Regulations, case law, and the text of public laws are not covered. It is not legal advice.
 
 ### Tools
 
 | Tool | Description |
 |:---|:---|
-| `uscode_get_section` | Resolve citations and read the provision, its source credit, and its notes |
+| `uscode_get_section` | Read provisions by citation: text, source credit, and notes |
 | `uscode_search_sections` | Search statutory text, OLRC's notes, or the names of laws |
 | `uscode_browse_titles` | List the titles, then walk down one level at a time |
-| `uscode_find_references` | List the provisions that cite a section, what a law changed, or where a section of an act is codified |
-
-## Examples
-
-Answers are from release point `119-162not155`, shortened with `…`. Every answer also carries the `release` it comes from.
-
-Read a citation:
-
-```jsonc
-// uscode_get_section { "citations": ["42 U.S.C. § 1983"] }
-{
-  "release": {
-    "publisher": "Office of the Law Revision Counsel, U.S. House of Representatives",
-    "releasePoint": "119-162not155",
-    "currentThrough": "Public Law 119-162, except for Public Law 119-155"
-  },
-  "results": [{
-    "input": "42 U.S.C. § 1983",
-    "outcome": "found",
-    "units": [{
-      "key": "/us/usc/t42/s1983",
-      "citation": "42 U.S.C. § 1983",
-      "heading": "Civil action for deprivation of rights",
-      "status": "current",
-      "title": { "number": "42", "name": "THE PUBLIC HEALTH AND WELFARE", "positiveLaw": false },
-      "characters": 887,
-      "text": "Every person who, under color of any statute, ordinance, regulation, custom, or usage, of any State …",
-      "sourceCredit": "(R.S. § 1979; Pub. L. 96–170, § 1, Dec. 29, 1979, 93 Stat. 1284; …)",
-      "noteCount": 3,
-      "notes": [
-        …
-        { "number": 2, "topic": "amendments", "heading": "Amendments", "characters": 487, … },
-        …
-      ],
-      …
-    }]
-  }],
-  …
-}
-```
-
-Find where section 504 of the Rehabilitation Act is codified. The name gives the law, and the law with its section gives the Code section:
-
-```jsonc
-// uscode_search_sections { "query": "Rehabilitation Act of 1973", "in": "names" }
-{
-  "hits": [{
-    "citation": "29 U.S.C. § 701",
-    "name": "Rehabilitation Act of 1973",
-    "law": "Pub. L. 93–112",
-    …
-  }],
-  "totalCount": 1,
-  "matches": { "text": 120, "notes": 196, "names": 1 },
-  …
-}
-
-// uscode_find_references { "target": "Pub. L. 93-112, § 504", "in": "source_credit" }
-{
-  "references": [{
-    "citation": "29 U.S.C. § 794",
-    "heading": "Nondiscrimination under Federal grants and programs",
-    "foundIn": "source_credit",
-    "cites": "title V, § 504",
-    "basis": "link",
-    …
-  }],
-  "totalCount": 1,
-  …
-}
-```
-
-A number that Congress used twice returns both sections, each with its own key:
-
-```jsonc
-// uscode_get_section { "citations": ["28 U.S.C. § 1932"], "detail": "outline" }
-{
-  "results": [{
-    "outcome": "ambiguous",
-    "guidance": "28 U.S.C. § 1932 names 2 provisions. Use the key of the one you want: /us/usc/t28/s1932~1 (Judicial Panel on Multidistrict Litigation); /us/usc/t28/s1932~2 (Revocation of earned release credit).",
-    …
-  }],
-  …
-}
-```
+| `uscode_find_references` | List what cites a section, what a law changed, or where a section of an act is codified |
 
 ## Capability reference
 
 ### `uscode_get_section` <sub>tool</sub>
 
-- `citations` takes 1 to 200 citations, keys, or uscode.house.gov URLs, such as `26 USC 501(c)(3)`, `section 552(a) of title 5`, `Fed. R. Civ. P. 12(b)(6)`, or `18 U.S.C. App. 3 § 4`. One call reads up to 25 provisions and returns the rest in `deferred`
-- Each result has an `outcome`: `found`, `ambiguous`, `enclosing_provision`, `subdivision_not_found`, `not_found`, or `unparsed`. A repealed, transferred, or omitted section resolves to its placeholder, with `pointsTo` when OLRC says where to look
-- `detail` is `auto` (a provision over 40,000 characters returns an outline of keys to read it by), `outline`, or `full` (one provision per call). Notes are listed, and `notes` returns them in full by number, by topic such as `amendments` or `effectiveDateOfAmendment`, or `"all"`
+- `citations` takes any number of citations, keys, or statute URLs from uscode.house.gov, law.cornell.edu, or govinfo.gov: `26 USC 501(c)(3)`, `42 U.S.C. §§ 1981-1983`, `section 552(a) of title 5`, `18 U.S.C. App. 3 § 4`. One call answers up to 200 of them with up to 25 provisions and returns the rest in `deferred`
+- Also read: lists and ranges of subdivisions (`5 U.S.C. § 552(b)(6), (7)(C)`, `5 U.S.C. § 552(b)(1) to (9)`, `Fed. R. Civ. P. 12(b)(6), 12(c)`), two citations in one string (`42 U.S.C. § 1983 and 28 U.S.C. § 1343`), `UCMJ art. 120`, a section with its act in front (`Clean Air Act, 42 U.S.C. § 7401`), a heading behind (`18 U.S.C. § 2: Principals`), and `Fed. R. Evid. 702 advisory committee's note to 2000 amendment`
+- `guidance` names the notes that record a change the text does not show
+- Each result has an `outcome`: `found`, `ambiguous`, `enclosing_provision`, `subdivision_not_found`, `not_found`, or `unparsed`. A number that Congress used twice, such as `28 U.S.C. § 1932`, is `ambiguous` and returns both sections, each with its own key. A repealed, transferred, or omitted section returns its placeholder, with `pointsTo` when OLRC names another provision. When a number once belonged to a section that was renumbered, `guidance` says where that one is now
+- `detail` is `auto` (a provision over 40,000 characters returns an outline of keys to read it by), `outline`, or `full` (whole text, one provision per call). Notes are listed by default; `notes` returns them in full by number, by topic such as `amendments` or `effectiveDateOfAmendment`, or all with `"all"`
 
 ---
 
 ### `uscode_search_sections` <sub>tool</sub>
 
 - `in` is `text` (headings and statutory text, without repealed and other placeholders), `notes` (amendment history, effective dates, earlier wording, uncodified provisions), or `names` (names of laws). Every answer counts the `matches` in all three
-- All words must appear. `OR`, `"phrases"`, `-word` or `NOT`, and a trailing `*` on three or more letters are supported. `within` scopes to a title or chapter, and `note_topics` narrows a notes search
-- 10 hits by default and up to 500, continued with `offset`. A `names` hit carries the `law` that OLRC credits, which `uscode_find_references` takes. For an old act named later that is the naming law (the Sherman Act gives Pub. L. 94–435), and acronyms that OLRC does not print as names, such as `HIPAA`, are not there
+- All words must appear. `OR`, `"phrases"`, parentheses to group (`marriage OR (civil action)`), `-word` or `NOT`, and a trailing `*` on three or more letters are supported. `within` scopes to a title or chapter, and `note_topics` narrows a notes search
+- 10 hits by default, up to 500, continued with `offset`. A `names` hit usually carries the `law` that has the name, which `uscode_find_references` takes as `target`. Acronyms that OLRC does not print as names, such as `HIPAA`, are found in `text` or `notes`
 
 ---
 
 ### `uscode_browse_titles` <sub>tool</sub>
 
 - With no `unit`, lists every title and appendix with `positiveLaw`, `sectionCount`, and the state of the index. `unit` takes a title, a chapter, or a key, such as `Title 42` or `42 U.S.C. ch. 21`
-- Returns the next level down with headings and `status`: 100 rows by default and up to 500, continued with `offset`
+- Returns the next level down with headings and `status`: 100 rows by default, up to 500, continued with `offset`
 
 ---
 
 ### `uscode_find_references` <sub>tool</sub>
 
-- `target` is a section or subdivision (`47 U.S.C. § 230`), a law (`Pub. L. 117-228`, `June 6, 1934, ch. 404`), or a section of a law (`Pub. L. 93-112, § 504`). Filter with `in` (`any`, `text`, `notes`, and for laws `source_credit` or `heading`), `within`, and `current_only`
-- Each row has `foundIn`, `cites`, and `basis`: `link` for a citation that OLRC linked, `wording` for one read from the words. For a law, `source_credit` means it enacted or amended the section and `heading` means it repealed or moved it. 25 rows by default and up to 1,500
-- Covers citations inside the Code only. A citation such as `section 5 of such Act` is not found, and a range matches at its two ends. A title, chapter, court rule, or plan as `target` fails as `target_not_citable`
+- `target` is a section or subdivision (`47 U.S.C. § 230`), a law (`Pub. L. 117-228`, `June 6, 1934, ch. 404`), or a section of a law (`Clean Air Act § 111`, `Pub. L. 93-112, § 504`, `R.S. § 1979`). Filter with `in` (`any`, `text`, `notes`, and for laws `source_credit` or `heading`), `within`, and `current_only`
+- Each row has `foundIn`, `cites`, and `basis`: `link` for a citation that OLRC linked, `wording` for one read from the words. For a law, `source_credit` means it enacted or amended the section, and `heading` means the heading of a repealed provision names it, as a rule because it made the repeal. 25 rows by default, up to 1,500, continued with `offset`
+- Covers citations inside the Code only. A section inside a cited range is listed with the range in `cites`. It misses a citation such as `section 5 of such Act`. A title, chapter, court rule, or plan as `target` fails as `target_not_citable`
 
 ## Features
 
@@ -166,19 +82,25 @@ Built on [`@cyanheads/mcp-ts-core`](https://github.com/cyanheads/mcp-ts-core): s
 US Code-specific:
 
 - Tool calls are answered from a local SQLite index built from OLRC's USLM XML, so no query is sent to OLRC or another service
-- Checks OLRC for a new release point at startup and every 24 hours, and switches to the new index once it is built and has passed its checks
-- Citation resolver that handles court rules, appendix acts, reorganization plans, placeholders, and section numbers that Congress used twice
-- Until the first index is ready, a call waits up to 25 seconds and then fails as `index_building` with the progress. A build that failed reports `index_unavailable` with its cause
+- Checks OLRC for a new release point every 24 hours by default, and keeps serving the old index until the new one is built and checked
+- Reads court rules, appendix acts, and reorganization plans by citation, as well as sections of the numbered titles
+- Returns source credits as printed and as a list of laws, many with govinfo.gov links to the public law (104th Congress and later) or its Statutes at Large page
 
 Agent-friendly output:
 
-- Every answer names the publisher, the release point, and what the text is current through, exclusions included. Sections and search hits say whether the title is positive law; where a numbered title is not, its text is prima facie evidence of the law and the Statutes at Large control
-- A citation that does not resolve is a result for that item, with `guidance` on what to try, and the other citations in the call are answered
-- Nothing is cut to fit a size: a long provision returns an outline, and every list that continues returns `nextOffset`. A `limit` above the cap is reduced to it with a notice
+- Provenance: every answer names the publisher, the release point, and what the text is current through, exclusions included. `positiveLaw` says whether a title has been enacted as law; where a numbered title has not, its text is prima facie evidence of the law and the Statutes at Large control
+- Partial failure: a citation that does not resolve is a result of its own with `guidance` on what to try, and the other citations in the call are still answered
+- No silent cuts: a long provision returns an outline, a list that continues returns `nextOffset`, and a `limit` above the cap is reduced to it with a notice
 
 ## Getting started
 
-Add it to Claude Code:
+Connect to the hosted instance, no install:
+
+```sh
+claude mcp add --transport http us-code-mcp-server https://us-code.caseyjhand.com/mcp
+```
+
+Or run it locally:
 
 ```sh
 claude mcp add us-code-mcp-server -- npx -y @cyanheads/us-code-mcp-server
@@ -206,13 +128,13 @@ The server starts at once and builds the index in the background.
 | Cost | Amount |
 |:---|:---|
 | Download | One 109 MB zip from `uscode.house.gov` |
-| Time to the first answer | 81 seconds, measured from an empty directory on a good connection. Most of it is the build |
-| Disk | About 670 MB for the index. A first build peaks near 780 MB |
-| Memory | About 350 MB at the peak of a build. An idle container used 84 MB |
+| Time to the first answer | About 1 to 1.5 minutes on a fast connection, about half of it the build. At 1 Mbit/s the download alone takes about 15 minutes |
+| Disk | About 670 MB for the index, near 780 MB while the first one is built |
+| Memory | About 350 MB at the peak of a build, about 100 MB idle |
 
-A call made before the index is ready waits up to 25 seconds, then answers `index_building` with its progress; call again with the same arguments. On a slow connection the download takes longer (about 15 minutes at 1 Mbit/s).
+A call made before the index is ready waits up to 25 seconds, then fails as `index_building` with the progress; call again with the same arguments. A failed build answers `index_unavailable` with the cause. A damaged index is noticed at the first call that reads the damage and is built again (another 109 MB); after two repairs in a row within a day, the server waits a day before the next one and says to check the disk.
 
-OLRC publishes a new release point every week or two, and the server then downloads and builds again. The old index keeps answering meanwhile, and the two sit side by side, about 1.45 GB of disk, until shortly after the switch. A build starts only with 1 GB free.
+When OLRC publishes a new release point, the server downloads and builds again. The old index keeps answering meanwhile. Until shortly after the switch the two take about 1.45 GB of disk, and a build starts only with 1 GB free.
 
 The index lives in the user's cache directory, so it survives upgrades and clearing the `npx` cache: `~/Library/Caches/us-code-mcp-server` (macOS), `$XDG_CACHE_HOME` or `~/.cache`, then `us-code-mcp-server` (Linux), or `%LOCALAPPDATA%\us-code-mcp-server\Cache` (Windows, not yet tested). Keep it on a local disk, since it relies on file locks.
 
@@ -223,12 +145,12 @@ Every variable is optional.
 | Variable | Description | Default |
 |:---|:---|:---|
 | `USCODE_INDEX_DIR` | Directory of the index. Processes may share it. Use a local disk, and let no other user write there. | user cache directory |
-| `USCODE_REFRESH_HOURS` | Whole hours between checks for a new release point, 0 to 8760. `0` builds a missing index and never checks again. | `24` |
+| `USCODE_REFRESH_HOURS` | Whole hours between checks for a new release point, 0 to 8760. `0` builds a missing or damaged index and never checks again. | `24` |
 | `USCODE_CLAMP_LIMITS` | `false` rejects a `limit` above a tool's cap instead of reducing it. | `true` |
 | `MCP_TRANSPORT_TYPE` | Transport: `stdio` or `http`. | `stdio` |
 | `MCP_HTTP_HOST` | HTTP server host. | `127.0.0.1` |
 | `MCP_HTTP_PORT` | HTTP server port. | `3010` |
-| `MCP_SESSION_MODE` | HTTP session mode: `stateless`, `stateful`, or `auto`. | `auto` |
+| `MCP_SESSION_MODE` | HTTP session mode: `stateless`, `stateful`, or `auto`. | `stateless` |
 | `MCP_AUTH_MODE` | Authentication: `none`, `jwt`, or `oauth`. | `none` |
 | `MCP_LOG_LEVEL` | Log level (`debug`, `info`, `warning`, `error`, etc.). | `info` |
 | `LOGS_DIR` | Directory for log files (Node.js only). A relative path resolves against the application root, which for an installed server is the server package's own directory. | `<app-root>/logs` |

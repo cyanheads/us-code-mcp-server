@@ -4,10 +4,11 @@
  * @module services/us-code/citation/select-provision
  */
 
+import { PROVISION_KINDS } from '../uslm/uslm-node.js';
 import type { CitationLookup } from './citation-lookup.js';
 import { formatPath } from './format-citation.js';
 import { guidance } from './guidance.js';
-import { countUnmarked, findMisplaced } from './printed-labels.js';
+import { countUnmarked, findBeside, findMisplaced } from './printed-labels.js';
 import type { Resolution, ResolvedUnit } from './resolved-citation.js';
 import {
   childIndices,
@@ -17,13 +18,6 @@ import {
   type PathMatch,
   subdivisionKeys,
 } from './subdivision.js';
-
-/** Units that hold statutory text. The other kinds hold units. */
-export const PROVISION_KINDS: ReadonlySet<string> = new Set([
-  'courtRule',
-  'reorganizationPlan',
-  'section',
-]);
 
 /** Answer for units named without a path. */
 export function answerUnits(
@@ -109,6 +103,7 @@ export function answerPath(
       outcome: 'enclosing_provision',
       units: printing.map(({ unit }) => unit),
       guidance: [...new Set(lines)],
+      ...(printing.every(({ depth }) => depth + most < labels.length) && { isPartial: true }),
     };
   }
 
@@ -126,13 +121,34 @@ export function answerPath(
       nameOf(unit),
       formatPath(labels.slice(depth + count)),
     );
-    return [{ line, unit }];
+    return [{ isPartial: depth + count < labels.length, line, unit }];
   });
   if (misplaced.length > 0) {
     return {
       outcome: 'enclosing_provision',
       units: misplaced.map(({ unit }) => unit),
       guidance: [...new Set(misplaced.map(({ line }) => line))],
+      ...(misplaced.every(({ isPartial }) => isPartial) && { isPartial: true }),
+    };
+  }
+
+  const beside = levels.flatMap(({ candidate, depth, outline, parent }) => {
+    const found = findBeside(outline, parent, labels.slice(depth));
+    if (!found) return [];
+    const unit = levelOf(candidate, outline, found.enclosing);
+    const line = guidance.beside(
+      `(${labels[depth]})`,
+      `(${labels[depth - 1]})`,
+      formatPath(found.markedAs),
+      nameOf(unit),
+    );
+    return [{ line, unit }];
+  });
+  if (beside.length > 0) {
+    return {
+      outcome: 'enclosing_provision',
+      units: beside.map(({ unit }) => unit),
+      guidance: [...new Set(beside.map(({ line }) => line))],
     };
   }
 
@@ -209,6 +225,17 @@ export function select(
 ): Resolution {
   if (path.length === 0) return answerUnits(lookup, units, citation);
   return answerPath(lookup, units, path, citation, (outline) => matchPath(outline, path));
+}
+
+/** Whether one of the units has a subdivision: marked, or printed whole without markup. */
+export function hasPath(
+  lookup: CitationLookup,
+  units: readonly ResolvedUnit[],
+  path: readonly string[],
+): boolean {
+  if (units.length === 0) return false;
+  const { isPartial = false, outcome } = select(lookup, units, path, '');
+  return outcome !== 'subdivision_not_found' && !isPartial;
 }
 
 /** `(c)(3)`, or the citation of a whole unit. */

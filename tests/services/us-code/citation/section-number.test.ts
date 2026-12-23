@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  dashedRange,
   isSectionNumber,
   sectionNumbers,
   sortKey,
@@ -86,6 +87,24 @@ describe('isSectionNumber', () => {
 
   it.each(['1983 ', 'IV', '12.1', '1983–', '1395w-4', '1395w—4'])('rejects %j', (value) => {
     expect(isSectionNumber(value)).toBe(false);
+  });
+});
+
+describe('dashedRange', () => {
+  it.each([
+    ['3114–3116', ['3114', '3116']],
+    ['77a–77aa', ['77a', '77aa']],
+    ['668dd–668ee', ['668dd', '668ee']],
+    ['9–11', ['9', '11']],
+    // The number of one section, or one that is gone.
+    ['1395w–4', undefined],
+    ['300aa–1', undefined],
+    ['276a–276a', undefined],
+    ['5', undefined],
+    ['1–2–3', undefined],
+    ['1–b', undefined],
+  ])('reads %s as %j', (number, ends) => {
+    expect(dashedRange(number)).toEqual(ends);
   });
 });
 

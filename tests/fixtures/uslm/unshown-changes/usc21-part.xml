@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t21" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 21</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>21</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-11-05T02:00:09</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id236ac3bb-d94b-11f1-959a-b5d39ea12fee" identifier="/us/usc/t21"><num value="21">Title 21—</num><heading>FOOD AND DRUGS</heading>
+<chapter style="-uslm-lc:I81" id="id2378f4fd-d94b-11f1-959a-b5d39ea12fee" identifier="/us/usc/t21/ch9"><num value="9">CHAPTER 9—</num><heading>FEDERAL FOOD, DRUG, AND COSMETIC ACT</heading>
+<subchapter style="-uslm-lc:I81" id="id23ad7225-d94b-11f1-959a-b5d39ea12fee" identifier="/us/usc/t21/ch9/schV"><num value="V">SUBCHAPTER V—</num><heading>DRUGS AND DEVICES</heading>
+<part style="-uslm-lc:I81" id="id24225461-d94b-11f1-959a-b5d39ea12fee" identifier="/us/usc/t21/ch9/schV/ptI"><num value="I" class="small-caps">Part I—</num><heading class="small-caps">Nonprescription Sunscreen and Other Active Ingredients</heading>
+<notes type="uscNote" id="id24225462-d94b-11f1-959a-b5d39ea12fee">
+<note style="-uslm-lc:I84" topic="prospectiveAmendment" id="id24225463-d94b-11f1-959a-b5d39ea12fee"><heading class="centered fontsize8 smallCaps">Termination of Part</heading><p style="-uslm-lc:I88" class="indent1 fontsize8 italic">This part ceased to be effective at the end of fiscal year 2022, see <ref href="/us/usc/t21/s360fff–8">section 360fff–8 of this title</ref>.</p>
+</note>
+</notes>
+<section style="-uslm-lc:I80" id="id2422547d-d94b-11f1-959a-b5d39ea12fee" identifier="/us/usc/t21/s360fff–1">
+<num value="360fff–1">§ 360fff–1.</num>
+<heading> Submission of requests</heading>
+<content>
+<p style="-uslm-lc:I11" class="indent0">Any person may submit a request to the Secretary for a determination of whether a nonprescription sunscreen active ingredient or a combination of nonprescription sunscreen active ingredients, for use under specified conditions, to be prescribed, recommended, or suggested in the labeling thereof (including dosage form, dosage strength, and route of administration) is GRASE and should be included in part 352 of title 21, Code of Federal Regulations (or any successor regulations) concerning nonprescription sunscreen.</p>
+</content>
+<sourceCredit id="id2422547e-d94b-11f1-959a-b5d39ea12fee">(<ref href="/us/act/1938-06-25/ch675/s586A">June 25, 1938, ch. 675, § 586A</ref>, as added <ref href="/us/pl/113/195/s2/a">Pub. L. 113–195, § 2(a)</ref>, <date date="2014-11-26">Nov. 26, 2014</date>, <ref href="/us/stat/128/2036">128 Stat. 2036</ref>.)</sourceCredit>
+</section>
+<section status="repealed" style="-uslm-lc:I80" id="id24249dee-d94b-11f1-959a-b5d39ea12fee" identifier="/us/usc/t21/s360fff–5">
+<num value="360fff–5">§ 360fff–5.</num>
+<heading> Repealed. <ref href="/us/pl/116/136/dA/tIII/s3854/b/5">Pub. L. 116–136, div. A, title III, § 3854(b)(5)</ref>, <date date="2020-03-27">Mar. 27, 2020</date>, <ref href="/us/stat/134/456">134 Stat. 456</ref></heading>
+</section>
+<section style="-uslm-lc:I80" id="id24249e30-d94b-11f1-959a-b5d39ea12fee" identifier="/us/usc/t21/s360fff–8">
+<num value="360fff–8">§ 360fff–8.</num>
+<heading> Sunset</heading>
+<content>
+<p style="-uslm-lc:I11" class="indent0">This part shall cease to be effective at the end of fiscal year 2022.</p>
+</content>
+<sourceCredit id="id24249e31-d94b-11f1-959a-b5d39ea12fee">(<ref href="/us/act/1938-06-25/ch675/s586H">June 25, 1938, ch. 675, § 586H</ref>, as added <ref href="/us/pl/116/136/dA/tIII/s3854/b/4">Pub. L. 116–136, div. A, title III, § 3854(b)(4)</ref>, <date date="2020-03-27">Mar. 27, 2020</date>, <ref href="/us/stat/134/456">134 Stat. 456</ref>.)</sourceCredit>
+</section>
+</part>
+</subchapter>
+</chapter>
+</title>
+</main>
+</uscDoc>

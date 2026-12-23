@@ -4,10 +4,11 @@
  * @module services/us-code/citation/set-aside
  */
 
-import { CODE, MARK, REGULATION } from './citation-grammar.js';
+import { CODE, CODE_CITATION, MARK, REGULATION, YEAR } from './citation-grammar.js';
+import { citeCommitteeNote, splitCommitteeNote } from './committee-note.js';
 import { isNumbered } from './label-run.js';
 import { openingOfLast, trimClosing } from './normalize-citation.js';
-import type { SetAside } from './parsed-citation.js';
+import type { CommitteeNote, SetAside } from './parsed-citation.js';
 
 export const NOTHING_SET_ASIDE: SetAside = { etSeq: false, note: false };
 
@@ -22,7 +23,7 @@ const CLOSING_LENGTH = 14;
 const MAX_LENGTH = 300;
 
 /** A year from 1925 to 2099, or a word that only an edition has. */
-const EDITION = /(?<!\d)(?:19(?:2[5-9]|[3-9]\d)|20\d\d)(?!\d)|\bed\.|\bsupp\. ?[0-9ivx]|\bwest/i;
+const EDITION = new RegExp(String.raw`(?<!\d)${YEAR}(?!\d)|\bed\.|\bsupp\. ?[0-9ivx]|\bwest`, 'i');
 /** `Civil Rights Act of 1964`, whose year is no edition. */
 const NAME_WITH_YEAR = /(?<![A-Za-z])(?!Edition)[A-Z][a-z]{2,} of \d{4}(?!\d)/;
 
@@ -46,9 +47,11 @@ const CHANGES_WHAT_IS_CITED =
 const LABEL = /^[0-9A-Za-z]{1,7}(?:\u{2013}[0-9A-Za-z]{1,3})?$/u;
 /** `ERISA`: longer than one letter repeated, and no roman number. */
 const ACRONYM = /^[A-Z][A-Za-z]{2,6}$/;
-/** A section number with its mark and its labels, or any other number. */
+/** The Revised Statutes, whose short name has no word in it. `A.R.S.` is another code. */
+const REVISED_STATUTES = /(?<![0-9A-Za-z.])(?:r\. ?s\.|rs(?= ))(?![0-9A-Za-z])/i;
+/** A section number with its mark and its labels, a list of them included, or any other number. */
 const ADDRESS =
-  /(?:(?:\u{a7} ?\u{a7}?|sec(?:tions?|s?\.)?) ?)?\d{1,5}[A-Za-z]{0,3}(?:\u{2013}\d{1,5}[A-Za-z]{0,3})?(?: ?\([0-9A-Za-z]{1,7}\))*/giu;
+  /(?:(?:\u{a7} ?\u{a7}?|sec(?:tions?|s?\.)?) ?)?\d{1,5}[A-Za-z]{0,3}(?:\u{2013}\d{1,5}[A-Za-z]{0,3})?(?:(?: |\u{2013}|,? (?:(?:and|or|to|through) )?)?\([0-9A-Za-z]{1,7}\))*/giu;
 /** A letter alone is a label, unless it is an article or an initial. */
 const LONE_LETTER = /(?<![0-9A-Za-z])[b-z](?![0-9A-Za-z.])/;
 const CONNECTIVES = new Set(['also', 'and', 'cf', 'for', 'see', 'the', 'through', 'thru']);
@@ -63,7 +66,7 @@ function namesAnother(words: string): boolean {
 
 /**
  * Whether the words in a parenthesis name something and cannot be read as a part of the citation.
- * `(ERISA \u{a7} 502(a)(1)(B))` does. `(c)(3)`, `(c and d)`, and `(section 502)` do not.
+ * `(ERISA \u{a7} 502(a)(1)(B))` and `(R.S. \u{a7} 1979)` do. `(c)(3)`, `(c and d)`, and `(section 502)` do not.
  */
 function isName(words: string): boolean {
   if (OTHER_SOURCE.test(words) || REGULATION.test(words)) return false;
@@ -71,15 +74,89 @@ function isName(words: string): boolean {
   if (LABEL.test(words)) return ACRONYM.test(words) && !isNumbered(words);
   const rest = words.replace(ADDRESS, ' ');
   if (/[()]/.test(rest) || LONE_LETTER.test(rest)) return false;
+  if (REVISED_STATUTES.test(rest)) return true;
   return (rest.match(/[A-Za-z]{3,}/g) ?? []).some(
     (word) => !isNumbered(word) && !CONNECTIVES.has(word.toLowerCase()),
   );
 }
 
-/** What a citation was read without, as written. */
-export function listSetAside({ edition, etSeq, ff, note, words = [] }: SetAside): string[] {
-  const parts = [...words, edition, note && 'note', etSeq && (ff ? 'ff.' : 'et seq.')];
+/** `under Fed. R. Evid. 702`: the Code prints the court rules, so this is a second provision. */
+const COURT_RULE =
+  /(?<![a-z])(?:fed(?:eral|\.)? ?r(?:ules?|\.)|f\.? ?r\.? ?(?:(?:c|cr|crim|a|b)\.? ?p|e)(?![a-z]))/i;
+/** Whether words beside a citation only name its law, so that they can be left out. */
+export function namesLaw(words: string): boolean {
+  return (
+    words.length <= MAX_LENGTH && !namesAnother(words) && !COURT_RULE.test(words) && isName(words)
+  );
+}
+
+/** `See`, `see also`, `See, e.g.,`: a signal of a brief, which says nothing about the provision. */
+const SIGNAL = /^(?:(?:but )?see(?: also| generally)?(?:, e\.g\.)?,?|cf\.|accord)$/i;
+
+/** A citation of the Code, and the words in front of it. */
+export interface LeadSplit {
+  readonly body: string;
+  /** Whether the words only name the law or introduce the citation, so that they can be left out. */
+  readonly isName: boolean;
+  readonly lead: string;
+}
+
+/**
+ * Splits a normalized citation from what stands before its title number: `Clean Air Act, 42 U.S.C.
+ * \u{a7} 7401`, `section 504 of the Rehabilitation Act of 1973 (29 U.S.C. 794)`, `See 28 U.S.C.
+ * \u{a7} 1331`. Undefined when the text holds no citation of the Code, or opens with one.
+ */
+export function splitLead(text: string): LeadSplit | undefined {
+  const at = CODE_CITATION.exec(text)?.index;
+  if (!at) return;
+  const joint = / ?\($|,? ?$/.exec(text.slice(Math.max(0, at - 3), at))?.[0] ?? '';
+  const lead = text.slice(0, at - joint.length).trimEnd();
+  const isEnclosed = joint.endsWith('(');
+  const isClosed = isEnclosed && openingOfLast(text) === at - 1;
+  const isJoined = isClosed || joint.startsWith(',');
+  return {
+    lead,
+    body: isClosed ? trimClosing(text.slice(at, -1)) : text.slice(at),
+    isName: (!isEnclosed && SIGNAL.test(lead)) || (isJoined && namesLaw(lead)),
+  };
+}
+
+/** What a citation was read without: as written, and a committee's note in the form read for it. */
+export function listSetAside({
+  committeeNote,
+  edition,
+  etSeq,
+  ff,
+  lead,
+  note,
+  words = [],
+}: SetAside): string[] {
+  const parts = [
+    lead,
+    ...words,
+    edition,
+    note && 'note',
+    etSeq && (ff ? 'ff.' : 'et seq.'),
+    committeeNote && citeCommitteeNote(committeeNote),
+  ];
   return parts.filter((part) => typeof part === 'string');
+}
+
+/** What is set aside from a citation and from the words behind it. */
+export function joinSetAside(citation: SetAside, behind: SetAside): SetAside {
+  const isTwice = citation.edition !== undefined && behind.edition !== undefined;
+  const words = [
+    ...(citation.words ?? []),
+    ...(isTwice ? [citation.edition] : []),
+    ...(behind.words ?? []),
+  ];
+  return {
+    ...citation,
+    ...behind,
+    etSeq: citation.etSeq || behind.etSeq,
+    note: citation.note || behind.note,
+    ...(words.length > 0 && { words }),
+  };
 }
 
 /** A citation, and what stood after it. */
@@ -90,10 +167,13 @@ export interface Split {
 
 /**
  * Splits off what closes a normalized citation, in whatever order it stands: `et seq.`, `note`, and
- * an edition, and with `takesNames` also names and remarks. Those are safe to leave out only after
- * a section, so the caller asks for them and looks at what the rest names.
+ * an edition. Names and remarks are safe to leave out only after a section, and the words for a
+ * committee's note have a meaning only after a rule, so the caller asks for the one or the other and
+ * looks at what the rest names. With `edition` nothing else is taken, for words that can end in `note`.
  */
-export function splitSetAside(text: string, takesNames: boolean): Split {
+export function splitSetAside(text: string, takes?: 'committeeNote' | 'edition' | 'names'): Split {
+  const takesNames = takes === 'names';
+  let committeeNote: CommitteeNote | undefined;
   let body = text;
   let edition: string | undefined;
   let etSeq = false;
@@ -102,7 +182,15 @@ export function splitSetAside(text: string, takesNames: boolean): Split {
   const words: string[] = [];
   let room = MAX_LENGTH;
   for (;;) {
-    const closing = CLOSING_WORDS.exec(body.slice(-CLOSING_LENGTH));
+    // Before `note` and a year, which are a part of these words.
+    const committee =
+      takes === 'committeeNote' && !committeeNote ? splitCommitteeNote(body) : undefined;
+    if (committee) {
+      committeeNote = committee.note;
+      body = trimClosing(committee.body);
+      continue;
+    }
+    const closing = takes === 'edition' ? null : CLOSING_WORDS.exec(body.slice(-CLOSING_LENGTH));
     const { remark, sequel } = closing?.groups ?? {};
     if (closing && (takesNames || !remark)) {
       if (remark) {
@@ -136,6 +224,7 @@ export function splitSetAside(text: string, takesNames: boolean): Split {
     setAside: {
       etSeq,
       note,
+      ...(committeeNote && { committeeNote }),
       ...(ff && { ff }),
       ...(edition !== undefined && { edition }),
       ...(words.length > 0 && { words: words.reverse() }),

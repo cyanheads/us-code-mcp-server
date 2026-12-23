@@ -4,7 +4,13 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { formatCitation, formatLaw } from '@/services/us-code/citation/format-citation.js';
+import {
+  formatCitation,
+  formatLaw,
+  formatLawSection,
+  formatRange,
+} from '@/services/us-code/citation/format-citation.js';
+import { parseCitation } from '@/services/us-code/citation/parse-citation.js';
 import { resolveCitations } from '@/services/us-code/citation/resolve-citation.js';
 import { sourceUrl } from '@/services/us-code/citation/source-url.js';
 import { CODE } from '../../../fixtures/citation/code.js';
@@ -112,7 +118,32 @@ describe('formatLaw', () => {
     ['1914-09-26/311', 'Sept. 26, 1914, ch. 311'],
     ['1901-03-03/854', 'Mar. 3, 1901, ch. 854'],
     ['1941-12-07/561', 'Dec. 7, 1941, ch. 561'],
+    ['rs', 'R.S.'],
   ])('prints %s as %s', (law, citation) => {
     expect(formatLaw(law)).toBe(citation);
+  });
+});
+
+describe('formatRange', () => {
+  it.each([
+    ['5', '551', '559', '5 U.S.C. §§ 551 to 559'],
+    ['15', '80a–1', '80b–2', '15 U.S.C. §§ 80a–1 to 80b–2'],
+    ['5', '552(b)(1)', '(b)(9)', '5 U.S.C. § 552(b)(1) to (b)(9)'],
+  ])(
+    'prints a range of title %s from %s to %s, which reads back',
+    (title, first, last, citation) => {
+      expect(formatRange(title, first, last)).toBe(citation);
+      expect(parseCitation(citation)).toMatchObject({ kind: 'sections', title });
+    },
+  );
+});
+
+describe('formatLawSection', () => {
+  it.each([
+    ['93-112', '504', 'Pub. L. 93–112, § 504'],
+    ['1934-06-06/404', '10', 'June 6, 1934, ch. 404, § 10'],
+    ['rs', '1977A', 'R.S. § 1977A'],
+  ])('prints section %s of %s', (law, section, citation) => {
+    expect(formatLawSection(law, section)).toBe(citation);
   });
 });

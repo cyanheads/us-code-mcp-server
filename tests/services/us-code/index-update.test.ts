@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  type DamagedPointer,
   IndexDirectory,
   type IndexPointer,
   type IndexProgress,
@@ -58,11 +59,12 @@ interface Outcome {
   replaced?: string | undefined;
 }
 
-function start(current?: IndexPointer): Outcome {
+function start(current?: IndexPointer, damaged?: DamagedPointer): Outcome {
   const outcome: Outcome = { isSettled: false };
   updateIndex(
     {
       current,
+      damaged,
       directory,
       fetch: olrc.fetch,
       onProgress: (step) => progress.push(step),
@@ -77,8 +79,8 @@ function start(current?: IndexPointer): Outcome {
   return outcome;
 }
 
-async function update(current?: IndexPointer): Promise<Outcome> {
-  const outcome = start(current);
+async function update(current?: IndexPointer, damaged?: DamagedPointer): Promise<Outcome> {
+  const outcome = start(current, damaged);
   await clock.runUntil(() => outcome.isSettled);
   return outcome;
 }
@@ -544,6 +546,87 @@ describe('a release point that keeps failing its checks', () => {
     await update();
     expect(olrc.zipRequests).toHaveLength(3);
     expect(readJson(path, REJECTION)).toMatchObject({ failures: 1 });
+  });
+});
+
+describe('a damaged index', () => {
+  /** An index built some hours ago and found damaged now. */
+  const damagedAfter = (hours: number, fields: Partial<IndexPointer> = {}): DamagedPointer =>
+    directory.markDamaged(
+      serve({ builtAt: new Date(Date.now() - hours * HOUR_MS).toISOString(), ...fields }),
+    );
+  /** The pointer of the last build, found damaged some hours later. */
+  async function damagedAgain(hours: number): Promise<DamagedPointer> {
+    await clock.advance(hours * HOUR_MS);
+    return directory.markDamaged(directory.readPointer() as IndexPointer);
+  }
+
+  it('is replaced as if there were none: the whole page, and fewer sections than it had', async () => {
+    build.result = { linkedReferences: 200_000, sections: 55_000 };
+    expect((await update(undefined, damagedAfter(5 * 24))).error).toBeUndefined();
+    expect(olrc.requests.map(({ headers }) => headers['if-modified-since'])).toEqual([
+      undefined,
+      undefined,
+    ]);
+    const pointer = readJson(path, POINTER);
+    expect(pointer).toMatchObject({ builtAt: NOW, repairs: 1, sections: 55_000 });
+    expect(pointer).not.toHaveProperty('damagedAt');
+  });
+
+  it.each([
+    ['a file that held for a day starts a new row', 24, 2, 1],
+    ['a file that held for less goes on with the row', 23.99, 1, 2],
+    ['the first repair counts as one, however short the file held', 0, undefined, 1],
+    ['a time of its build in the future counts as short', -5, 1, 2],
+  ])('is counted: %s', async (_, hours, repairs, expected) => {
+    const damaged = damagedAfter(hours, repairs === undefined ? {} : { repairs });
+    expect((await update(undefined, damaged)).error).toBeUndefined();
+    expect(readJson(path, POINTER).repairs).toBe(expected);
+  });
+
+  it('is built twice in a row, and then not until a day after the last build', async () => {
+    expect((await update(undefined, damagedAfter(1))).error).toBeUndefined();
+    expect((await update(undefined, await damagedAgain(1))).error).toBeUndefined();
+    expect(olrc.zipRequests).toHaveLength(2);
+    const third = await damagedAgain(1);
+    expect(third.repairs).toBe(2);
+
+    olrc.requests.length = 0;
+    await clock.advance(23 * HOUR_MS - 1);
+    const { error } = await update(undefined, third);
+    expect(error).toBeInstanceOf(IndexProblem);
+    expect(error).toMatchObject({ code: 'damaged_again' });
+    expect(olrc.requests).toEqual([]);
+    expect(readJson(path, POINTER)).toEqual(third);
+
+    await clock.advance(1);
+    expect((await update(undefined, third)).error).toBeUndefined();
+    expect(readJson(path, POINTER)).toMatchObject({ repairs: 3 });
+    // The row goes on, so one a day is all from here.
+    olrc.requests.length = 0;
+    expect((await update(undefined, await damagedAgain(1))).error).toMatchObject({
+      code: 'damaged_again',
+    });
+    expect(olrc.requests).toEqual([]);
+  });
+
+  it('may be built when the clock was set back behind its last build', async () => {
+    const damaged = damagedAfter(-48, { repairs: 2 });
+    expect((await update(undefined, damaged)).error).toBeUndefined();
+  });
+
+  it('keeps its count while checks confirm the new one, and loses it with a newer release', async () => {
+    await update(undefined, damagedAfter(1));
+    await clock.advance(HOUR_MS);
+    await update(directory.readPointer());
+    expect(readJson(path, POINTER)).toMatchObject({
+      checkedAt: '2026-12-22T13:00:00.000Z',
+      repairs: 1,
+    });
+    olrc.publish(NEWER);
+    await update(directory.readPointer());
+    expect(readJson(path, POINTER)).toMatchObject({ releasePoint: NEWER });
+    expect(readJson(path, POINTER)).not.toHaveProperty('repairs');
   });
 });
 

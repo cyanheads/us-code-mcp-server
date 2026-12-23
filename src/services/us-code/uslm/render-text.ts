@@ -105,11 +105,11 @@ type OutlineDraft = [
 
 const TO_CODE = '/us/usc/';
 /**
- * What follows a link that ends inside a number: OLRC links `5701\u{2013}570` of
- * `5701\u{2013}5707`, and `17` of `17o`. Such a link names another section, and the citation is
- * read from its words instead.
+ * The last character of a link that ends inside a number, and what follows it: OLRC links
+ * `5701\u{2013}570` of `5701\u{2013}5707`, `17` of `17o`, and `1395i` of `1395i-3`. Such a link names another
+ * section, or less than the range that is printed, and the citation is read from its words instead.
  */
-const WORD_GOES_ON = /^[\p{L}\p{N}]/u;
+const NUMBER_GOES_ON = /^(?:[\s\S][\p{L}\p{N}]|[\p{L}\p{N}][\u{2013}-]\p{N})/u;
 
 /** Markers of one text's footnotes: the printed number, with a letter when it was used before. */
 class FootnoteMarkers {
@@ -326,7 +326,7 @@ export function renderText(nodes: readonly UslmNode[], options: RenderOptions = 
     links: links
       .filter(
         ({ end, href }) =>
-          !(href.startsWith(TO_CODE) && WORD_GOES_ON.test(text.slice(end, end + 2))),
+          !(href.startsWith(TO_CODE) && NUMBER_GOES_ON.test(text.slice(end - 1, end + 2))),
       )
       .map(({ end, entry, href, start }) => ({
         href,

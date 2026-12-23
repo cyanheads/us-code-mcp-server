@@ -8,13 +8,26 @@
 import type { Unparsed } from './parsed-citation.js';
 import type { Scanner } from './scanner.js';
 
-/** The Code's name in all its spellings: `U.S.C.`, `USCA`, `U. S. C. S.`, `U.S. Code`. */
-export const CODE = String.raw`(?:u\.? ?s\.? ?c(?:ode|\.? ?[as](?![a-z])\.?|\.?)|united states code(?: annotated| service)?)(?![0-9a-z])`;
+/**
+ * The Code's name in all its spellings: `U.S.C.`, `USCA`, `U. S. C. S.`, `U.S. Code`. A number may
+ * touch it, as in `42USC1983`.
+ */
+export const CODE = String.raw`(?:u\.? ?s\.? ?c(?:ode|\.? ?[as](?![a-z])\.?|\.?)|united states code(?: annotated| service)?)(?![a-z])`;
 export const APPENDIX = String.raw`app(?:endix|\.)?(?![a-z])`;
 /** `§`, `§§`, `sec.`, `sections`. */
 export const MARK = String.raw`(?:\u{a7} ?\u{a7}?|sec(?:tion)?s?\.?(?![a-z]))`;
+/** A citation of the Code by its title number, wherever it stands: `42 U.S.C.` */
+export const CODE_CITATION = new RegExp(String.raw`(?<![0-9A-Za-z])\d{1,3} ?${CODE}`, 'iu');
+/** The Code of 1939 had other section numbers, so it is not title 26. */
+export const TAX_CODE = String.raw`(?:i\.? ?r\.? ?c\.?|internal revenue code)(?![a-z])(?: of 19(?:54|86))?`;
+export const BANKRUPTCY_CODE = String.raw`(?:united states |u\.? ?s\.? )?bankruptcy code(?![a-z])`;
 export const REGULATION =
   /(?<![a-z])(?:c\. ?f\. ?r(?![a-z])|cfr(?![a-z])|fed\. ?reg(?![a-z])|code of federal regulations|federal register)/iu;
+
+/** A year from 1925, the first edition, to 2099. */
+export const YEAR = String.raw`(?:19(?:2[5-9]|[3-9]\d)|20\d\d)`;
+/** Stands between two items of a list. */
+export const JOINT = `(?:[,;] ?(?:(?:and|or) |& ?)?| (?:and|or) | ?& ?)`;
 
 /** I to V are the only roman numbers that appendix acts and reorganization plans use. */
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];

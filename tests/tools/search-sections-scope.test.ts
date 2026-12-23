@@ -201,6 +201,11 @@ describe('note_topics', () => {
     ['the same topic twice', ['amendments', 'Amendments'], AMENDED],
     ['two topics', ['amendments', 'priorProvisions'], [...AMENDED, ...PRIOR].toSorted()],
     ['one that exists and one that does not', ['nonsense', 'PRIORPROVISIONS'], PRIOR],
+    ['one without its closing s', ['amendment'], AMENDED],
+    ['the words OLRC prints as a heading', ['Prior Provisions'], PRIOR],
+    ['underscores', ['prior_provisions'], PRIOR],
+    ['hyphens, capitals, and no closing s', [' PRIOR-Provision '], PRIOR],
+    ['one topic in several spellings', ['priorProvision', 'prior provisions'], PRIOR],
   ])('selects notes with %s', async (_, note_topics, expected) => {
     expect(await placesOf({ query: 'section', in: 'notes', note_topics })).toEqual(expected);
   });
@@ -214,6 +219,34 @@ describe('note_topics', () => {
     expect(await topicsOf(['effectiveDate'])).toEqual(['effectiveDate']);
     expect(await topicsOf(['effectiveDateOfAmendment'])).toEqual(['effectiveDateOfAmendment']);
     expect(await topicsOf(['effective', 'effective%', 'effectiveDate*'])).toEqual([]);
+    expect(await topicsOf(['effective date'])).toEqual(['effectiveDate']);
+    expect(await topicsOf(['Effective Dates of Amendments'])).toEqual([]);
+  });
+
+  it.each([
+    ['Effective Date', 'effective_date', 'effectiveDate'],
+    ['short title of amendment', 'shortTitleOfAmendments', 'shortTitleOfAmendment'],
+  ])('gives one answer for each way to write a topic: %s, %s, %s', async (...spellings) => {
+    const [first, ...others] = await Promise.all(
+      spellings.map((topic) =>
+        search({ query: 'section OR act', in: 'notes', note_topics: [topic], limit: 500 }),
+      ),
+    );
+    expect(first?.totalCount).toBeGreaterThan(0);
+    for (const other of others) expect(other).toEqual(first);
+  });
+
+  it('finds nothing when no note has any of the topics', async () => {
+    const { hits, matches, totalCount } = await search({
+      query: 'section',
+      in: 'notes',
+      note_topics: ['statutoryNotes', 'editorialNotes'],
+    });
+    expect({ hits, matches, totalCount }).toEqual({
+      hits: [],
+      matches: { text: 23, notes: 44, names: 0 },
+      totalCount: 0,
+    });
   });
 
   it('is every note when it holds only blanks', async () => {

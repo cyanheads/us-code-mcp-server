@@ -4,7 +4,7 @@
  * @module tests/tools/get-section.tool.test
  */
 
-import type { z } from '@cyanheads/mcp-ts-core';
+import { z } from '@cyanheads/mcp-ts-core';
 import { describe, expect, it } from 'vitest';
 import { browseTitlesTool } from '@/mcp-server/tools/definitions/browse-titles.tool.js';
 import { findReferencesTool } from '@/mcp-server/tools/definitions/find-references.tool.js';
@@ -96,6 +96,7 @@ describe('a section', () => {
               sourceCredit:
                 '(R.S. § 1979; Pub. L. 96\u{2013}170, § 1, Dec. 29, 1979, 93 Stat. 1284; Pub. L. 104\u{2013}317, title III, § 309(c), Oct. 19, 1996, 110 Stat. 3853.)',
               sourceCreditLaws: [
+                { law: 'R.S.', provision: '§ 1979', statutesAtLarge: [] },
                 {
                   law: 'Pub. L. 96\u{2013}170',
                   provision: '§ 1',
@@ -221,10 +222,10 @@ describe('an outcome that is not simply found', () => {
       'That appendix item cannot be addressed by number. Call uscode_browse_titles with unit /us/usc/t18a.',
     ],
     [
-      '5 U.S.C. § 552(b)(6), (7)(C)',
+      '5 U.S.C. § 552(b)(6), (ii)',
       'unparsed',
       [],
-      '"(7)(C)" after 5 U.S.C. § 552(b)(6) could not be read. Send each provision as its own citation.',
+      '"(ii)" after 5 U.S.C. § 552(b)(6) could not be read. Send each provision as its own citation.',
     ],
     [
       '40 C.F.R. § 122.26',
@@ -240,10 +241,16 @@ describe('an outcome that is not simply found', () => {
       'That cites a section of an act. Call uscode_find_references with "Pub. L. 93-112, § 504" to find where it is codified.',
     ],
     [
+      'R.S. § 1979',
+      'unparsed',
+      [],
+      'That cites a section of an act. Call uscode_find_references with "R.S. § 1979" to find where it is codified.',
+    ],
+    [
       'Respect for Marriage Act',
       'unparsed',
       [],
-      'Not read as a citation. To find a law by name, call uscode_search_sections with in: "names"; for a section of that law, then call uscode_find_references with its law value and the section, for example "Pub. L. 93-112, § 504". To search by words, use in: "text".',
+      'Not read as a citation. For a section of an act, call uscode_find_references with the full name of the act and the section, for example "Clean Air Act § 111". To find a law by name, call uscode_search_sections with in: "names"; to search by words, use in: "text".',
     ],
   ])('is explained for %s', async (citation, outcome, addresses, guidance) => {
     const result = await resultOf(citation);
@@ -487,6 +494,19 @@ describe('notes', () => {
     [['all', 'effectiveDate'], [1, 2, 3], ['effectiveDate']],
     [['', '  '], []],
     [['0', '-1', '1.0', '01'], [], ['0', '-1', '1.0', '01']],
+    [['1 ', '- 2', '_3', '3s'], [1], ['- 2', '_3', '3s']],
+    [['a-l-l', 'alls', 'a l l'], [], ['a-l-l', 'alls', 'a l l']],
+    [
+      ['Amendment', 'SEPARABILITY'],
+      [1, 2],
+    ],
+    [
+      ['amendment', 'prior provision', '3', 'amendment*'],
+      [1, 3],
+      ['prior provision', 'amendment*'],
+    ],
+    // Two ways to write one topic, and a group that notes stand in.
+    [['amendment', 'AMENDMENTS', 'statutoryNotes'], [1], ['statutoryNotes']],
   ])('are read when %j selects them', async (selectors, numbers, unmatched) => {
     const { notes = [], unmatchedNotes } = await unitOf('1 U.S.C. § 7', { notes: selectors });
     expect(notes.map(({ text: _, ...listed }) => listed)).toEqual(LISTED);
@@ -497,14 +517,17 @@ describe('notes', () => {
     expect(unmatchedNotes).toEqual(unmatched);
   });
 
-  it.each(['effectiveDate', 'effectivedate', 'EFFECTIVEDATE'])(
-    'are read by a topic in any case: %s',
-    async (topic) => {
-      const { notes = [], unmatchedNotes } = await unitOf('11 U.S.C. § 1', { notes: [topic] });
-      expect(notes.filter((listed) => 'text' in listed).map(({ number }) => number)).toEqual([2]);
-      expect(unmatchedNotes).toBeUndefined();
-    },
-  );
+  it.each([
+    'effectiveDate',
+    'EFFECTIVEDATE',
+    'Effective Date',
+    'effective_dates',
+    ' effective-date ',
+  ])('are read by a topic whatever way it is written: %s', async (topic) => {
+    const { notes = [], unmatchedNotes } = await unitOf('11 U.S.C. § 1', { notes: [topic] });
+    expect(notes.filter((listed) => 'text' in listed).map(({ number }) => number)).toEqual([2]);
+    expect(unmatchedNotes).toBeUndefined();
+  });
 
   it('have the words OLRC prints', async () => {
     const { notes = [] } = await unitOf('1 U.S.C. § 7', { notes: ['amendments'] });
@@ -778,15 +801,45 @@ describe('an outline', () => {
 describe('the input', () => {
   it.each([
     ['no citation', { citations: [] }],
-    ['a blank citation', { citations: [''] }],
-    ['more than 200 citations', { citations: Array.from({ length: 201 }, () => '1 USC 1') }],
     ['an unknown detail', { citations: ['1 USC 1'], detail: 'brief' }],
   ])('is refused with %s', (_, input) => {
     expect(getSectionTool.input.safeParse(input).success).toBe(false);
   });
 
-  it('takes 200 citations', () => {
-    const citations = Array.from({ length: 200 }, () => '1 USC 1');
-    expect(getSectionTool.input.safeParse({ citations }).success).toBe(true);
+  it('bounds neither how many citations there are nor how short one is', () => {
+    const { properties } = z.toJSONSchema(getSectionTool.input, { io: 'input' });
+    expect(properties?.citations).toEqual({
+      type: 'array',
+      minItems: 1,
+      items: { type: 'string', description: expect.any(String) },
+      description: expect.any(String),
+    });
+  });
+
+  it('can hold an empty citation, which is answered beside the others as one of spaces is', async () => {
+    const { data, text } = await call(getSectionTool, {
+      citations: ['42 USC 1983', '', '   ', '1 USC 1'],
+    });
+    expect(data.results.map(({ input, outcome }) => [input, outcome])).toEqual([
+      ['42 USC 1983', 'found'],
+      ['', 'unparsed'],
+      ['   ', 'unparsed'],
+      ['1 USC 1', 'found'],
+    ]);
+    const [, empty, spaces] = data.results;
+    expect(empty?.guidance).toMatch(/^Not read as a citation\. /);
+    expect(empty?.guidance).toBe(spaces?.guidance);
+    expect(text).toContain('## unparsed\nCitation: (empty)\n');
+  });
+
+  it('can hold nothing but empty citations', async () => {
+    const { data } = await call(getSectionTool, { citations: ['', ''] });
+    expect(data).toMatchObject({
+      results: [
+        { input: '', outcome: 'unparsed', units: [] },
+        { input: '', outcome: 'unparsed', units: [] },
+      ],
+      deferred: [],
+    });
   });
 });

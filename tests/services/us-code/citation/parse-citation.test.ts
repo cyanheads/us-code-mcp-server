@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { parseCitation } from '@/services/us-code/citation/parse-citation.js';
+import { parseCitation, parseHeaded } from '@/services/us-code/citation/parse-citation.js';
 
 const NOTHING = { etSeq: false, note: false };
 
@@ -132,16 +132,304 @@ describe('lists and ranges', () => {
   });
 
   it.each([
-    ['5 U.S.C. § 552(b)(6), (7)(C)', '5 U.S.C. § 552(b)(6)', '(7)(C)'],
+    ['5 U.S.C. § 552(b)(6), (7)(C), as codified', '5 U.S.C. § 552(b)(6), (7)(C)', 'as codified'],
+    // A year is an edition, and no label can go on behind it.
+    ['5 U.S.C. § 552(b)(6) (2018) and (7)(C)', '5 U.S.C. § 552(b)(6)(2018)', 'and (7)(C)'],
     ['42 U.S.C. §§ 1983 to 1981', '42 U.S.C. § 1983', 'to 1981'],
-    ['26 U.S.C. § 501(c)(3)-(4)', '26 U.S.C. § 501(c)(3)', '–(4)'],
+    ['26 U.S.C. § 501(c)(3)-(4)-(5)', '26 U.S.C. § 501(c)(3) to (4)', '–(5)'],
     ['42 U.S.C. §§ 1981(a) to 1983', '42 U.S.C. § 1981(a)', 'to 1983'],
-    ['42 U.S.C. § 1983 and 28 U.S.C. § 1343', '42 U.S.C. § 1983', 'and 28 U.S.C. § 1343'],
+    ['42 U.S.C. § 1983 and Rule 12(b)(6)', '42 U.S.C. § 1983', 'and Rule 12(b)(6)'],
     ['42 U.S.C. § 1983, as codified', '42 U.S.C. § 1983', 'as codified'],
     ['42 U.S.C. ch. 21, § 1983', '42 U.S.C. ch. 21', '§ 1983'],
-    ['Fed. R. Civ. P. 12(b)(6) and 12(c)', 'Fed. R. Civ. P. 12(b)(6)', 'and 12(c)'],
+    ['Fed. R. Civ. P. 26-37', 'Fed. R. Civ. P. 26', '–37'],
+    ['UCMJ arts. 77-134', 'UCMJ art. 77', '–134'],
   ])('says where it stopped in %j', (input, citation, tail) => {
     expect(reading(input)).toEqual({ kind: 'unparsed', reason: 'leftover', citation, tail });
+  });
+});
+
+describe('lists of subdivisions', () => {
+  const part = (...labels: string[]) => ({ kind: 'subdivision', isEnd: false, labels });
+  const end = (...labels: string[]) => ({ ...part(...labels), isEnd: true });
+  const section = (number: string, ...path: string[]) => ({ kind: 'section', number, path });
+
+  it.each([
+    '5 U.S.C. § 552(b)(6) and (7)(C)',
+    '5 U.S.C. § 552(b)(6), (7)(C)',
+    '5 U.S.C. § 552(b)(6); (7)(C)',
+    '5 U.S.C. § 552(b)(6), or (7)(C)',
+    '5 U.S.C. § 552(b)(6) & (7)(C)',
+    'section 552(b)(6) and (7)(C) of title 5',
+  ])('keep the labels of a later item as written: %s', (input) => {
+    expect(reading(input)).toMatchObject({
+      kind: 'sections',
+      title: '5',
+      items: [section('552', 'b', '6'), part('7', 'C')],
+    });
+  });
+
+  it.each(['–', ' to ', ' through ', ' - '])('read %j between labels as a range', (joint) => {
+    expect(reading(`5 U.S.C. § 552(b)(1)${joint}(9), 553(b)`)).toMatchObject({
+      items: [section('552', 'b', '1'), end('9'), section('553', 'b')],
+    });
+  });
+
+  it('are read in rules and articles too, with the word for them repeated or not', () => {
+    const items = [section('12', 'b', '6'), part('c'), section('56', 'a')];
+    for (const input of [
+      'Fed. R. Civ. P. 12(b)(6), (c), and 56(a)',
+      'Fed. R. Civ. P. 12(b)(6), (c), and Rule 56(a)',
+      'Rules 12(b)(6), (c), and 56(a) of the Federal Rules of Civil Procedure',
+    ]) {
+      expect(reading(input)).toEqual({ kind: 'rules', set: 'Civil', items });
+    }
+    for (const input of [
+      'UCMJ arts. 12(b)(6), (c), and 56(a)',
+      'Articles 12(b)(6), (c), and 56(a), UCMJ',
+      'art. 12(b)(6), (c), and art. 56(a) of the Uniform Code of Military Justice',
+    ]) {
+      expect(reading(input)).toEqual({ kind: 'articles', items });
+    }
+    expect(reading('Supp. R. b and C(4)')).toEqual({
+      kind: 'rules',
+      set: 'Admiralty',
+      items: [section('B'), section('C', '4')],
+    });
+  });
+});
+
+describe('several citations in one text', () => {
+  /** Inputs of the parts, each of which has to read the same alone. */
+  function parts(input: string): string[] | string {
+    const parsed = parseCitation(input);
+    if (parsed.kind !== 'several') return parsed.kind;
+    for (const part of parsed.parts) expect(parseCitation(part.input)).toEqual(part);
+    return parsed.parts.map((part) => part.input);
+  }
+
+  it.each([
+    ['42 U.S.C. § 1983 and 28 U.S.C. § 1343', ['42 U.S.C. § 1983', '28 U.S.C. § 1343']],
+    ['28 U.S.C. § 1331; 28 U.S.C. § 1332', ['28 U.S.C. § 1331', '28 U.S.C. § 1332']],
+    ['(28 U.S.C. § 1331); (28 U.S.C. § 1332)', ['28 U.S.C. § 1331', '28 U.S.C. § 1332']],
+    [
+      '42 U.S.C. § 1983 (2018) and 28 U.S.C. § 1343 note',
+      ['42 U.S.C. § 1983 (2018)', '28 U.S.C. § 1343 note'],
+    ],
+    [
+      'Clean Air Act, 42 U.S.C. § 7401 and 42 U.S.C. § 7521',
+      ['Clean Air Act, 42 U.S.C. § 7401', '42 U.S.C. § 7521'],
+    ],
+    [
+      'See 42 U.S.C. § 1983; Clean Air Act, 42 U.S.C. § 7401',
+      ['See 42 U.S.C. § 1983', 'Clean Air Act, 42 U.S.C. § 7401'],
+    ],
+    // Read whole between semicolons, so the article only introduces the section.
+    [
+      'Article 120, UCMJ, 10 U.S.C. § 920; Article 134, UCMJ, 10 U.S.C. § 934',
+      ['Article 120, UCMJ, 10 U.S.C. § 920', 'Article 134, UCMJ, 10 U.S.C. § 934'],
+    ],
+    // A number alone goes on with the list before it.
+    ['42 U.S.C. § 1983; 1985; 28 U.S.C. § 1331', ['42 U.S.C. § 1983; 1985', '28 U.S.C. § 1331']],
+    [
+      '42 U.S.C. § 1983, § 1985, and § 552 of title 5',
+      ['42 U.S.C. § 1983, § 1985', '§ 552 of title 5'],
+    ],
+    [
+      '42 U.S.C. § 1983, Fed. R. Civ. P. 12(b)(6), (c), and 28 U.S.C. § 1331',
+      ['42 U.S.C. § 1983', 'Fed. R. Civ. P. 12(b)(6), (c)', '28 U.S.C. § 1331'],
+    ],
+    [
+      '17 C.F.R. § 240.10b-5 and 15 U.S.C. § 78j(b)',
+      ['17 C.F.R. § 240.10b-5', '15 U.S.C. § 78j(b)'],
+    ],
+    ['42 U.S.C. § 405(g); Supp. R. Soc. Sec. 6', ['42 U.S.C. § 405(g)', 'Supp. R. Soc. Sec. 6']],
+    ['Supp. R. B and Supp. R. C', ['Supp. R. B', 'Supp. R. C']],
+    [
+      '42 U.S.C. § 1983; Rules Governing Section 2254 Cases, Rule 4',
+      ['42 U.S.C. § 1983', 'Rules Governing Section 2254 Cases, Rule 4'],
+    ],
+  ])('are read one by one: %s', (input, expected) => {
+    expect(parts(input)).toEqual(expected);
+  });
+
+  it.each([
+    ['Pub. L. 88-352, 42 U.S.C. § 2000e', 'sections'],
+    ['Article 120, UCMJ, 10 U.S.C. § 920', 'sections'],
+    ['UCMJ art. 120, 10 U.S.C. § 920', 'sections'],
+    ['Occupational Safety and Health Act, 29 U.S.C. § 651', 'sections'],
+    ['Reorganization Plan No. 3 of 1970, 5 U.S.C. App.', 'plan'],
+    ['Supplemental Rules for Social Security Actions under 42 U.S.C. § 405(g), Rule 6', 'rule'],
+    ['/us/usc/t42/s1983; /us/usc/t42/s1988', 'key'],
+    ['42 U.S.C. § 1983 (see 42 U.S.C. § 1988)', 'unparsed'],
+    ['42 U.S.C. § 1983; Rule 12(b)(6)', 'unparsed'],
+    ['42 U.S.C. § 1983 and former 42 U.S.C. § 1973', 'unparsed'],
+    ['former 42 U.S.C. § 405(g); Supp. R. 6', 'unparsed'],
+    ['42 U.S.C. § 1983; notice in Federal Register', 'unparsed'],
+    ['40 C.F.R. § 1 and 40 C.F.R. § 2', 'unparsed'],
+    // Neither title is sure to be the one of § 1985.
+    ['42 U.S.C. § 1983, section 552 of title 5, 1985', 'unparsed'],
+    // A heading can cite a section of its own.
+    [
+      '19 U.S.C. § 1644: Application of the Federal Aviation Act and section 1518(d) of title 33',
+      'unparsed',
+    ],
+  ])('are not found in %s', (input, kind) => {
+    expect(parts(input)).toBe(kind);
+  });
+
+  it.each([
+    ['42 U.S.C. § 1983 and R.S. § 1979', ['42 U.S.C. § 1983', 'R.S. § 1979']],
+    ['42 U.S.C. § 1983, Rev. Stat. § 1979', ['42 U.S.C. § 1983', 'Rev. Stat. § 1979']],
+    [
+      '42 U.S.C. § 1983 and section 1979 of the Revised Statutes',
+      ['42 U.S.C. § 1983', 'section 1979 of the Revised Statutes'],
+    ],
+    [
+      '42 U.S.C. § 405 and Aug. 14, 1935, ch. 531, § 5',
+      ['42 U.S.C. § 405', 'Aug. 14, 1935, ch. 531, § 5'],
+    ],
+    [
+      '42 U.S.C. § 405 and section 5 of the Act of August 14, 1935, ch. 531, and 28 U.S.C. § 1331',
+      ['42 U.S.C. § 405', 'section 5 of the Act of August 14, 1935, ch. 531', '28 U.S.C. § 1331'],
+    ],
+  ])('can be laws that have no number: %s', (input, expected) => {
+    expect(parts(input)).toEqual(expected);
+  });
+
+  it.each([
+    [
+      '18 U.S.C. § 2: Principals; 18 U.S.C. § 3: Accessory after the fact',
+      ['18 U.S.C. § 2: Principals', '18 U.S.C. § 3: Accessory after the fact'],
+    ],
+    [
+      '18 U.S.C. § 2 - Principals, and Fed. R. Evid. 702 - Testimony by ...',
+      ['18 U.S.C. § 2 - Principals', 'Fed. R. Evid. 702–Testimony by…'],
+    ],
+    [
+      'Clean Air Act, 42 U.S.C. § 7401: Congressional findings and 18 U.S.C. § 2',
+      ['Clean Air Act, 42 U.S.C. § 7401: Congressional findings', '18 U.S.C. § 2'],
+    ],
+    // The heading goes on behind a semicolon, and names laws there.
+    [
+      '16 U.S.C. § 397a: Establishment; notice in Federal Register; 18 U.S.C. § 2',
+      ['16 U.S.C. § 397a: Establishment; notice in Federal Register', '18 U.S.C. § 2'],
+    ],
+    [
+      '18 U.S.C. § 283: Repealed. Pub. L. 87-849, § 2; Pub. L. 100-180, § 822(a); 18 U.S.C. § 2',
+      [
+        '18 U.S.C. § 283: Repealed. Pub. L. 87-849, § 2; Pub. L. 100-180, § 822(a)',
+        '18 U.S.C. § 2',
+      ],
+    ],
+    [
+      '18 U.S.C. § 2: Principals; Pub. L. 111-203; 18 U.S.C. § 3',
+      ['18 U.S.C. § 2: Principals', 'Pub. L. 111-203', '18 U.S.C. § 3'],
+    ],
+    // Its own citation stays in it, and the next one that opens with a title ends it.
+    [
+      '18 U.S.C. § 2 and 19 U.S.C. § 1644: Application of an Act and section 1518(d) of title 33',
+      ['18 U.S.C. § 2', '19 U.S.C. § 1644: Application of an Act and section 1518(d) of title 33'],
+    ],
+  ])('can have headings behind them: %s', (input, expected) => {
+    expect(parts(input)).toEqual(expected);
+  });
+
+  it.each([
+    // Words behind a space or a comma are not announced as a heading.
+    '18 U.S.C. § 2 Principals; 18 U.S.C. § 3 Accessory after the fact',
+    '42 U.S.C. § 1983, as codified; 28 U.S.C. § 1331',
+    '42 U.S.C. § 1983; banana; 28 U.S.C. § 1331',
+    '18 U.S.C. § 2: Principals; 17 U.S.C. banana; 18 U.S.C. § 3',
+  ])('are refused whole when the words of one say nothing: %s', (input) => {
+    expect(parts(input)).toBe('unparsed');
+  });
+});
+
+describe('a heading behind a citation', () => {
+  /** Each way to read a text, as `<citation> | <words>`. */
+  const readings = (input: string) =>
+    parseHeaded(input).map(({ citation, words }) => `${citation.input} | ${words}`);
+
+  it.each([
+    ['18 U.S.C. § 2: Principals', ['18 U.S.C. § 2 | Principals']],
+    ['18 U.S.C. § 2. Principals', ['18 U.S.C. § 2 | Principals']],
+    ['18 U.S.C. § 2 — Principals', ['18 U.S.C. § 2 | Principals']],
+    ['18 U.S.C. § 2 Principals', ['18 U.S.C. § 2 | Principals']],
+    ['18 U.S.C. § 2: Principals | U.S. Code | US Law | LII', ['18 U.S.C. § 2 | Principals']],
+    // A dash can belong to the number, so the longest number goes first.
+    [
+      '42 U.S.C. § 1395w-4 - Payment for services',
+      ['42 U.S.C. § 1395w–4 | Payment for services', '42 U.S.C. § 1395w | 4–Payment for services'],
+    ],
+    [
+      '26 U.S.C. § 67 - 2-percent floor',
+      ['26 U.S.C. § 67 | 2–percent floor', '26 U.S.C. § 67–2 | percent floor'],
+    ],
+    ['Title 5 section 552: Public information', ['Title 5 section 552 | Public information']],
+    ['section 2 of title 18 - Principals', ['section 2 of title 18 | Principals']],
+    [
+      'Fed. R. Civ. P. Supp. Rule G (Admiralty) - In Rem',
+      [
+        'Fed. R. Civ. P. Supp. Rule G (Admiralty) | In Rem',
+        'Fed. R. Civ. P. Supp. Rule G | (Admiralty)–In Rem',
+      ],
+    ],
+    ['Supp. R. G. In Rem', ['Supp. R. G | In Rem']],
+    ['18 U.S.C. App. - Title 18', ['18 U.S.C. App | Title 18']],
+    [
+      'Pub. L. 96-456, § 4 (18 U.S.C. App.) - Discovery',
+      ['Pub. L. 96–456, § 4 (18 U.S.C. App.) | Discovery'],
+    ],
+    [
+      '42 U.S.C. § 1983 (2018) - Civil action',
+      ['42 U.S.C. § 1983 (2018) | Civil action', '42 U.S.C. § 1983 | (2018)–Civil action'],
+    ],
+    ['42 U.S.C. § 1983:', []],
+    ['42 U.S.C. § 1983 - 1985', []],
+    ['Rule 702: Testimony by Expert Witnesses', []],
+    ['Respect for Marriage Act: Findings', []],
+    ['Pub. L. 93-112, § 504: Nondiscrimination', []],
+  ])('can begin in %s', (input, expected) => {
+    expect(readings(input)).toEqual(expected);
+  });
+
+  it.each([
+    ['18 U.S.C. § 2: Principals', true],
+    ['18 U.S.C. § 2 - Principals', true],
+    ['18 U.S.C. § 2. Principals', true],
+    ['18 U.S.C. § 2 Principals', false],
+    ['18 U.S.C. § 2, Principals', false],
+    ['18 U.S.C. § 2 - 3 and others', false],
+    // Another citation is no heading.
+    ['18 U.S.C. § 2: 18 U.S.C. § 3', false],
+    ['15 U.S.C. § 78j(b) - 17 C.F.R. § 240.10b-5', false],
+  ])('is announced by what stands before it in %s: %s', (input, isAnnounced) => {
+    expect(parseHeaded(input)[0]?.isAnnounced).toBe(isAnnounced);
+  });
+
+  it.each([
+    ['18 U.S.C. § 2: Principals ...', true],
+    ['18 U.S.C. § 2: Principals…', true],
+    ['“18 U.S.C. § 2: Principals . . .”', true],
+    ['18 U.S.C. § 2: Principals ... | LII', true],
+    ['18 U.S.C. § 2: Principals.', false],
+    ['18 U.S.C. § 2: Principals, etc.', false],
+  ])('is the start of one behind an ellipsis: %s', (input, isCut) => {
+    expect(parseHeaded(input)[0]?.isCut).toBe(isCut);
+  });
+
+  it.each([
+    ['42 U.S.C. § 1983 | LII', 'sections'],
+    ['42 U.S.C. § 1983 | U.S. Code | US Law', 'sections'],
+    ['42 U.S.C. § 1983…', 'sections'],
+    // A bar with another provision behind it is no name of a site.
+    ['42 U.S.C. § 1983 | 42 U.S.C. § 1988', 'unparsed'],
+    ['42 U.S.C. § 1983 | § 1988', 'unparsed'],
+    ['42 U.S.C. § 1983 | 1988', 'unparsed'],
+    ['42 U.S.C. § 1983 | Pub. L. 104-317', 'unparsed'],
+    ['5 U.S.C. § 552(b)(6) | (b)(7)', 'unparsed'],
+  ])('leaves off the name of a site and nothing else: %s', (input, kind) => {
+    expect(parseCitation(input).kind).toBe(kind);
   });
 });
 
@@ -248,6 +536,27 @@ describe('links', () => {
   });
 });
 
+describe('a link', () => {
+  const PAGE = 'https://uscode.house.gov/view.xhtml?req=granuleid:USC-prelim-title42-section1983';
+
+  it.each([
+    [`${PAGE}; 42 U.S.C. § 1988`, '42 U.S.C. § 1988'],
+    [`${PAGE} and 42 U.S.C. § 1988`, '42 U.S.C. § 1988'],
+    [`${PAGE}\n${PAGE}`, PAGE],
+  ])('is never divided, and refused with another provision behind it: %s', (input, tail) => {
+    expect(reading(input)).toEqual({ kind: 'unparsed', reason: 'leftover', citation: PAGE, tail });
+  });
+
+  it.each([
+    `${PAGE};edition=prelim`,
+    `${PAGE}&hl=this and that`,
+    `${PAGE}; and more`,
+    'https://uscode.house.gov/view.xhtml?req=(title:42 section:1983 and edition:prelim); x',
+  ])('is one address with a semicolon or a word in it: %s', (input) => {
+    expect(reading(input)).toEqual(sections('42', false, '1983'));
+  });
+});
+
 describe('everything that is not a section', () => {
   it.each([
     ['42 U.S.C.', { kind: 'title', title: '42' }],
@@ -304,8 +613,12 @@ describe('everything that is not a section', () => {
   it.each([
     ['Pub. L. 93-112', 'Pub. L. 93–112'],
     ['Pub. L. 93-112 (1973)', 'Pub. L. 93–112'],
-    ['/us/pl/93/112', '/us/pl/93/112'],
-    ['/us/act/1934-06-06/ch404', '/us/act/1934–06–06/ch404'],
+    ['/us/pl/93/112', 'Pub. L. 93–112'],
+    ['/us/act/1934-06-06/ch404', 'June 6, 1934, ch. 404'],
+    ['title IX of Public Law 92-318', 'Pub. L. 92–318'],
+    // The last period is a part of the name.
+    ['R.S.', 'R.S.'],
+    ['Rev. Stat.', 'R.S.'],
   ])('knows %j for a whole law', (input, wholeLaw) => {
     expect(reading(input)).toEqual({ kind: 'unparsed', reason: 'law', wholeLaw });
   });
@@ -319,12 +632,37 @@ describe('everything that is not a section', () => {
     expect(reading(input)).toEqual({ kind: 'unparsed', reason: 'no_title', number });
   });
 
-  it.each(['Respect for Marriage Act', '', '   ', '§', 'Rule 12(b)(6)', 'See 42 U.S.C. § 1983'])(
-    'does not guess at %j',
+  it.each(['Bankruptcy Code § 362(a)', 'section 362(a) of the Bankruptcy Code', '11USC362(a)'])(
+    'reads %j as title 11',
     (input) => {
-      expect(reading(input)).toEqual({ kind: 'unparsed', reason: 'unknown_form' });
+      expect(reading(input)).toEqual({
+        kind: 'sections',
+        items: [{ kind: 'section', number: '362', path: ['a'] }],
+        plural: false,
+        title: '11',
+      });
     },
   );
+
+  it('asks for the set of a rule that names none', () => {
+    expect(reading('Rule 12(b)(6)')).toEqual({
+      kind: 'unparsed',
+      reason: 'no_rule_set',
+      rule: '12(b)(6)',
+    });
+  });
+
+  it.each([
+    'Respect for Marriage Act',
+    '',
+    '   ',
+    '§',
+    // A regulation of the SEC.
+    'Rule 10b-5',
+    'USC',
+  ])('does not guess at %j', (input) => {
+    expect(reading(input)).toEqual({ kind: 'unparsed', reason: 'unknown_form' });
+  });
 });
 
 describe('court rules', () => {

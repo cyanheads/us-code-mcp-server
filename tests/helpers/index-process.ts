@@ -1,6 +1,7 @@
 /**
  * @fileoverview A process that keeps an index with the compiled manager and worker, and tells its
- * parent what happens, one JSON object a line. It stops when its standard input ends.
+ * parent what happens, one JSON object a line. It reads a section at its start, and another one for
+ * each identifier it gets as a line. It stops when its standard input ends.
  *
  * Its builds are real ones of a small zip, which holds far fewer sections than may be published. So
  * the counts of a finished build are raised on their way to the manager, and nothing else is
@@ -11,6 +12,7 @@
  */
 
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import type { RunBuild } from '@/services/us-code/build-in-worker.js';
 import type { BuildResult } from '@/services/us-code/types.js';
@@ -59,18 +61,24 @@ const runBuild: RunBuild = async ({ onProgress, ...options }, signal) => {
 };
 
 const manager = new IndexManager({ directory, refreshHours: 24, runBuild, version: '0.0.0' });
+
+/** Reads a section as a tool call does. */
+async function read(identifier: string): Promise<void> {
+  try {
+    const index = await manager.acquire(new AbortController().signal);
+    const heading = index.unitsByIdentifier(identifier)[0]?.heading;
+    const { releasePoint } = index.release;
+    say({ event: 'served', releasePoint, ...(heading !== undefined && { heading }) });
+  } catch (error) {
+    say({ event: 'failed', message: (error as Error).message });
+  }
+}
+
 process.stdin.on('end', async () => {
   await manager.stop();
   say({ event: 'stopped' });
 });
-process.stdin.resume();
 manager.start();
 say({ event: 'started' });
-try {
-  const index = await manager.acquire(new AbortController().signal);
-  const heading = index.unitsByIdentifier('/us/usc/t10/s1')[0]?.heading;
-  const { releasePoint } = index.release;
-  say({ event: 'served', releasePoint, ...(heading !== undefined && { heading }) });
-} catch (error) {
-  say({ event: 'failed', message: (error as Error).message });
-}
+await read('/us/usc/t10/s1');
+for await (const identifier of createInterface({ input: process.stdin })) await read(identifier);

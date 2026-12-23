@@ -8,9 +8,16 @@ import { copyFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { IndexFormatError } from '@/services/us-code/index-fault.js';
 import { translateQuery } from '@/services/us-code/search-query.js';
-import type { SearchCorpus, SearchRequest, UnitScope } from '@/services/us-code/types.js';
-import { IndexFormatError, UsCodeIndex } from '@/services/us-code/us-code-index.js';
+import type {
+  ReferenceFilter,
+  SearchCorpus,
+  SearchRequest,
+  UnitScope,
+} from '@/services/us-code/types.js';
+import { UsCodeIndex } from '@/services/us-code/us-code-index.js';
+import { changedCopy, damageTable } from '../../helpers/index-damage.js';
 import { temporaryDirectory } from '../../helpers/temporary-directory.js';
 import {
   type BuiltIndex,
@@ -53,23 +60,17 @@ function entryOf(unitId: number, path: string, nth = 1): number {
   return position;
 }
 
+/** A copy of the index after a change to it. */
+const changed = (name: string, sql: string): string =>
+  changedCopy(code.path, join(directory, name), sql);
+
 describe('opening', () => {
   it('tells the edition of the Code and when it was built', () => {
     expect(index.release).toEqual(RELEASE);
     expect(new Date(index.builtAt).toISOString()).toBe(index.builtAt);
   });
 
-  /** A copy of the index after a change to it. */
-  function changed(name: string, sql: string): string {
-    const path = join(directory, name);
-    copyFileSync(code.path, path);
-    const db = new DatabaseSync(path);
-    db.exec(sql);
-    db.close();
-    return path;
-  }
-
-  it.each(['schema_version', 'release_point', 'current_through', 'built_at'])(
+  it.each(['schema_version', 'release_point', 'current_through', 'built_at', 'note_topics'])(
     'fails without a %s, which a build writes last',
     (key) => {
       const path = changed(`no-${key}.db`, `DELETE FROM meta WHERE key = '${key}'`);
@@ -84,6 +85,108 @@ describe('opening', () => {
     const text = join(directory, 'text.db');
     writeFileSync(text, 'not a database '.repeat(1_000));
     expect(() => UsCodeIndex.open(text)).toThrow();
+  });
+
+  it('fails on a file without the tables of an index, as an empty one is', () => {
+    const empty = join(directory, 'empty.db');
+    writeFileSync(empty, '');
+    expect(() => UsCodeIndex.open(empty)).toThrow(IndexFormatError);
+  });
+});
+
+describe('a file that turns out to be damaged', () => {
+  const refusal = new Error('What the listener returned.');
+  const S1983 = "(SELECT id FROM units WHERE key = '/us/usc/t42/s1983')";
+  const s1983 = (from: UsCodeIndex) => idOf('/us/usc/t42/s1983', from);
+  const target = { ownUnits: [], path: '', sectionNumber: '1738C', title: '28' };
+
+  it.each<[what: string, sql: string, read: (from: UsCodeIndex) => unknown]>([
+    [
+      'a title whose unit is gone',
+      "DELETE FROM units WHERE key = '/us/usc/t42'",
+      (from) => from.titles(),
+    ],
+    [
+      'a unit whose chapter is gone',
+      "DELETE FROM units WHERE key = '/us/usc/t42/ch21'",
+      (from) => from.summary(s1983(from)),
+    ],
+    [
+      'a section number whose unit is gone',
+      `DELETE FROM units WHERE id = ${S1983}`,
+      (from) => {
+        const units = from.sectionRecords('42').map(({ unit }) => unit);
+        return units.map((unit) => from.unitById(unit));
+      },
+    ],
+    [
+      'a unit of a title that is not in the list',
+      `UPDATE units SET title = '4b' WHERE id = ${S1983}`,
+      (from) => from.summary(s1983(from)),
+    ],
+    ...(['text', 'outline', 'footnotes', 'sourceCredit', 'subdivisions'] as const).map(
+      (method): [string, string, (from: UsCodeIndex) => unknown] => [
+        `a section without its row of texts, by ${method}()`,
+        `DELETE FROM texts WHERE id = ${S1983}`,
+        (from) => from[method](s1983(from)),
+      ],
+    ),
+    [
+      'an outline that is no list',
+      `UPDATE texts SET outline = '[["a",' WHERE id = ${S1983}`,
+      (from) => from.outline(s1983(from)),
+    ],
+    [
+      'credits that are no list',
+      `UPDATE texts SET credits = 'R.S. 1979' WHERE id = ${S1983}`,
+      (from) => from.sourceCredit(s1983(from)),
+    ],
+    [
+      'a text that is no text',
+      `UPDATE texts SET text = CAST(text AS BLOB) WHERE id = ${S1983}`,
+      (from) => from.text(s1983(from)),
+    ],
+    [
+      'a citation in a note that is gone',
+      "DELETE FROM notes WHERE id IN (SELECT note FROM refs WHERE title = '28' AND num = '1738c')",
+      (from) => from.references.toSection(target, {}, ALL),
+    ],
+    [
+      'a law in a text that is gone',
+      "DELETE FROM texts WHERE id IN (SELECT unit FROM laws WHERE law = '94-455')",
+      (from) => from.references.toLaw({ law: '94-455' }, {}, ALL),
+    ],
+  ])('is noticed by %s', (what, sql, read) => {
+    const path = changed(`${what.replace(/\W+/g, '-')}.db`, sql);
+    const faults: unknown[] = [];
+    const damaged = UsCodeIndex.open(path, (...fault) => {
+      faults.push(fault);
+      return refusal;
+    });
+    onTestFinished(() => damaged.close());
+    expect(() => read(damaged)).toThrow(refusal);
+    expect(faults).toEqual([['damaged', expect.any(IndexFormatError)]]);
+    // What is sound is not read any more either.
+    expect(() => damaged.unitByKey('/us/usc/t1/s1')).toThrow(refusal);
+    expect(() => damaged.search.count('text', { match: 'marriage' })).toThrow(refusal);
+    expect(() => damaged.references.countByNumber('28', '1738C')).toThrow(refusal);
+  });
+
+  it('is noticed by a prefix, which alone reads the list of words', () => {
+    const path = changed('words.db', '');
+    const damaged = UsCodeIndex.open(path, () => refusal);
+    onTestFinished(() => damaged.close());
+    damageTable(path, 'words');
+    expect(damaged.search.count('text', { match: 'marriage' })).toBeGreaterThan(0);
+    expect(() => damaged.search.words.termsForPrefix('regulat')).toThrow(refusal);
+  });
+
+  it('is not what a unit without a text means, nor an id that no unit has', () => {
+    const chapter = idOf('/us/usc/t42/ch21');
+    expect(index.text(chapter)).toBe('');
+    expect(index.outline(chapter)).toEqual([]);
+    expect(index.sourceCredit(chapter)).toBeUndefined();
+    expect(index.summary(0)).toBeUndefined();
   });
 });
 
@@ -251,6 +354,61 @@ describe('credits, footnotes, and notes', () => {
     expect(index.noteContent(0)).toBeUndefined();
   });
 
+  it('have the topics that opening the index gives', () => {
+    expect(index.noteTopics).toHaveLength(13);
+    expect(index.noteTopics.slice(0, 3)).toEqual([
+      'miscellaneous',
+      'removalDescription',
+      'codification',
+    ]);
+  });
+
+  it('tell of changes that the text does not show, on a unit or on the nearest one around it', async () => {
+    const change = (heading: string) =>
+      `<notes><note topic="amendments"><p>Plain.</p></note><note topic="prospectiveAmendment"><heading>${heading}</heading><p>Will change.</p></note></notes>`;
+    const unit = (kind: string, path: string, notes: string, content: string) =>
+      `<${kind} identifier="/us/usc/t10/${path}"><num value="1">1\u{2014}</num><heading>UNIT</heading>${notes}${content}</${kind}>`;
+    const sections = `${section('10', '1', 'One.')}${section('10', '2', 'Two.', {
+      rest: change('Repeal of Section'),
+    })}<section status="repealed" identifier="/us/usc/t10/s3"><num value="3">[\u{a7} 3.</num><heading> Repealed]</heading>${change('Termination of Repeal')}</section>`;
+    const { index: changed } = await buildFrom(
+      directory,
+      packTitles([
+        {
+          content:
+            unit(
+              'chapter',
+              'ch1',
+              change('Termination of Chapter'),
+              unit(
+                'subchapter',
+                'ch1/schI',
+                change('Amendment of Analysis'),
+                unit('part', 'ch1/schI/ptA', '', sections),
+              ),
+            ) +
+            unit('chapter', 'ch2', change('Amendment of Analysis'), section('10', '4', 'Four.')),
+        },
+      ]),
+    );
+    const told = (key: string) => {
+      const changes = changed.unshownChanges(idOf(`/us/usc/t10${key}`, changed));
+      return changes && [changes.unit.key, ...changes.notes.map(({ heading }) => heading)];
+    };
+    expect(told('/s2')).toEqual(['/us/usc/t10/s2', 'Repeal of Section']);
+    // Past the part, which has no note, and the subchapter, whose note is about its table.
+    expect(told('/s1')).toEqual(['/us/usc/t10/ch1', 'Termination of Chapter']);
+    expect(told('/ch1/schI/ptA')).toEqual(['/us/usc/t10/ch1', 'Termination of Chapter']);
+    expect(told('/ch1/schI')).toEqual(['/us/usc/t10/ch1/schI', 'Amendment of Analysis']);
+    expect(told('/s3')).toBeUndefined();
+    expect(told('/s4')).toBeUndefined();
+    expect(told('')).toBeUndefined();
+    expect(changed.unshownChanges(0)).toBeUndefined();
+    const { notes = [] } = changed.unshownChanges(idOf('/us/usc/t10/s2', changed)) ?? {};
+    expect(notes).toEqual([changed.notes(idOf('/us/usc/t10/s2', changed))[1]]);
+    changed.close();
+  });
+
   it('count the revision notes that name a former section', async () => {
     const note = (topic: string) =>
       `<notes><note topic="${topic}"><p>Based on 37:310 and 37:3101.</p></note></notes>`;
@@ -266,6 +424,36 @@ describe('credits, footnotes, and notes', () => {
     );
     expect(notes.revisionNoteCount('37', '310')).toBe(1);
     expect(notes.revisionNoteCount('37', '31')).toBe(0);
+    notes.close();
+  });
+
+  it('finds the sections that had a number before, by what their amendment notes say', async () => {
+    const note = (words: string, topic = 'amendments') =>
+      `<notes><note topic="${topic}"><p>2018—Pub. L. 115–282 ${words}.</p></note></notes>`;
+    const { index: notes } = await buildFrom(
+      directory,
+      packTitles([
+        {
+          content:
+            section('10', '522', 'One.', {
+              rest: note('renumbered section 89 of this title as this section'),
+            }) +
+            section('10', '523', 'Two.', {
+              rest: note('renumbered section 89 of this title as section 522'),
+            }) +
+            section('10', '524', 'Three.', {
+              rest: note('renumbered section 89 of this title as this section', 'codification'),
+            }) +
+            section('10', '525', 'Four.', {
+              rest: note('Renumbered section 90a of this title as this section'),
+            }),
+        },
+      ]),
+    );
+    expect(notes.renumberedSections('10', '89')).toEqual(['10 U.S.C. § 522']);
+    expect(notes.renumberedSections('10', '90A')).toEqual(['10 U.S.C. § 525']);
+    expect(notes.renumberedSections('10', '8')).toEqual([]);
+    expect(notes.renumberedSections('14', '89')).toEqual([]);
     notes.close();
   });
 });
@@ -335,7 +523,7 @@ describe('search', () => {
   afterAll(() => found.close());
 
   const request = (query: string, more: Omit<SearchRequest, 'match'> = {}): SearchRequest => ({
-    match: translateQuery(query, found).match,
+    match: translateQuery(query, found.search.words).match,
     ...more,
   });
   const keys = (
@@ -343,8 +531,8 @@ describe('search', () => {
     more?: Omit<SearchRequest, 'match'>,
     corpus: SearchCorpus = 'text',
   ) =>
-    found
-      .search(corpus, request(query, more), ALL)
+    found.search
+      .hits(corpus, request(query, more), ALL)
       .map(({ unit }) => unit.key.replace('/us/usc/t', ''));
 
   it('puts a word in the heading above the same word in the text', () => {
@@ -375,15 +563,17 @@ describe('search', () => {
     expect(keys('lighthouse', { within: [second] }, 'notes')).toEqual([]);
   });
 
-  it('keeps to note topics, in any case', () => {
-    expect(keys('lighthouse', { noteTopics: ['EFFECTIVEDATE'] }, 'notes')).toEqual(['10/s3']);
-    expect(found.search('notes', request('lighthouse'), ALL)[0]?.note).toMatchObject({ number: 1 });
+  it('keeps to note topics', () => {
+    expect(keys('lighthouse', { noteTopics: ['effectiveDate'] }, 'notes')).toEqual(['10/s3']);
+    expect(found.search.hits('notes', request('lighthouse'), ALL)[0]?.note).toMatchObject({
+      number: 1,
+    });
   });
 
   it('takes any number of topics with the statements it has', () => {
     const search = (noteTopics: readonly string[]) => {
       const wanted = request('lighthouse', { noteTopics });
-      return [found.searchCount('notes', wanted), found.search('notes', wanted, ALL).length];
+      return [found.search.count('notes', wanted), found.search.hits('notes', wanted, ALL).length];
     };
     search(['amendments']);
     const prepare = vi.spyOn(DatabaseSync.prototype, 'prepare');
@@ -396,30 +586,48 @@ describe('search', () => {
 
   it('pages without gaps or repeats, in document order where scores are equal', () => {
     const pages = Array.from({ length: 9 }, (_, page) =>
-      found.search('text', request('"an anchor" -harbor'), { limit: 7, offset: page * 7 }),
+      found.search.hits('text', request('"an anchor" -harbor'), { limit: 7, offset: page * 7 }),
     );
     expect(pages.map((page) => page.length)).toEqual([7, 7, 7, 7, 7, 7, 7, 7, 1]);
     expect(pages.flat().map(({ unit }) => unit.key)).toEqual(
       SAME.map((number) => `/us/usc/t10/s${number}`),
     );
-    expect(found.search('text', request('anchor'), { limit: 7, offset: 58 })).toEqual([]);
+    expect(found.search.hits('text', request('anchor'), { limit: 7, offset: 58 })).toEqual([]);
   });
 
   it('counts exactly what it finds', () => {
     const within = [scopeOf('/us/usc/t10/ch2', found)];
-    expect(found.searchCount('text', request('anchor'))).toBe(58);
-    expect(found.searchCount('text', request('anchor', { within }))).toBe(57);
-    expect(found.searchCount('notes', request('lighthouse'))).toBe(2);
-    expect(found.searchCount('notes', request('lighthouse', { noteTopics: ['amendments'] }))).toBe(
+    expect(found.search.count('text', request('anchor'))).toBe(58);
+    expect(found.search.count('text', request('anchor', { within }))).toBe(57);
+    expect(found.search.count('notes', request('lighthouse'))).toBe(2);
+    expect(found.search.count('notes', request('lighthouse', { noteTopics: ['amendments'] }))).toBe(
       1,
     );
-    expect(found.searchCount('notes', request('lighthouse', { within }))).toBe(0);
-    expect(found.searchCount('text', request('nowhere'))).toBe(0);
+    expect(found.search.count('notes', request('lighthouse', { within }))).toBe(0);
+    expect(found.search.count('text', request('nowhere'))).toBe(0);
+  });
+
+  it('ranks and marks the same hits by another expression when it is given one', () => {
+    const ranking = '("harbor")';
+    expect(keys('ships')).toEqual(['10/s1', '10/s2']);
+    // Section 1 of title 11 has a harbor, and no ships.
+    expect(keys('ships', { ranking })).toEqual(['10/s2', '10/s1']);
+    expect(found.search.count('text', request('ships', { ranking }))).toBe(2);
+    const [, second] = found.search.hits('text', request('ships', { ranking }), ALL);
+    expect(second?.snippet).toBe('The \u{ab}harbor\u{bb} is deep. The \u{ab}harbor\u{bb} is wide.');
+
+    const within = [scopeOf('/us/usc/t10/ch1', found)];
+    expect(keys('anchor OR ships', { ranking, within })).toEqual(['10/s2', '10/s1']);
+    const opening = { ranking: '("june" OR "lighthouse")' };
+    expect(keys('lighthouse', opening, 'notes')).toEqual(['10/s3', '10/s1']);
+    expect(keys('lighthouse', { ...opening, noteTopics: ['amendments'], within }, 'notes')).toEqual(
+      ['10/s1'],
+    );
   });
 
   it('quotes the text as it is, with marks around the words found', () => {
-    const hit = found
-      .search('text', request('quiet'), ALL)
+    const hit = found.search
+      .hits('text', request('quiet'), ALL)
       .find(({ unit }) => unit.key === '/us/usc/t10/s4');
     const snippet = hit?.snippet ?? '';
     expect(snippet).toContain('\u{ab}quiet\u{bb}');
@@ -428,23 +636,104 @@ describe('search', () => {
     expect(found.text(hit?.unit.id ?? 0)).toContain(quoted);
   });
 
+  describe('chooses the words around a hit', () => {
+    let weighed: UsCodeIndex;
+    const FAR = 'More filler follows. '.repeat(40);
+
+    beforeAll(async () => {
+      const note = (words: string) =>
+        `<notes><note topic="miscellaneous"><p>${words}</p></note></notes>`;
+      // What the other provisions say makes a word common. In their notes it is the other way round.
+      const others = Array.from({ length: 12 }, (_, at) =>
+        section(
+          '12',
+          String(100 + at),
+          `What is the rule for the caf\u{e9} of ${at}? Who asks and how, by ship.`,
+          { rest: note('A sail is what the notes are for.') },
+        ),
+      );
+      ({ index: weighed } = await buildFrom(
+        directory,
+        packTitles([
+          {
+            number: '12',
+            content: [
+              section(
+                '12',
+                '1',
+                `What is the rule for it? ${FAR} It is under penalty of perjury. ${FAR}`,
+              ),
+              section(
+                '12',
+                '2',
+                `Who may ask is said here. ${FAR} In bankruptcy. ${FAR.repeat(3)}`,
+              ),
+              section('12', '3', `One petition is made. ${FAR} Petitions and petitioning. ${FAR}`),
+              section('12', '4', `Some of the rule. ${FAR} A harbor. ${FAR} The harbor rule.`),
+              section('12', '5', `A ship. ${FAR} A sail. ${FAR}`, {
+                rest: note(`A sail. ${FAR} A ship. ${FAR}`),
+              }),
+              section('12', '6', `Caf\u{e9}. ${FAR} An anchor. ${FAR}`),
+              ...others,
+            ].join(''),
+          },
+        ]),
+      ));
+    });
+    afterAll(() => weighed.close());
+
+    const snippetOf = (query: string, number: string, corpus: SearchCorpus = 'text') => {
+      const { match } = translateQuery(query, weighed.search.words);
+      const hit = weighed.search
+        .hits(corpus, { match }, ALL)
+        .find(({ unit }) => unit.key === `/us/usc/t12/s${number}`);
+      return hit?.snippet;
+    };
+
+    it('by how rare they are in the Code, not by how many there are', () => {
+      expect(snippetOf('What is the penalty for perjury?', '1')).toContain(
+        'It «is» under «penalty» of «perjury».',
+      );
+      // `who` is there once in this provision, and in nearly all others.
+      expect(snippetOf('who bankruptcy', '2')).toContain('In «bankruptcy».');
+    });
+
+    it('with the forms of a word as one', () => {
+      expect(snippetOf('petition', '3')).toMatch(/^One «petition» is made\./);
+    });
+
+    it('with a phrase as its rarest word', () => {
+      expect(snippetOf('"of the" harbor', '4')).toContain('A «harbor».');
+      expect(snippetOf('"the harbor" OR "of the" OR filler', '4')).toContain('«The harbor» rule.');
+    });
+
+    it('by the notes for a note, and by the text for a provision', () => {
+      expect(snippetOf('ship sail', '5')).toContain('A «sail».');
+      expect(snippetOf('ship sail', '5', 'notes')).toContain('A «ship».');
+    });
+
+    it('with a word that has an accent', () => {
+      expect(snippetOf('cafe anchor', '6')).toContain('An «anchor».');
+    });
+  });
+
   it('of names gives the law, and the note or section that has the name', () => {
-    const [marriage] = index.search('names', request('"respect for marriage"'), ALL);
+    const [marriage] = index.search.hits('names', request('"respect for marriage"'), ALL);
     expect(marriage).toMatchObject({
       name: 'Respect for Marriage Act',
       law: 'Pub. L. 117\u{2013}228',
       note: { heading: 'Short Title of 2022 Amendment', number: 2, topic: 'shortTitleOfAmendment' },
       unit: { key: '/us/usc/t1/s1' },
     });
-    const [exchange] = index.search('names', request('securities exchange'), ALL);
+    const [exchange] = index.search.hits('names', request('securities exchange'), ALL);
     expect(exchange).toMatchObject({
       law: 'June 6, 1934, ch. 404',
       unit: { key: '/us/usc/t15/s78a' },
     });
     expect(exchange).not.toHaveProperty('note');
     const within = [scopeOf('/us/usc/t15')];
-    expect(index.searchCount('names', request('act', { within }))).toBe(1);
-    expect(index.search('names', request('act', { within }), ALL)).toHaveLength(1);
+    expect(index.search.count('names', request('act', { within }))).toBe(1);
+    expect(index.search.hits('names', request('act', { within }), ALL)).toHaveLength(1);
   });
 });
 
@@ -477,8 +766,8 @@ describe('references to a section', () => {
     title: '10',
   });
   const rowsOf = (path: string, filter = {}) =>
-    cited
-      .sectionReferences(target(path), filter, ALL)
+    cited.references
+      .toSection(target(path), filter, ALL)
       .map(({ basis, cites, foundIn, unit }) => [unit.citation, foundIn, basis, cites]);
 
   it('come in document order, without the citations a section makes of itself', () => {
@@ -490,12 +779,13 @@ describe('references to a section', () => {
       ['10 U.S.C. \u{a7} 7', 'note', 'link', '10 U.S.C. \u{a7} 5(c)(3)(A)'],
       ['11 U.S.C. \u{a7} 1', 'text', 'wording', '10 U.S.C. \u{a7} 5(c)(3)'],
     ]);
-    expect(cited.sectionReferenceCounts(target(''), {})).toEqual({
+    expect(cited.references.countToSection(target(''), {})).toEqual({
       total: 6,
       citingUnits: 4,
+      ranges: 0,
       selfReferences: 2,
     });
-    expect(cited.referenceCount('10', '5')).toBe(8);
+    expect(cited.references.countByNumber('10', '5')).toBe(8);
   });
 
   it('to a subdivision take in what is below it, and not a label that only starts alike', () => {
@@ -504,7 +794,7 @@ describe('references to a section', () => {
       '10 U.S.C. \u{a7} 5(c)(3)(A)',
       '10 U.S.C. \u{a7} 5(c)(3)',
     ]);
-    expect(cited.wholeSectionReferenceCount(target('c/3'), {})).toBe(1);
+    expect(cited.references.countToWholeSection(target('c/3'), {})).toBe(1);
   });
 
   it.each([
@@ -514,21 +804,21 @@ describe('references to a section', () => {
     ['live provisions only', { currentOnly: true }, 5],
   ])('are limited to %s', (_, filter, total) => {
     expect(rowsOf('', filter)).toHaveLength(total);
-    expect(cited.sectionReferenceCounts(target(''), filter).total).toBe(total);
+    expect(cited.references.countToSection(target(''), filter).total).toBe(total);
   });
 
   it('are limited to a part of the Code, and paged without gaps', () => {
     expect(rowsOf('', { within: [scopeOf('/us/usc/t11', cited)] })).toHaveLength(1);
     const pages = [0, 2, 4, 6].map((offset) =>
-      cited.sectionReferences(target(''), {}, { limit: 2, offset }),
+      cited.references.toSection(target(''), {}, { limit: 2, offset }),
     );
     expect(pages.map((page) => page.length)).toEqual([2, 2, 2, 0]);
-    expect(pages.flat()).toEqual(cited.sectionReferences(target(''), {}, ALL));
+    expect(pages.flat()).toEqual(cited.references.toSection(target(''), {}, ALL));
   });
 
   it('name the citing subdivision and quote the words around the citation', () => {
-    const [first] = index
-      .sectionReferences({ ownUnits: [], path: '', sectionNumber: '1245', title: '26' }, {}, ALL)
+    const [first] = index.references
+      .toSection({ ownUnits: [], path: '', sectionNumber: '1245', title: '26' }, {}, ALL)
       .filter(({ unit }) => unit.key === '/us/usc/t26/s1252');
     expect(first).toMatchObject({ basis: 'wording', subdivision: '(b)' });
     expect(first?.snippet).toContain('rules similar to the rules of section 1245 shall be applied');
@@ -536,10 +826,115 @@ describe('references to a section', () => {
   });
 });
 
+describe('references to a range', () => {
+  let cited: UsCodeIndex;
+  beforeAll(async () => {
+    const placeholder = `<section status="repealed" identifier="/us/usc/t10/s6"><num value="6">[\u{a7} 6.</num><heading> Repealed]</heading><notes><note topic="codification"><p>See sections 3 to 9 of this title.</p></note></notes></section>`;
+    ({ index: cited } = await buildFrom(
+      directory,
+      packTitles([
+        {
+          content:
+            section('10', '1', 'See section 5, sections 3 to 9, and section 5(b)(1) to (9).') +
+            ['3', '4'].map((number) => section('10', number, 'Words.')).join('') +
+            section('10', '5', 'As sections 4 to 9 and section 5(b)(1) to (3) say.') +
+            placeholder +
+            section('10', '9', 'Words.'),
+        },
+        { number: '11', content: section('11', '1', 'See sections 3 through 9 of title 10.') },
+      ]),
+    ));
+  });
+  afterAll(() => cited.close());
+
+  const target = (sectionNumber: string, path = '') => ({
+    ownUnits: [cited.unitByKey(`/us/usc/t10/s${sectionNumber}`)?.id].filter(
+      (id) => id !== undefined,
+    ),
+    path,
+    sectionNumber,
+    title: '10',
+  });
+  const RANGE = '10 U.S.C. \u{a7}\u{a7} 3 to 9';
+  const rowsOf = (to: ReturnType<typeof target>, filter = {}) =>
+    cited.references
+      .toSection(to, filter, ALL)
+      .map(({ basis, cites, unit }) => `${unit.key.replace('/us/usc/t', '')} ${cites} ${basis}`);
+
+  it('stand among the citations of a section inside it, in document order', () => {
+    expect(rowsOf(target('5'))).toEqual([
+      '10/s1 10 U.S.C. \u{a7} 5 wording',
+      `10/s1 ${RANGE} wording`,
+      '10/s1 10 U.S.C. \u{a7} 5(b)(1) wording',
+      '10/s1 10 U.S.C. \u{a7} 5(b)(9) wording',
+      `10/s6 ${RANGE} wording`,
+      `11/s1 ${RANGE} wording`,
+    ]);
+    expect(cited.references.countToSection(target('5'), {})).toEqual({
+      total: 6,
+      citingUnits: 3,
+      ranges: 3,
+      selfReferences: 3,
+    });
+  });
+
+  it('cite an end once, and a number that no unit carries not at all', () => {
+    for (const end of ['3', '9']) {
+      expect(rowsOf(target(end)).filter((row) => row.startsWith('11/'))).toEqual([
+        `11/s1 10 U.S.C. \u{a7} ${end} wording`,
+      ]);
+    }
+    expect(rowsOf(target('7'))).toEqual([]);
+    expect(cited.references.countToSection(target('7'), {}).total).toBe(0);
+    // A placeholder carries its number.
+    expect(rowsOf(target('6'))).toContain(`11/s1 ${RANGE} wording`);
+  });
+
+  it('cite the whole section when a subdivision is asked for', () => {
+    expect(rowsOf(target('5', 'c'))).toEqual([]);
+    expect(cited.references.countToWholeSection(target('5', 'c'), {})).toBe(4);
+  });
+
+  it('of subdivisions stand among the citations of one inside it, and of no other', () => {
+    expect(rowsOf(target('5', 'b/2'))).toEqual([
+      '10/s1 10 U.S.C. \u{a7} 5(b)(1) to (b)(9) wording',
+    ]);
+    expect(cited.references.countToSection(target('5', 'b/2'), {})).toEqual({
+      total: 1,
+      citingUnits: 1,
+      ranges: 1,
+      selfReferences: 1,
+    });
+    expect(rowsOf(target('5', 'b/9'))).toEqual(['10/s1 10 U.S.C. \u{a7} 5(b)(9) wording']);
+    for (const other of ['b/10', 'c/2', 'b/2/A', 'b/B'])
+      expect(rowsOf(target('5', other))).toEqual([]);
+  });
+
+  it.each<[Omit<ReferenceFilter, 'within'> & { readonly within?: readonly string[] }, number]>([
+    [{ foundIn: 'text' as const }, 5],
+    [{ foundIn: 'note' as const }, 1],
+    [{ foundIn: 'heading' as const }, 0],
+    [{ currentOnly: true }, 5],
+    [{ within: ['/us/usc/t11'] }, 1],
+  ])('are limited like every row: %j', ({ within, ...rest }, total) => {
+    const filter = { ...rest, ...(within && { within: within.map((key) => scopeOf(key, cited)) }) };
+    expect(rowsOf(target('5'), filter)).toHaveLength(total);
+    expect(cited.references.countToSection(target('5'), filter).total).toBe(total);
+  });
+
+  it('are paged with the rest, without a gap or a repeat', () => {
+    const pages = [0, 2, 4, 6].map((offset) =>
+      cited.references.toSection(target('5'), {}, { limit: 2, offset }),
+    );
+    expect(pages.map((page) => page.length)).toEqual([2, 2, 2, 0]);
+    expect(pages.flat()).toEqual(cited.references.toSection(target('5'), {}, ALL));
+  });
+});
+
 describe('references to a law', () => {
   const placesOf = (law: string, sectionNumber?: string, filter = {}) =>
-    index
-      .lawReferences({ law, ...(sectionNumber && { section: sectionNumber }) }, filter, ALL)
+    index.references
+      .toLaw({ law, ...(sectionNumber && { section: sectionNumber }) }, filter, ALL)
       .map(({ cites, foundIn, unit }) => [unit.key.replace('/us/usc/t', ''), foundIn, cites]);
 
   it('have one row for each place, in the order printed', () => {
@@ -550,7 +945,7 @@ describe('references to a law', () => {
       ['1/s7', 'note', '\u{a7} 8'],
       ['1/s7', 'note', '\u{a7} 6'],
     ]);
-    expect(index.lawReferenceCounts({ law: '117-228' }, {})).toEqual({
+    expect(index.references.countToLaw({ law: '117-228' }, {})).toEqual({
       total: 5,
       citingUnits: 2,
       selfReferences: 0,
@@ -575,14 +970,29 @@ describe('references to a law', () => {
     ]);
   });
 
+  it('say that a citation of the Revised Statutes was read from the wording', () => {
+    const rows = index.references.toLaw({ law: 'rs', section: '1979' }, {}, ALL);
+    expect(
+      rows.map(({ basis, cites, foundIn, unit }) => [unit.key, foundIn, cites, basis]),
+    ).toEqual([['/us/usc/t42/s1983', 'source_credit', '\u{a7} 1979', 'wording']]);
+    expect(rows[0]?.snippet).toMatch(/^\(R\.S\. \u{a7} 1979; Pub\. L\. 96\u{2013}170/u);
+    expect(index.references.toLaw({ law: '96-170' }, {}, ALL)[0]?.basis).toBe('link');
+  });
+
+  it('list the Revised Statutes in a source credit as it is printed', () => {
+    expect(index.sourceCredit(idOf('/us/usc/t25/s1'))?.entries).toEqual([
+      { law: 'R.S.', provision: '\u{a7} 462', statutesAtLarge: [] },
+    ]);
+  });
+
   it('find a law that only a heading names, and leave placeholders out when asked', () => {
     const law = { law: '113-287' };
-    const [row] = index.lawReferences(law, {}, ALL);
+    const [row] = index.references.toLaw(law, {}, ALL);
     expect(row).toMatchObject({ foundIn: 'heading', cites: '\u{a7} 7' });
     expect(row?.snippet).toBe(
       'Repealed. Pub. L. 113\u{2013}287, \u{a7} 7, Dec. 19, 2014, 128 Stat. 3272',
     );
-    expect(index.lawReferenceCounts(law, { currentOnly: true }).total).toBe(0);
+    expect(index.references.countToLaw(law, { currentOnly: true }).total).toBe(0);
   });
 });
 
@@ -593,14 +1003,21 @@ describe('every query', () => {
     copyFileSync(code.path, path);
     const db = new DatabaseSync(path);
     db.exec('DELETE FROM sqlite_stat1; ANALYZE sqlite_schema;');
+    db.close();
 
-    const statements = new Set<string>();
+    const plans = new Map<string, string[]>();
     const original = DatabaseSync.prototype.prepare;
     const prepare = vi.spyOn(DatabaseSync.prototype, 'prepare').mockImplementation(function (
       this: DatabaseSync,
       sql: string,
     ) {
-      statements.add(sql);
+      // Asked of the same connection, since tables in `temp` are there and nowhere else.
+      const plan = Reflect.apply(original, this, [`EXPLAIN QUERY PLAN ${sql}`]);
+      const values = Array(sql.split('?').length - 1).fill('1') as string[];
+      plans.set(
+        sql,
+        plan.all(...values).map(({ detail }) => String(detail)),
+      );
       return Reflect.apply(original, this, [sql]);
     });
     const watched = UsCodeIndex.open(path);
@@ -618,39 +1035,46 @@ describe('every query', () => {
       watched.sourceCredit(unit);
       watched.footnotes(unit);
       watched.noteContent(watched.notes(unit)[0]?.id ?? 0);
+      watched.unshownChanges(unit);
       watched.pointsTo(idOf('/us/usc/t50/s403\u{2013}1', watched));
       watched.revisionNoteCount('37', '310');
-      watched.referenceCount('26', '175');
+      watched.renumberedSections('37', '310');
+      watched.references.countByNumber('26', '175');
       for (const filter of [{}, { currentOnly: true, foundIn: 'text' as const, within }]) {
-        watched.sectionReferences(target, filter, ALL);
-        watched.sectionReferenceCounts(target, filter);
-        watched.wholeSectionReferenceCount(target, filter);
-        watched.lawReferences({ law: '94-455', section: '1901' }, filter, ALL);
-        watched.lawReferenceCounts({ law: '94-455' }, filter);
+        watched.references.toSection(target, filter, ALL);
+        watched.references.countToSection(target, filter);
+        watched.references.countToWholeSection(target, filter);
+        watched.references.toSection({ ...target, path: '' }, filter, ALL);
+        watched.references.countToSection({ ...target, path: '' }, filter);
+        watched.references.toLaw({ law: '94-455', section: '1901' }, filter, ALL);
+        watched.references.countToLaw({ law: '94-455' }, filter);
       }
       for (const corpus of ['text', 'notes', 'names'] as const) {
         for (const more of [{}, { noteTopics: ['amendments'], within }]) {
-          watched.search(corpus, { match: '"act"', ...more }, ALL);
-          watched.searchCount(corpus, { match: '"act"', ...more });
+          watched.search.hits(corpus, { match: '"act"', ...more }, ALL);
+          watched.search.hits(corpus, { match: '"act"', ranking: '"act"', ...more }, ALL);
+          watched.search.count(corpus, { match: '"act"', ...more });
         }
       }
+      // More words start with each of these than are written out one by one.
+      for (const prefix of ['con', 're']) watched.search.words.termsForPrefix(prefix);
     } finally {
       prepare.mockRestore();
       watched.close();
     }
-    expect(statements.size).toBeGreaterThan(30);
-    const scans = [...statements].flatMap((sql) =>
-      db
-        .prepare(`EXPLAIN QUERY PLAN ${sql}`)
-        .all(...(Array(sql.split('?').length - 1).fill('1') as string[]))
-        .map(({ detail }) => String(detail))
-        .filter((detail) => /^SCAN (?!.*VIRTUAL TABLE)/.test(detail))
-        // The two tables read once when a file is opened, and the page that a query has just made.
-        .filter(
-          (detail) => !/^SCAN (?:meta|titles|hits|p|places|\(subquery-\d+\))(?= |$)/.test(detail),
+    expect(plans.size).toBeGreaterThan(30);
+    expect([...plans.keys()].filter((sql) => / FROM words WHERE stem >= /.test(sql))).toHaveLength(
+      1,
+    );
+    const scans = [...plans.values()].flat().filter(
+      (detail) =>
+        /^SCAN (?!.*VIRTUAL TABLE)/.test(detail) &&
+        // The two tables read once when a file is opened, the rows of a search index, which are
+        // counted once, and the page that a query has just made.
+        !/^SCAN (?:meta|titles|(?:note|text)_fts_docsize|hits|p|places|\(subquery-\d+\))(?= |$)/.test(
+          detail,
         ),
     );
-    db.close();
     expect(scans).toEqual([]);
   });
 });

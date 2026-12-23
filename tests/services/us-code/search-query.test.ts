@@ -6,8 +6,10 @@
 
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { describe, expect, it } from 'vitest';
+import { parseQuery } from '@/services/us-code/query-syntax.js';
 import { translateQuery } from '@/services/us-code/search-query.js';
 import { indexTexts } from '../../helpers/text-index.js';
+import { countWork } from '../../helpers/work-meter.js';
 
 const search = indexTexts({
   cleanAir: 'The Administrator shall protect clean air.',
@@ -135,6 +137,67 @@ describe('a leading minus', () => {
   });
 });
 
+describe('parentheses', () => {
+  it.each([
+    ['(dirty) OR (clean water)', ['cleanWater', 'dirtyAir', 'allThree']],
+    ['(clean water) OR dirty', ['cleanWater', 'dirtyAir', 'allThree']],
+    ['(air dirty) OR (clean water)', ['cleanWater', 'dirtyAir', 'allThree']],
+    ['dirty OR (clean AND water)', ['cleanWater', 'dirtyAir', 'allThree']],
+    ['dirty OR ("clean water" land)', ['dirtyAir', 'allThree']],
+    ['dirty OR (clean (water OR land))', ['cleanWater', 'dirtyAir', 'allThree']],
+    ['dirty OR ((clean (water)) land) OR station', ['dirtyAir', 'allThree', 'station']],
+    ['administrator ((air dirty) OR (clean water))', ['cleanWater']],
+  ])('make one thing of the words between them: %s', (query, found) => {
+    expect(find(query)).toEqual(found);
+  });
+
+  it.each([
+    ['clean -(air water)', ['cleanAir', 'cleanWater', 'airClean', 'station', 'heading']],
+    ['clean NOT (air water)', ['cleanAir', 'cleanWater', 'airClean', 'station', 'heading']],
+    ['clean -(air OR water)', ['heading']],
+    ['clean -((air administrator) OR water)', ['airClean', 'station', 'heading']],
+    ['clean -(water -land)', ['cleanAir', 'airClean', 'allThree', 'station', 'heading']],
+  ])('can be excluded as one thing: %s', (query, found) => {
+    expect(find(query)).toEqual(found);
+  });
+
+  it.each([
+    ['(-water) clean', ['cleanAir', 'airClean', 'station', 'heading']],
+    ['(NOT water) clean', ['cleanAir', 'airClean', 'station', 'heading']],
+    ['dirty OR (clean -water)', ['cleanAir', 'dirtyAir', 'airClean', 'station', 'heading']],
+    ['clean (air -station) -water', ['cleanAir', 'airClean']],
+    // Not without water.
+    ['clean -(-water)', ['cleanWater', 'allThree']],
+    ['clean -(-water -station)', ['cleanWater', 'allThree', 'station']],
+  ])('hold what is excluded inside them: %s', (query, found) => {
+    expect(find(query)).toEqual(found);
+  });
+
+  it.each([
+    ['(admin*) clean', ['cleanAir', 'cleanWater']],
+    ['dirty OR (wat* land)', ['dirtyAir', 'allThree']],
+    ['(admin)* water', ['cleanWater']],
+    ['dirty OR (clean wat)*', ['cleanWater', 'dirtyAir', 'allThree']],
+    ['("clean wat")*', ['cleanWater', 'allThree']],
+  ])('leave a star with its word: %s', (query, found) => {
+    expect(find(query)).toEqual(found);
+  });
+
+  it.each([
+    ['dirty OR(clean water)', ['cleanWater', 'dirtyAir', 'allThree']],
+    ['clean NOT(air water)', ['cleanAir', 'cleanWater', 'airClean', 'station', 'heading']],
+    ['(clean water)OR dirty', ['cleanWater', 'dirtyAir', 'allThree']],
+    ['(dirty OR water)(clean OR fumes)', ['cleanWater', 'dirtyAir', 'allThree']],
+    ['(water)(clean land)', ['allThree']],
+    ['dirty OR ( clean water )', ['cleanWater', 'dirtyAir', 'allThree']],
+    ['dirty OR (clean water)-land', ['cleanWater', 'dirtyAir']],
+    ['clean \u{2212}(air water)', ['cleanAir', 'cleanWater', 'airClean', 'station', 'heading']],
+    ['[(clean water) OR dirty]', ['cleanWater', 'dirtyAir', 'allThree']],
+  ])('need no space around them: %s', (query, found) => {
+    expect(find(query)).toEqual(found);
+  });
+});
+
 describe('a trailing *', () => {
   it.each([
     ['admin*', ['cleanAir', 'cleanWater']],
@@ -228,6 +291,10 @@ describe('a query with nothing to look for', () => {
     ['one exclusion', '-water'],
     ['exclusions', '-water -"clean air" -dirt*'],
     ['exclusions joined with OR', '-water OR -air'],
+    ['an exclusion in parentheses', '(-water)'],
+    ['an excluded group', '-(clean water)'],
+    ['exclusions in groups', '(-water -air) NOT (clean -land)'],
+    ['empty parentheses', '() -(( ))'],
   ])('is refused: %s', (_what, query) => {
     expect(() => translate(query)).toThrow(
       expect.objectContaining({
@@ -246,6 +313,9 @@ describe('a prefix of one or two characters', () => {
     ['clean -st*', 'st*'],
     ['clean OR e\u0301e*', 'ée*'],
     ['1395w-4*', '4*'],
+    ['(ab*)', 'ab*'],
+    ['clean OR (dirty ab*)', 'ab*'],
+    ['clean (ab)*', 'ab*'],
   ])('is refused, and named: %s', (query, prefix) => {
     expect(() => translate(query)).toThrow(
       expect.objectContaining({
@@ -283,6 +353,40 @@ describe('what is said about a query', () => {
     ['clean "-air"', 'clean air', 2],
     ['"clean*" air', 'clean* air', 2],
     ['"clean wat"* air', '"clean wat"* air', 2],
+    ['(clean) OR (dirty air)', 'clean OR (dirty air)', 2],
+    ['clean -(dirty air)', 'clean -(dirty air)', 1],
+    ['clean OR (dirty air -(land water))', 'clean OR (dirty air -(land water))', 2],
+    // Groups that change nothing.
+    ['(clean OR dirty) air', 'clean OR dirty air', 2],
+    ['Clean Air Act (CAA)', 'Clean Air Act CAA', 4],
+    ['(clean air) (land water)', 'clean air land water', 4],
+    ['((clean OR (dirty)) OR air)', 'clean OR dirty OR air', 1],
+    ['clean OR (air air)', 'clean OR air', 1],
+    ['(clean air) OR (clean air)', 'clean air', 2],
+    ['clean -(air OR water)', 'clean -air -water', 1],
+    ['clean () air', 'clean air', 2],
+    ['clean OR () air', 'clean OR air', 1],
+    ['(clean NOT) air', 'clean air', 2],
+    ['(clean OR) air', 'clean air', 2],
+    ['clean OR (-water) air', 'clean air -water', 2],
+    // Part of a word.
+    ['501(c)(3)', '"501 c 3"', 1],
+    ['charity OR 501(c)(3)', 'charity OR "501 c 3"', 1],
+    ['(c)(3)', '"c 3"', 1],
+    ['employee(s)', '"employee s"', 1],
+    ['(re)-entry', '"re entry"', 1],
+    ['(state)\u{2019}s', '"state s"', 1],
+    ['(a)-(c)', '"a c"', 1],
+    ['clean-(air water)', '"clean air" water', 2],
+    ['"section 1(a) or (b)"', '"section 1 a or b"', 1],
+    ['"(clean air)" OR water', '"clean air" OR water', 1],
+    // Without a partner.
+    ['(clean air', 'clean air', 2],
+    ['clean air)', 'clean air', 2],
+    ['clean) OR (dirty air', 'clean OR dirty air', 2],
+    ['(clean -(water air', 'clean air -water', 2],
+    ['(-water clean', 'clean -water', 1],
+    ['wate*) clean', 'wate* clean', 2],
   ])('shows how %j was read', (query, effectiveQuery, requiredCount) => {
     expect(translate(query)).toMatchObject({ effectiveQuery, requiredCount });
   });
@@ -298,6 +402,9 @@ describe('what is said about a query', () => {
     'air -clean OR water -"the air"',
     '"clean wat"* OR dirt* -"air dir"*',
     '"clean wat*"',
+    'air OR (clean -water "the air") -(dirty OR (land water))',
+    '((clean "NOT") OR "OR" (dirty)) OR (air wat*)',
+    '-(clean (air OR water)) dirty',
   ])('can be sent again and mean the same: %s', (query) => {
     const { effectiveQuery, match } = translate(query);
     expect(translate(effectiveQuery).match).toBe(match);
@@ -360,6 +467,43 @@ describe('the number of terms', () => {
     expect(() => translate(over)).toThrowError(TOO_LONG(most === 25 ? 104 : 102));
   });
 
+  describe('in groups', () => {
+    /** `(word0 word1) OR (word0 word2) OR \u{2026}`. */
+    const sharing = (groups: number, shared = 'word0') =>
+      Array.from({ length: groups }, (_, at) => `(${shared} word${at + 1})`).join(' OR ');
+
+    it('counts every word of them', () => {
+      expect(() => translate(`other -(${fifty.join(' ')})`)).toThrowError(
+        expect.objectContaining({
+          message: 'The query has 51 different terms, and one search takes at most 50.',
+        }),
+      );
+      expect(find(`(${fifty.slice(1).join(' ')}) OR nothing`, long)).toEqual(['all', 'none']);
+    });
+
+    it('counts a term once that several groups have', () => {
+      expect(find(sharing(49), long)).toEqual(['all']);
+      expect(find(`(${fifty.join(' ')}) OR word49`, long)).toEqual(['all', 'last']);
+      expect(() => translate(sharing(49, '"one two three four five"'))).not.toThrow();
+    });
+
+    it('counts a group that is there twice once, and one that dissolves as its words', () => {
+      expect(() =>
+        translate(`(${words.slice(0, 40).join(' ')}) OR other `.repeat(9)),
+      ).not.toThrow();
+      expect(() => translate(`(${fifty.join(' ')}) (${fifty.join(' ')})`)).not.toThrow();
+    });
+
+    it('counts the different prefixes', () => {
+      expect(() => translate(sharing(11, 'abc*'))).not.toThrow();
+      expect(() => translate(`(${prefixes(6)}) OR (other (${prefixes(11)}))`)).toThrowError(
+        expect.objectContaining({
+          message: 'The query has 11 terms that end in *, and one search takes at most 10.',
+        }),
+      );
+    });
+  });
+
   it('counts a repeated phrase once', () => {
     expect(() => translate('"one two three" '.repeat(500))).not.toThrow();
   });
@@ -396,10 +540,212 @@ describe('the number of terms', () => {
       );
     });
 
+    it('counts them once when several groups have the prefix', () => {
+      const groups = Array.from({ length: 40 }, (_, at) => `(dis* one${at})`).join(' OR ');
+      expect(find(`${groups} OR (dis* the)`, listed)).toEqual(['one']);
+    });
+
     it('counts one word where FTS5 finds the prefix by itself', () => {
       const many = Array.from({ length: 200 }, (_, at) => `reg${at}`);
       const search = indexTexts({ all: many.join(' ') });
       expect(find('reg*', search)).toEqual(['all']);
     });
+  });
+});
+
+describe('a query that repeats its terms', () => {
+  /** Different pairs of `count` words. */
+  const pairsOf = (count: number): (readonly [string, string])[] =>
+    Array.from({ length: count }, (_, a) =>
+      Array.from({ length: count - a - 1 }, (_, b) => [`w${a}`, `w${a + b + 1}`] as const),
+    ).flat();
+  const flat = (pairs: number): string =>
+    pairsOf(40)
+      .slice(0, pairs)
+      .map(([a, b]) => `${a} OR ${b}`)
+      .join(' ');
+  const grouped = (pairs: number): string =>
+    pairsOf(40)
+      .slice(0, pairs)
+      .map(([a, b]) => `(${a} ${b})`)
+      .join(' OR ');
+  const index = indexTexts({
+    both: 'w0 w1',
+    first: 'w0',
+    most: Array.from({ length: 39 }, (_, at) => `w${at + 1}`).join(' '),
+    none: 'other',
+  });
+
+  it.each([
+    ['without parentheses', flat],
+    ['in groups', grouped],
+  ])('is ranked by the query itself up to 50 of them, %s', (_, write) => {
+    expect(translate(write(25)).ranking).toBeUndefined();
+    expect(translate(write(26)).ranking).toBeDefined();
+  });
+
+  it('is ranked by each of its terms once, whatever their number', () => {
+    const once = Array.from({ length: 40 }, (_, at) => `"w${at}"`).join(' OR ');
+    expect(translate(flat(500)).ranking).toBe(`(${once})`);
+    expect(translate(grouped(500)).ranking).toBe(`(${once})`);
+  });
+
+  it('is not ranked by what it excludes', () => {
+    const { ranking } = translate(`${flat(30)} -gone -(w0 lost)`);
+    expect(ranking).toContain('"w0"');
+    expect(ranking).not.toMatch(/gone|lost/);
+  });
+
+  it('finds what it asks for, and no more', () => {
+    expect(find(flat(39), index)).toEqual(['both', 'first', 'most']);
+    expect(find(flat(40), index)).toEqual(['both', 'most']);
+    expect(find(grouped(39), index)).toEqual(['both']);
+    expect(find(grouped(500), index)).toEqual(['both', 'most']);
+  });
+
+  it.each([
+    ['without parentheses', flat],
+    ['in groups', grouped],
+  ])('may be 1,000 words long, and no longer, %s', (_, write) => {
+    expect(() => find(write(500))).not.toThrow();
+    expect(() => translate(write(501))).toThrowError(
+      expect.objectContaining({
+        code: JsonRpcErrorCode.ValidationError,
+        data: expect.objectContaining({ reason: 'invalid_query' }),
+        message:
+          'The query has 1002 words with those it repeats, and one search takes at most 1000.',
+      }),
+    );
+  });
+
+  describe('in groups inside groups', () => {
+    let used = 0;
+    const word = () => `w${used++ % 40}`;
+    const chain = (depth: number): string =>
+      depth === 0 ? word() : `(${word()} -${chain(depth - 1)})`;
+    /** Each group is the last of several that are as deep, so that FTS5 holds most of them open. */
+    const bushy = (depth: number): string =>
+      `${word()} OR ${chain(depth)} ${chain(depth)} OR ${depth === 0 ? word() : `(${bushy(depth - 1)})`} -${word()}`;
+
+    it('stays within what the parser of FTS5 holds, 12 deep', () => {
+      expect(() => find(bushy(12))).not.toThrow();
+      expect(() => search(translate(bushy(12)).ranking ?? '')).not.toThrow();
+    });
+
+    it('is refused deeper than that', () => {
+      expect(() => translate(bushy(13))).toThrowError(
+        expect.objectContaining({
+          data: expect.objectContaining({ reason: 'invalid_query' }),
+          message: expect.stringMatching(
+            /^The query has \d{3} terms in groups 13 deep\. One search takes at most 50 terms there, or groups at most 12 deep\.$/,
+          ),
+        }),
+      );
+    });
+  });
+});
+
+describe('groups inside groups', () => {
+  const numbered = Array.from({ length: 20 }, (_, at) => `w${at}`);
+  /** Groups that stand this deep, around the words in the middle. */
+  const nest = (depth: number, before: string, after = '', middle = 'x y') =>
+    `${Array.from({ length: depth }, (_, at) => before.replaceAll('#', String(at))).join('')}${middle}${`${after})`.repeat(depth)}`;
+
+  it('are read 20 deep, one of two inside each other', () => {
+    // Each level excludes the texts of the next, so every parenthesis changes what is found.
+    const texts = Array.from({ length: 22 }, (_, at) =>
+      Array.from({ length: at }, (_, word) => `w${word}`).join(' '),
+    );
+    const levels = indexTexts(Object.fromEntries(texts.map((text, at) => [`to${at}`, text])));
+    const query = nest(20, 'w# -(', '', 'w20');
+    expect(parseQuery(query).hasDeepGroups).toBe(false);
+    expect(find(query, levels)).toEqual([
+      'to1',
+      'to3',
+      'to5',
+      'to7',
+      'to9',
+      'to11',
+      'to13',
+      'to15',
+      'to17',
+      'to19',
+      'to21',
+    ]);
+    expect(translate(translate(query).effectiveQuery)).toEqual(translate(query));
+  });
+
+  it('are left out deeper than that', () => {
+    const excluding = nest(21, 'w# -(');
+    expect(parseQuery(excluding).hasDeepGroups).toBe(true);
+    // The minus stays with the first word behind it.
+    expect(translate(excluding).effectiveQuery).toBe(nest(20, 'w# -(', '', 'w20 y -x'));
+    const joining = nest(21, 'w# u# OR (');
+    expect(parseQuery(joining).hasDeepGroups).toBe(true);
+    expect(translate(nest(21, 'w# OR (')).effectiveQuery).toBe(
+      `${numbered.join(' OR ')} OR (w20 OR x y)`,
+    );
+  });
+
+  it.each([
+    ['one word', `${'('.repeat(30)}clean${')'.repeat(30)}`, 'clean'],
+    ['an excluded word', `air ${'('.repeat(30)}-clean${')'.repeat(30)}`, 'air -clean'],
+    ['a citation', nest(20, 'w# (', '', '501(c)(3)'), `${numbered.join(' ')} "501 c 3"`],
+    ['groups beside each other', '(clean air) OR '.repeat(30), 'clean air'],
+  ])('are not deep around %s', (_, query, effectiveQuery) => {
+    expect(parseQuery(query).hasDeepGroups).toBe(false);
+    expect(translate(query).effectiveQuery).toBe(effectiveQuery);
+  });
+
+  it('stay within what the parser of FTS5 holds, at every cap', () => {
+    const rest = (from: number, to: number) =>
+      Array.from({ length: to - from }, (_, at) => `v${from + at}`);
+    for (const query of [
+      nest(20, 'w# -(', '', `x -(${rest(0, 9).join(' ')})`),
+      nest(20, 'w# OR (', ' -u#'),
+      `${nest(16, 'w# -(', '', 'x -((a b) OR (c -(d e) -(f g)) OR (h -(i j) -(k -(l m))))')}`,
+      nest(10, 'w# u# OR (y# -(', ')', 'x -disa* -disb* -disc*'),
+      nest(19, 'w# -(', '', '(admin* fue* wat*) OR (stat* phys* -sect*) OR (vehic* fleet*)'),
+    ]) {
+      expect(() => find(query)).not.toThrow();
+      expect(() => search(`{heading text} : ${translate(query).match}`)).not.toThrow();
+    }
+  });
+});
+
+describe('the work of reading a query', () => {
+  const nested = (open: string, close: string) => (length: number) => {
+    const depth = Math.floor(length / (open.length + close.length));
+    return `${open.repeat(depth)}a${close.repeat(depth)}`;
+  };
+  const repeated =
+    (unit: string, before = '', after = '') =>
+    (length: number) =>
+      `${before}${unit.repeat(Math.floor(length / unit.length))}${after}`;
+
+  it.each([
+    ['parentheses that open and never close', repeated('(')],
+    ['parentheses that close and never open', repeated(')')],
+    ['groups inside groups', nested('(aa OR (bb ', '))')],
+    ['excluded groups inside groups', nested('-(aa ', ')')],
+    ['parentheses inside parentheses', nested('(', ')')],
+    ['stars behind parentheses', nested('(', ')*')],
+    ['groups beside each other', repeated('x OR (aa bb) ')],
+    ['groups that touch', repeated('(aa bb)')],
+    ['labels behind a word', repeated('(a)', 'x')],
+    ['labels with punctuation between them', repeated('(a),,,,')],
+    ['punctuation behind a label', repeated(',', '(a)', '(b)')],
+    ['one long word', repeated('a', '(')],
+    ['one long line that ends in a break', repeated('a ', '(', '\n)')],
+    ['breaks', repeated('\n', '(a', ')')],
+    ['quotation marks in groups', repeated('("a b") OR ')],
+    ['quotation marks that never close', repeated('("a ', '"')],
+    ['operators in front of parentheses', repeated('OR(')],
+    ['minus signs in front of parentheses', repeated('-(')],
+    ['minus signs', repeated('-', '(', '(')],
+  ])('grows with its length: %s', (_, write) => {
+    const work = (length: number) => countWork(() => parseQuery(write(length)));
+    // Sixteen times the text.
+    expect(work(80_000)).toBeLessThanOrEqual(work(5_000) * 16 * 1.2);
   });
 });

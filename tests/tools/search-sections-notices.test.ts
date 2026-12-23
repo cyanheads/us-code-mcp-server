@@ -30,11 +30,23 @@ const ONLY_TITLE_1 =
 const ONLY_TITLE_42 =
   'Only Title 42 (THE PUBLIC HEALTH AND WELFARE) was searched. Omit within to search the whole Code.';
 const ONLY_CODIFICATION =
-  'Only notes with topic codification were searched. A topic is spelled in full: amendments, not amendment. Omit note_topics to search every note.';
+  'Only notes with topic codification were searched. Omit note_topics to search every note.';
+/** Topics of the notes in the cut titles, the most frequent first. */
+const TOPICS =
+  "OLRC's topics: miscellaneous, removalDescription, codification, effectiveDate, shortTitleOfAmendment, referencesInText, amendments, effectiveDateOfAmendment, priorProvisions, enacting, executiveOrder, historicalAndRevision, separability.";
 const SET_ASIDE = 'note_topics applies to in: "notes" only and was set aside.';
 const CHANGES =
   'To list what a law changed, call uscode_find_references with its law value. Add a section number to find where that section is codified.';
 const TWO_NAMES = '2 names of laws match. Call again with in: "names" to find the law itself.';
+const ONE_NAME = '1 name of a law matches. Call again with in: "names" to find the law itself.';
+const DROP_MARKS = 'Words in quotation marks must match as they stand. Send the name without them.';
+const DEEP = 'Parentheses more than 20 deep were left out, and the words in them are not grouped.';
+const withoutYear = (year: number) => `No name matches with the year ${year}, so it was left out.`;
+const OTHER_YEAR = 'These can be laws of another year.';
+
+/** Groups that stand this deep, each one alternative of the group around it. */
+const nested = (depth: number, middle: string): string =>
+  `${'marriage act OR ('.repeat(depth)}${middle}${')'.repeat(depth)}`;
 
 async function noticeOf(input: SearchInput): Promise<string | undefined> {
   return (await search(input)).notice;
@@ -68,7 +80,7 @@ describe('an answer without rows', () => {
       [
         'from the names to both others',
         { query: 'president', in: 'names' },
-        'No matches in names. 3 in text; call again with in: "text". 1 in notes; call again with in: "notes".',
+        'No matches in names. 3 in text; call again with in: "text". 1 in notes; call again with in: "notes". Few acronyms are among the names: to find a law, give its full name.',
       ],
       [
         'from the text to the names as well',
@@ -99,6 +111,12 @@ describe('an answer without rows', () => {
       ['not of a phrase', { query: '"zyzzyva marriage"' }, NOTHING],
       ['not of alternatives alone', { query: 'zyzzyva OR qwertyuiop' }, NOTHING],
       ['not of one word beside an excluded one', { query: 'zyzzyva -marriage' }, NOTHING],
+      [
+        'of words in one of two groups',
+        { query: '(marriage zyzzyva) OR (qwertyuiop union)' },
+        NO_PROVISION,
+      ],
+      ['not of a group that is only excluded', { query: 'zyzzyva -(marriage act)' }, NOTHING],
     ]);
 
     it.each<Case>([
@@ -138,6 +156,67 @@ describe('an answer without rows', () => {
     });
   });
 
+  describe('says how a name is found that was not', () => {
+    itSays('nothing', [
+      [
+        'with an acronym, by the full name',
+        { query: 'president', in: 'names' },
+        'No matches in names. 3 in text; call again with in: "text". 1 in notes; call again with in: "notes". Few acronyms are among the names: to find a law, give its full name.',
+      ],
+      [
+        'with two acronyms, by the full name',
+        { query: 'president OR lunatic', in: 'names' },
+        'No matches in names. 3 in text; call again with in: "text". 2 in notes; call again with in: "notes". Few acronyms are among the names: to find a law, give its full name.',
+      ],
+      [
+        'in quotation marks, without them',
+        { query: '"the Respect for Marriage Act"', in: 'names' },
+        `No matches in names. 1 in notes; call again with in: "notes". ${DROP_MARKS}`,
+      ],
+      [
+        'in quotation marks with a year',
+        { query: '"Respect for Marriage Act of 2022"', in: 'names' },
+        DROP_MARKS,
+      ],
+      [
+        'in quotation marks beside another word',
+        { query: '"Marriage Respect" act', in: 'names' },
+        DROP_MARKS,
+      ],
+      [
+        'not where no name has the words without the marks either',
+        { query: '"suit in equity"', in: 'names' },
+        'No matches in names. 1 in text; call again with in: "text".',
+      ],
+      [
+        'not where the name stands outside within',
+        { query: '"the Respect for Marriage Act"', in: 'names', within: '42' },
+        ONLY_TITLE_42,
+      ],
+      ['not in the text', { query: '"marriage respect"' }, NOTHING],
+    ]);
+  });
+
+  describe('is about the name as it was given', () => {
+    itSays('nothing', [
+      [
+        'when it is not found without its year either',
+        { query: 'Unicorn Marriage Act of 2022', in: 'names' },
+        NO_NAME,
+      ],
+      [
+        'when it stands with its year outside within',
+        { query: 'Securities Exchange Act of 1934', in: 'names', within: '1' },
+        `${NO_NAME} ${ONLY_TITLE_1}`,
+      ],
+      [
+        'when it stands without its year outside within',
+        { query: 'Respect for Marriage Act of 2022', in: 'names', within: '42' },
+        `${NO_NAME} ${ONLY_TITLE_42}`,
+      ],
+    ]);
+  });
+
   describe('names the part that was searched', () => {
     itSays('nothing', [
       ['with within', { query: 'zyzzyva', within: '1' }, ONLY_TITLE_1],
@@ -149,7 +228,7 @@ describe('an answer without rows', () => {
       [
         'with within for two chapters',
         { query: 'zyzzyva', within: '26 U.S.C. ch. 38' },
-        'within names 2 units, all of them covered: /us/usc/t26/stD/ch38~1 (REPEALED); /us/usc/t26/stD/ch38~2 (ENVIRONMENTAL TAXES). Only 26 U.S.C. ch. 38 (REPEALED) and 26 U.S.C. ch. 38 (ENVIRONMENTAL TAXES) was searched. Omit within to search the whole Code.',
+        'within names 2 units, all of them covered: /us/usc/t26/stD/ch38~1 (REPEALED); /us/usc/t26/stD/ch38~2 (ENVIRONMENTAL TAXES). Only 26 U.S.C. ch. 38 (REPEALED) and 26 U.S.C. ch. 38 (ENVIRONMENTAL TAXES) were searched. Omit within to search the whole Code.',
       ],
       [
         'with words that nothing holds',
@@ -168,9 +247,14 @@ describe('an answer without rows', () => {
         ONLY_CODIFICATION,
       ],
       [
-        'with two topics, as they were given',
+        'with two topics, as OLRC spells them',
         { query: 'zyzzyva', in: 'notes', note_topics: [' Codification', '', 'amendment'] },
-        'Only notes with topic Codification, amendment were searched. A topic is spelled in full: amendments, not amendment. Omit note_topics to search every note.',
+        'Only notes with topic codification, amendments were searched. Omit note_topics to search every note.',
+      ],
+      [
+        'with one topic in two spellings, once',
+        { query: 'zyzzyva', in: 'notes', note_topics: ['Prior Provisions', 'prior_provision'] },
+        'Only notes with topic priorProvisions were searched. Omit note_topics to search every note.',
       ],
       [
         'with within as well',
@@ -197,6 +281,60 @@ describe('an answer without rows', () => {
         'not where topics do not apply',
         { query: 'zyzzyva', note_topics: ['codification'] },
         `${SET_ASIDE} ${NOTHING}`,
+      ],
+    ]);
+  });
+
+  describe('names a topic that no note has', () => {
+    itSays('nothing', [
+      [
+        'beside the topics that were searched',
+        { query: 'zyzzyva', in: 'notes', note_topics: ['statutoryNotes', 'codifications'] },
+        `No note in the Code has the topic statutoryNotes. ${TOPICS} ${ONLY_CODIFICATION}`,
+      ],
+      [
+        'and says of no topic that it was searched when it knows none',
+        { query: 'lunatic', in: 'notes', note_topics: ['statutoryNotes'] },
+        `No note in the Code has the topic statutoryNotes. ${TOPICS}`,
+      ],
+      [
+        'and leaves the query and within alone, which are not why nothing was found',
+        {
+          query: 'marriage union',
+          in: 'notes',
+          note_topics: ['statutoryNotes'],
+          within: '1',
+        },
+        `No note in the Code has the topic statutoryNotes. ${TOPICS}`,
+      ],
+      [
+        'and still points to the other corpora',
+        { query: 'marriage', in: 'notes', note_topics: ['effective%'] },
+        `No note in the Code has the topic effective%. ${TOPICS} No matches in notes with these topics. 1 in text; call again with in: "text". 2 in names; call again with in: "names".`,
+      ],
+      [
+        'where the query matches nothing at all',
+        { query: 'zyzzyva', in: 'notes', note_topics: ['statutoryNotes'] },
+        `No note in the Code has the topic statutoryNotes. ${TOPICS}`,
+      ],
+      [
+        'several of them in one sentence, each once and as it was given',
+        {
+          query: 'zyzzyva',
+          in: 'notes',
+          note_topics: ['effectiveDate*', ' Legislative History ', '-', 'effectiveDate*'],
+        },
+        `No note in the Code has the topic effectiveDate* or Legislative History or -. ${TOPICS}`,
+      ],
+      [
+        'not where topics do not apply',
+        { query: 'zyzzyva', note_topics: ['statutoryNotes'] },
+        `${SET_ASIDE} ${NOTHING}`,
+      ],
+      [
+        'not when it has notes outside within only',
+        { query: 'zyzzyva', in: 'notes', note_topics: ['separability'], within: '42' },
+        `${ONLY_TITLE_42} Only notes with topic separability were searched. Omit note_topics to search every note.`,
       ],
     ]);
   });
@@ -242,6 +380,48 @@ describe('an answer with rows', () => {
     ]);
   });
 
+  describe('says what of a name was left out', () => {
+    itSays('found', [
+      [
+        'when it is a year',
+        { query: 'Respect for Marriage Act of 2022', in: 'names' },
+        `${withoutYear(2022)} ${OTHER_YEAR} ${CHANGES}`,
+      ],
+      [
+        'on a later page',
+        { query: 'Marriage Act (1799)', in: 'names', limit: 1, offset: 1 },
+        `${withoutYear(1799)} ${OTHER_YEAR}`,
+      ],
+      [
+        'not when it is an article',
+        { query: 'the Respect for Marriage Act', in: 'names' },
+        CHANGES,
+      ],
+      [
+        'not when a name has the year',
+        { query: 'Securities Exchange Act of 1934', in: 'names' },
+        CHANGES,
+      ],
+    ]);
+  });
+
+  describe('counts the names without an article', () => {
+    itSays('found', [
+      ['from the text', { query: 'the marriage' }, TWO_NAMES],
+      ['from the notes', { query: 'the Respect for Marriage Act', in: 'notes' }, ONE_NAME],
+      ['not without a year', { query: 'marriage 2022', in: 'notes' }, undefined],
+      ['not without another word', { query: 'marriage the', in: 'notes' }, undefined],
+    ]);
+  });
+
+  describe('says that parentheses were left out', () => {
+    itSays('found', [
+      ['21 deep', { query: `${nested(21, 'zyzzyva act')}`, in: 'notes' }, `${DEEP} ${TWO_NAMES}`],
+      ['not 20 deep', { query: `${nested(20, 'zyzzyva act')}`, in: 'notes' }, TWO_NAMES],
+      ['not around one word', { query: `${'('.repeat(40)}marriage${')'.repeat(40)}` }, TWO_NAMES],
+    ]);
+  });
+
   describe('says how to follow a law', () => {
     itSays('found', [
       ['on the first page of names', { query: 'act', in: 'names' }, CHANGES],
@@ -253,6 +433,34 @@ describe('an answer with rows', () => {
     ]);
   });
 
+  describe('names a topic that no note has', () => {
+    const UNKNOWN = `No note in the Code has the topic statutoryNotes. ${TOPICS}`;
+    const note_topics = ['codification', 'statutoryNotes'];
+
+    itSays('found', [
+      [
+        'though another one matches',
+        { query: 'section', in: 'notes', note_topics, within: '50' },
+        UNKNOWN,
+      ],
+      [
+        'on a later page as well',
+        { query: 'section', in: 'notes', note_topics, limit: 1, offset: 1 },
+        UNKNOWN,
+      ],
+      [
+        'in front of what to call next',
+        { query: 'marriage', in: 'notes', note_topics: ['amendment', 'statutoryNotes'] },
+        `${UNKNOWN} ${TWO_NAMES}`,
+      ],
+      [
+        'not when every topic is known',
+        { query: 'section', in: 'notes', note_topics: ['codification', 'priorProvision'] },
+        undefined,
+      ],
+    ]);
+  });
+
   it('says nothing about an empty result when the page is past its end', async () => {
     const past = async (input: SearchInput) => noticeOf({ ...input, offset: 40 });
     expect(await past({ query: 'president' })).toBe(
@@ -260,6 +468,9 @@ describe('an answer with rows', () => {
     );
     expect(await past({ query: 'marriage act', in: 'names', within: '1' })).toBe(
       'offset 40 is past the end of the list, which has 2 rows.',
+    );
+    expect(await past({ query: 'marriage act of 1799', in: 'names' })).toBe(
+      `offset 40 is past the end of the list, which has 2 rows. ${withoutYear(1799)}`,
     );
     expect(await past({ query: 'marriage', in: 'notes' })).toBe(
       `offset 40 is past the end of the list, which has 4 rows. ${TWO_NAMES}`,

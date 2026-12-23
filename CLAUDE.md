@@ -95,8 +95,10 @@ async teardown() {
 
 ```ts
 refreshHours: z
-  .preprocess((value) => present(value) ?? 24, z.coerce.number().min(0).max(HOURS_PER_YEAR))
-  .describe('Hours between checks for a new release point. 0 never checks again.'),
+  .preprocess((value) => present(value) ?? 24, z.coerce.number().int().min(0).max(HOURS_PER_YEAR))
+  .describe(
+    'Whole hours between checks for a new release point. 0 builds a missing or damaged index and never checks again.',
+  ),
 clampLimits: z
   .preprocess((value) => present(value) ?? 'true', z.stringbool())
   .describe('Whether a limit above the cap is reduced to it. When false it is rejected.'),
@@ -144,12 +146,18 @@ src/
   config/server-config.ts        # USCODE_* variables
   mcp-server/tools/
     definitions/*.tool.ts        # The four tools
-    shared/                      # limits, release block, scope inputs, unit rows
+    shared/                      # limits, release block, scope inputs, unit rows, note topics, laws by name
   services/us-code/
     index-manager.ts             # Lifecycle and acquire()
     index-update.ts              # Page, download, build, checks, publication
     index-builder.ts             # Zip to SQLite; schema.ts holds the DDL and SCHEMA_VERSION
-    us-code-index.ts             # Read-only queries
+    us-code-index.ts             # Units, texts, notes; .search and .references hold the rest
+    code-search.ts               # Full-text search; code-references.ts lists citations
+    index-reader.ts              # Every SQL statement on an open index runs here
+    index-fault.ts               # What a failed read says: a damaged file is built again
+    query-syntax.ts              # Query to terms and groups; search-query.ts, name-query.ts
+    word-weight.ts               # Rarity of words, for snippets
+    named-laws.ts                # Laws looked up by name
     citation/                    # Parsing, resolving, formatting citations
     uslm/                        # Reading OLRC's XML into units, text, notes, references
 tests/

@@ -8,10 +8,16 @@
  * Version of what a build writes. Raise it for any change to the rows, parser fixes included: an
  * installed server otherwise keeps serving the old ones until the next release point.
  */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** Where a law is named. The value of `laws.place`. */
 export const LAW_PLACE = { text: 0, sourceCredit: 1, note: 2, heading: 3 } as const;
+
+/**
+ * Stands for the Revised Statutes in `laws.law` and in a credit, where a public law has its number
+ * and an act its date. OLRC links none of their citations, so each one is read from the wording.
+ */
+export const REVISED_STATUTES = 'rs';
 
 /** Who made a reference. The value of `refs.basis`. */
 export const REFERENCE_BASIS = { link: 0, wording: 1 } as const;
@@ -50,6 +56,9 @@ CREATE TABLE notes(id INTEGER PRIMARY KEY, unit INTEGER NOT NULL, number INTEGER
   topic TEXT, grp TEXT, heading TEXT, text TEXT NOT NULL, footnotes TEXT);
 CREATE TABLE refs(title TEXT NOT NULL, num TEXT NOT NULL, path TEXT NOT NULL,
   unit INTEGER NOT NULL, note INTEGER, from_path TEXT, at INTEGER NOT NULL, basis INTEGER NOT NULL);
+CREATE TABLE ref_ranges(title TEXT NOT NULL, lo TEXT NOT NULL, hi TEXT NOT NULL,   -- keys of the ends, which refs holds too
+  first TEXT NOT NULL, last TEXT NOT NULL,                        -- as printed: 551, 559, or 552(b)(1), (b)(9)
+  unit INTEGER NOT NULL, note INTEGER, from_path TEXT, at INTEGER NOT NULL);
 CREATE TABLE laws(law TEXT NOT NULL, unit INTEGER NOT NULL, place INTEGER NOT NULL,   -- 0 text, 1 source credit, 2 note, 3 heading
   note INTEGER, provision TEXT, sections TEXT, at INTEGER NOT NULL);
 CREATE TABLE names(id INTEGER PRIMARY KEY, name TEXT NOT NULL, unit INTEGER NOT NULL, note INTEGER, law TEXT);
@@ -72,5 +81,7 @@ export const INDEXES = [
   'CREATE INDEX notes_unit ON notes(unit)',
   'CREATE INDEX refs_target ON refs(title, num, path)',
   'CREATE INDEX refs_note_links ON refs(note) WHERE basis = 0 AND note IS NOT NULL',
+  'CREATE INDEX ref_ranges_lo ON ref_ranges(title, lo)',
   'CREATE INDEX laws_law ON laws(law)',
+  'CREATE INDEX words_stem ON words(stem)',
 ] as const;

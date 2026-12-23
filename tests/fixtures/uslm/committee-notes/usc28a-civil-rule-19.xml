@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t28a" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 28 Appendix</dc:title>
+  <dc:type>USCTitleAppendix</dc:type>
+  <docNumber>28a</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-12-08T07:55:12</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<appendix id="id9c9a57b8-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a"><num value="28a">Title 28—APPENDIX</num><heading>JUDICIAL PERSONNEL FINANCIAL DISCLOSURE REQUIREMENTS</heading>
+<courtRules style="-uslm-lc:I04" id="id9cc9f40f-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil"><heading>FEDERAL RULES OF CIVIL PROCEDURE</heading>
+<courtRule style="-uslm-lc:I80" id="id9ce8ed90-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19"><num value="19">Rule 19.</num><heading> Required Joinder of Parties</heading><subsection style="-uslm-lc:I11" class="indent0" id="id9ce8ed91-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/a"><num value="a">(a)</num><heading> Persons Required to Be Joined if Feasible.</heading><paragraph style="-uslm-lc:I12" class="indent1" id="id9ce8ed92-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/a/1"><num value="1">(1)</num><chapeau> <i>Required Party.</i> A person who is subject to service of process and whose joinder will not deprive the court of subject-matter jurisdiction must be joined as a party if:</chapeau><subparagraph style="-uslm-lc:I13" class="indent2" id="id9ce8ed93-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/a/1/A"><num value="A">(A)</num><content> in that person’s absence, the court cannot accord complete relief among existing parties; or</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I13" class="indent2" id="id9ce8ed94-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/a/1/B"><num value="B">(B)</num><chapeau> that person claims an interest relating to the subject of the action and is so situated that disposing of the action in the person’s absence may:</chapeau><clause style="-uslm-lc:I14" class="indent3" id="id9ce8ed95-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/a/1/B/i"><num value="i">(i)</num><content> as a practical matter impair or impede the person’s ability to protect the interest; or</content>
+</clause>
+<clause style="-uslm-lc:I14" class="indent3" id="id9ce8ed96-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/a/1/B/ii"><num value="ii">(ii)</num><content> leave an existing party subject to a substantial risk of incurring double, multiple, or otherwise inconsistent obligations because of the interest.</content>
+</clause>
+</subparagraph>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9ce8ed97-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/a/2"><num value="2">(2)</num><content> <i>Joinder by Court Order.</i> If a person has not been joined as required, the court must order that the person be made a party. A person who refuses to join as a plaintiff may be made either a defendant or, in a proper case, an involuntary plaintiff.</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9ce8ed98-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/a/3"><num value="3">(3)</num><content> <i>Venue.</i> If a joined party objects to venue and the joinder would make venue improper, the court must dismiss that party.</content>
+</paragraph>
+</subsection>
+<subsection style="-uslm-lc:I11" class="indent0" id="id9ce8ed99-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/b"><num value="b">(b)</num><heading> When Joinder Is Not Feasible.</heading><chapeau> If a person who is required to be joined if feasible cannot be joined, the court must determine whether, in equity and good conscience, the action should proceed among the existing parties or should be dismissed. The factors for the court to consider include:</chapeau><paragraph style="-uslm-lc:I12" class="indent1" id="id9ce8ed9a-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/b/1"><num value="1">(1)</num><content> the extent to which a judgment rendered in the person’s absence might prejudice that person or the existing parties;</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9ce8ed9b-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/b/2"><num value="2">(2)</num><chapeau> the extent to which any prejudice could be lessened or avoided by:</chapeau><subparagraph style="-uslm-lc:I13" class="indent2" id="id9ce8ed9c-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/b/2/A"><num value="A">(A)</num><content> protective provisions in the judgment;</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I13" class="indent2" id="id9ce8ed9d-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/b/2/B"><num value="B">(B)</num><content> shaping the relief; or</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I13" class="indent2" id="id9ce8ed9e-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/b/2/C"><num value="C">(C)</num><content> other measures;</content>
+</subparagraph>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9ce8ed9f-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/b/3"><num value="3">(3)</num><content> whether a judgment rendered in the person’s absence would be adequate; and</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9ce8eda0-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/b/4"><num value="4">(4)</num><content> whether the plaintiff would have an adequate remedy if the action were dismissed for nonjoinder.</content>
+</paragraph>
+</subsection>
+<subsection style="-uslm-lc:I11" class="indent0" id="id9ce8eda1-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/c"><num value="c">(c)</num><heading> Pleading the Reasons for Nonjoinder.</heading><chapeau> When asserting a claim for relief, a party must state:</chapeau><paragraph style="-uslm-lc:I12" class="indent1" id="id9ce8eda2-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/c/1"><num value="1">(1)</num><content> the name, if known, of any person who is required to be joined if feasible but is not joined; and</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id9ce8eda3-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/c/2"><num value="2">(2)</num><content> the reasons for not joining that person.</content>
+</paragraph>
+</subsection>
+<subsection style="-uslm-lc:I11" class="indent0" id="id9ce8eda4-f306-11f1-8db2-b21d45b3c369" identifier="/us/usc/t28a/courtRules/Civil/rule19/d"><num value="d">(d)</num><heading> Exception for Class Actions.</heading><content> This rule is subject to Rule 23.</content>
+</subsection>
+<sourceCredit id="id9ce8eda5-f306-11f1-8db2-b21d45b3c369">(As amended <date date="1966-02-28">Feb. 28, 1966</date>, eff. <date date="1966-07-01">July 1, 1966</date>; <date date="1987-03-02">Mar. 2, 1987</date>, eff. <date date="1987-08-01">Aug. 1, 1987</date>; <date date="2007-04-30">Apr. 30, 2007</date>, eff. <date date="2007-12-01">Dec. 1, 2007</date>.)</sourceCredit>
+<notes type="uscNote" id="id9ce8eda6-f306-11f1-8db2-b21d45b3c369">
+<note style="-uslm-lc:I74" topic="miscellaneous" id="id9ce8eda7-f306-11f1-8db2-b21d45b3c369"><heading class="centered smallCaps">Notes of Advisory Committee on Rules—1937</heading><p style="-uslm-lc:I21" class="indent0"><i>Note to Subdivision (a)</i>. The first sentence with verbal differences (e.g., “united” interest for “joint” interest) is to be found in [former] Equity Rule 37 (Parties Generally—Intervention). Such compulsory joinder provisions are common. Compare Alaska Comp. Laws (1933) § 3392 (containing in same sentence a “class suit” provision); Wyo.Rev.Stat.Ann. (Courtright, 1931) § 89–515 (immediately followed by “class suit” provisions, § 89–516). See also [former] Equity Rule 42 (Joint and Several Demands). For example of a proper case for involuntary plaintiff, see <i>Independent Wireless Telegraph Co. v. Radio Corp. of America</i>, 269 U.S. 459 (1926).</p>
+</note>
+<note style="-uslm-lc:I74" topic="miscellaneous" id="id9ce8eda8-f306-11f1-8db2-b21d45b3c369"><heading class="centered smallCaps">Notes of Advisory Committee on Rules—1966 Amendment</heading></note>
+<note style="-uslm-lc:I71" topic="miscellaneous" id="id9ce8eda9-f306-11f1-8db2-b21d45b3c369"><heading class="centered"><i>General Considerations</i></heading><p style="-uslm-lc:I21" class="indent0">Whenever feasible, the persons materially interested in the subject of an action—see the more detailed description of these persons in the discussion of new subdivision (a) below—should be joined as parties so that they may be heard and a complete disposition made. When this comprehensive joinder cannot be accomplished—a situation which may be encountered in Federal courts because of limitations on service of process, subject matter jurisdiction, and venue—the case should be examined pragmatically and a choice made between the alternatives of proceeding with the action in the absence of particular interested persons, and dismissing the action.</p>
+</note>
+<note style="-uslm-lc:I71" topic="miscellaneous" id="id9ce8edaa-f306-11f1-8db2-b21d45b3c369"><heading class="centered"><i>Defects in the Original Rule</i></heading><p>The foregoing propositions were well understood in the older equity practice, see Hazard, <i>Indispensable Party: The Historical Origin of a Procedural Phantom</i>, 61 Colum.L.Rev. 1254 (1961), and Rule 19 could be and often was applied in consonance with them. But experience showed that the rule was defective in its phrasing and did not point clearly to the proper basis of decision.</p>
+</note>
+<note style="-uslm-lc:I71" topic="miscellaneous" id="id9ce8edab-f306-11f1-8db2-b21d45b3c369"><heading class="centered"><i>The Amended Rule</i></heading><p style="-uslm-lc:I21" class="indent0">New subdivision (a) defines the persons whose joinder in the action is desirable. Clause (1) stresses the desirability of joining those persons in whose absence the court would be obliged to grant partial or “hollow” rather than complete relief to the parties before the court. The interests that are being furthered here are not only those of the parties, but also that of the public in avoiding repeated lawsuits on the same essential subject matter. Clause (2)(i) recognizes the importance of protecting the person whose joinder is in question against the practical prejudice to him which may arise through a disposition of the action in his absence. Clause (2)(ii) recognizes the need for considering whether a party may be left, after the adjudication, in a position where a person not joined can subject him to a double or otherwise inconsistent liability. See Reed, supra, 55 Mich.L.Rev. at 330, 338; Note, supra, 65 Harv.L.Rev. at 1052–57; Developments in the Law, supra, 71 Harv.L.Rev. at 881–85.</p>
+</note>
+<note style="-uslm-lc:I74" topic="miscellaneous" id="id9ce8edac-f306-11f1-8db2-b21d45b3c369"><heading class="centered smallCaps">Notes of Advisory Committee on Rules—1987 Amendment</heading><p style="-uslm-lc:I21" class="indent0">The amendments are technical. No substantive change is intended.</p>
+</note>
+<note style="-uslm-lc:I74" topic="miscellaneous" id="id9ce8edad-f306-11f1-8db2-b21d45b3c369"><heading class="centered smallCaps">Committee Notes on Rules—2007 Amendment</heading><p style="-uslm-lc:I21" class="indent0">The language of Rule 19 has been amended as part of the general restyling of the Civil Rules to make them more easily understood and to make style and terminology consistent throughout the rules. These changes are intended to be stylistic only.</p>
+</note>
+</notes>
+</courtRule>
+</courtRules>
+</appendix>
+</uscDoc>

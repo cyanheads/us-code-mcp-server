@@ -458,6 +458,10 @@ describe('the query', () => {
     ['TeleMarket*', 'TeleMarket*'],
     ['civil NOT rights', 'civil -rights'],
     ['civil AND NOT "good time"', 'civil -"good time"'],
+    ['(retaliation) OR (suit equity)', 'retaliation OR (suit equity)'],
+    ['civil -(rights action)', 'civil -(rights action)'],
+    ['(-foreign) (civil OR suit)', 'civil OR suit -foreign'],
+    ['employee(s) OR equity', '"employee s" OR equity'],
   ])(
     '%s is echoed as it was read, and reads the same when it is sent again',
     async (query, read) => {
@@ -467,6 +471,51 @@ describe('the query', () => {
       expect(await search({ query: read })).toEqual(first);
     },
   );
+
+  it.each([
+    ['the Respect for Marriage Act', 'Respect for Marriage Act', 1],
+    ['The Marriage Act (1799)', 'Marriage Act', 2],
+    ['the Marriage Act of 1799 -respect', 'Marriage Act -respect', 1],
+    [
+      '(the Marriage Act) OR (the Securities Act of 1934)',
+      '(Marriage Act) OR (Securities Act of 1934)',
+      3,
+    ],
+    ['"the" act', '"the" act', 0],
+  ])('%s is echoed for the names as it was searched', async (query, read, count) => {
+    const first = await search({ query, in: 'names' });
+    expect(first.effectiveQuery).toBe(read);
+    expect(first.hits).toHaveLength(count);
+    expect(first.matches.names).toBe(count);
+    const again = await search({ query: read, in: 'names' });
+    expect({ ...again, notice: '' }).toEqual({ ...first, notice: '' });
+  });
+
+  it('is searched as it was given in the text and the notes, and as a name in the names', async () => {
+    const query = 'the Respect for Marriage Act';
+    const [text, notes] = await Promise.all([search({ query }), search({ query, in: 'notes' })]);
+    expect([text.effectiveQuery, notes.effectiveQuery]).toEqual([query, query]);
+    expect(notes.matches).toEqual(text.matches);
+    expect(text.matches.names).toBe(1);
+    const asked = await search({ query: 'marriage act of 1799' });
+    expect(asked.effectiveQuery).toBe('marriage act of 1799');
+    expect(asked.matches.names).toBe(0);
+  });
+
+  it('finds what each of two groups says', async () => {
+    const places = async (query: string) =>
+      (await search({ query, limit: 500 })).hits.map(placeOf).toSorted();
+    const [equity, rights] = await Promise.all([places('suit equity'), places('civil credit')]);
+    expect(equity).toContain('/us/usc/t42/s1983');
+    expect(equity).not.toEqual(rights);
+    expect(await places('(suit equity) OR (civil credit)')).toEqual(
+      [...new Set([...equity, ...rights])].toSorted(),
+    );
+    const civil = await places('civil');
+    expect(await places('civil -(suit equity)')).toEqual(
+      civil.filter((place) => !equity.includes(place)),
+    );
+  });
 
   it('is shown in the text', async () => {
     const { text } = await call(searchSectionsTool, { query: 'suit  "in equity"' });
@@ -515,8 +564,14 @@ describe('a query that cannot run', () => {
     ['is only an operator', 'NOT', NO_WORD],
     ['only excludes', '-tax -"capital gains"', ONLY_EXCLUDES],
     ['only excludes with NOT', 'NOT tax', ONLY_EXCLUDES],
+    ['only excludes in parentheses', '(-tax) -(capital gains)', ONLY_EXCLUDES],
     ['has 51 terms', words(51), TOO_MANY],
     ['has 51 terms with the excluded one', `${words(50)} -other`, TOO_MANY],
+    [
+      'repeats its terms over 1,000 words',
+      `${Array.from({ length: 49 }, (_, at) => `(${words(at + 1)})`).join(' OR ')}`,
+      'The query has 1225 words with those it repeats, and one search takes at most 1000.',
+    ],
     [
       'has 11 prefixes',
       words(11, '*'),
@@ -538,6 +593,7 @@ describe('a query that cannot run', () => {
 
   it.each([
     ['50 terms', words(50)],
+    ['those terms in many groups', `(${words(26)}) OR (${words(50)}) OR (${words(49)})`],
     ['51 words that are 50 terms', `${words(50)} WORD0`],
     ['10 prefixes', words(10, '*')],
     ['a prefix of three characters', 'mar*'],

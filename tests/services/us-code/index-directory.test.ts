@@ -118,6 +118,7 @@ describe('the pointer', () => {
     ['without a date that can be read', { ...pointer, checkedAt: 'yesterday' }],
     ['naming a file outside the directory', { ...pointer, file: '../uscode-s1-1.db' }],
     ['naming a file that is no index', { ...pointer, file: 'notes.txt' }],
+    ['marked with a date that cannot be read', { ...pointer, damagedAt: 'today' }],
   ])('counts as absent when it is %s', (_, value) => {
     put({ [POINTER]: value });
     expect(directory.readPointer()).toBeUndefined();
@@ -283,6 +284,41 @@ describe('leftovers', () => {
     put({ [buildFile(99_999)]: 'build of another process' });
     directory.removeBuild();
     expect(filesIn(path)).toEqual([buildFile(99_999)]);
+  });
+});
+
+describe('a damaged index', () => {
+  it('is marked with the time it was found, for as long as the pointer names it', () => {
+    directory.writePointer({ ...pointer, repairs: 1 });
+    const before = directory.pointerStamp();
+    vi.setSystemTime('2026-12-22T13:00:00Z');
+    const marked = { ...pointer, damagedAt: '2026-12-22T13:00:00.000Z', repairs: 1 };
+    expect(directory.markDamaged({ ...pointer, repairs: 1 })).toEqual(marked);
+    expect(directory.readPointer()).toEqual(marked);
+    // Which is how other processes notice.
+    expect(directory.pointerStamp()).not.toBe(before);
+
+    vi.setSystemTime('2026-12-22T14:00:00Z');
+    expect(directory.markDamaged(marked)).toEqual(marked);
+    expect(directory.readPointer()).toEqual(marked);
+  });
+
+  it('goes with the leftovers once it is marked, and its pointer stays', () => {
+    directory.writePointer(pointer);
+    put({ [pointer.file]: 'damaged index', [downloadFile('119-163')]: 'half a zip' });
+    directory.removeLeftovers();
+    expect(filesIn(path)).toContain(pointer.file);
+    directory.markDamaged(pointer);
+    directory.removeLeftovers();
+    expect(filesIn(path)).toEqual([POINTER, downloadFile('119-163')].sort());
+  });
+
+  it('gives way to the index that is built in its place, under the same name', () => {
+    const { file: _, ...index } = pointer;
+    directory.markDamaged(pointer);
+    writeFileSync(directory.buildPath, 'new index');
+    expect(directory.publish({ ...index, repairs: 1 })).toBeUndefined();
+    expect(directory.readPointer()).toEqual({ ...pointer, repairs: 1 });
   });
 });
 

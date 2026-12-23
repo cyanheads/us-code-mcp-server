@@ -5,10 +5,24 @@
 
 /** Printed section number of a law: `922`, `929A`, `319F–2`, `5.16`. */
 const NUMBER = String.raw`\d+[A-Za-z]*(?:\.\d+[A-Za-z]*)?(?:\u{2013}\d+[A-Za-z]*)?`;
+/** A label or a short remark in parentheses. */
+export const PART = String.raw`\([^()]{1,12}\)`;
 const SECTION_SIGN = /(?:\u{a7}+|\b[Ss]ections?) ?/gu;
-const SECTION_ITEM = new RegExp(String.raw`(?:(${NUMBER})|\([^()]{0,40}\)|\[[^[\]]{0,40}\])`, 'uy');
+const SECTION_ITEM = new RegExp(
+  String.raw`(?:(${NUMBER})|\([^()]{0,40}\)|\[([^[\]]{0,40})\])`,
+  'uy',
+);
 const SEPARATOR = / ?(?:(?:, |\u{2013}| )?(?:and |or |to |through |formerly )|, ?|\u{2013}| )?/uy;
+const RANGE_SEPARATOR = /(?:\u{2013}|to |through )$/u;
 const PLAIN_RANGE = /^(\d+)\u{2013}(\d+)$/u;
+const DASHED_NUMBERS = /^(\d+)([a-z]*)\u{2013}(\d+)([a-z]*)$/u;
+/** The words of a bracket that holds only section numbers: `8`, `7(b)(1)`, `19, 21, 23, 33`. */
+const BRACKETED_NUMBERS = new RegExp(
+  String.raw`^${NUMBER}(?:\u{2013}?${PART})*(?:, ${NUMBER}(?:${PART})*)*$`,
+  'u',
+);
+/** Numbers between the ends of a range. OLRC prints none with more than 701. */
+const WIDEST_RANGE = 1000;
 
 /** How a month's name starts, as a law prints it. */
 export const MONTH_PREFIX = '(?:Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)';
@@ -18,12 +32,14 @@ const PRINTED_LAW = new RegExp(
   'u',
 );
 
-const PART = String.raw`\([^()]{1,12}\)`;
-/** A section or a part of one. A number before `Stat.` or `U.S.C.` is a volume or a title. */
-const ITEM = String.raw`(?:${NUMBER}(?![\dA-Za-z]| Stat\b| U\.S\.C\.)|${PART})(?:${PART})*`;
+/**
+ * A section or a part of one, and in `2[8]` the number that a law gives it in a bracket. A number
+ * before `Stat.` or `U.S.C.` is a volume or a title.
+ */
+const ITEM = String.raw`(?:${NUMBER}(?![\dA-Za-z]| Stat\b| U\.S\.C\.)(?:\[${NUMBER}(?:${PART})*\])?|${PART})(?:${PART})*`;
 const ITEMS = String.raw`${ITEM}(?:(?:, (?:and |or )?| and | or | to | through |\u{2013})${ITEM})*`;
 /** `title IV`, `div. B`, `pt. III` */
-const LEVEL = String.raw`(?:[Dd]iv(?:ision|\.)|(?:[Ss]ub)?(?:[Tt]itle|[Pp]art|[Pp]t\.|[Cc]h(?:apter|\.))) [\dA-Z]+\b`;
+export const LEVEL = String.raw`(?:[Dd]iv(?:ision|\.)|(?:[Ss]ub)?(?:[Tt]itle|[Pp]art|[Pp]t\.|[Cc]h(?:apter|\.))) [\dA-Z]+\b`;
 /** What a law's name is followed by: `, title XIII, § 1313` */
 const PROVISION_AFTER = new RegExp(
   String.raw`(?:, ${LEVEL})*(?:, (?:formerly )?\u{a7}+ ?${ITEMS})?`,
@@ -103,25 +119,62 @@ export function risingRange(number: string): readonly [string, string] | undefin
 }
 
 /**
+ * The two ends of a range in a list of sections. `1465–1470b` is one as well. `319f–2` and
+ * `2a–5` can each be the number of one section.
+ */
+function listedRange(number: string): readonly [string, string] | undefined {
+  const [, low = '', letters = '', high = '', closing = ''] = DASHED_NUMBERS.exec(number) ?? [];
+  if (letters && !closing) return;
+  const rises = Number(low) < Number(high) || (low === high && letters < closing);
+  return rises ? [low + letters, high + closing] : undefined;
+}
+
+/**
+ * Adds the ends of a range and the whole numbers between them. Whether a law has a `103A` in there
+ * only the law can tell.
+ */
+function addRange(numbers: Set<string>, from: string, to: string): void {
+  const [low, high] = [Number.parseInt(from, 10), Number.parseInt(to, 10)];
+  numbers.add(from);
+  if (high - low <= WIDEST_RANGE) {
+    for (let number = low + 1; number <= high; number++) numbers.add(String(number));
+  }
+  numbers.add(to);
+}
+
+/**
  * Section numbers in a provision, lower-case, each between commas: `,922,929a,` for `title IX,
- * §§ 922(b), (c), 929A`. Of a range, the two ends.
+ * §§ 922(b), (c), 929A`. Of a range, its ends and every whole number between them. In
+ * `§ 2[8]` the bracket holds the number that the law gives the section, and both count.
  */
 export function provisionSections(provision: string): string | undefined {
   const numbers = new Set<string>();
   for (const sign of provision.matchAll(SECTION_SIGN)) {
     const plural = /\u{a7}\u{a7}|s ?$/u.test(sign[0]);
     let at = sign.index + sign[0].length;
+    let last = '';
+    let followsNumber = false;
+    let isRange = false;
     for (;;) {
       SECTION_ITEM.lastIndex = at;
       const item = SECTION_ITEM.exec(provision);
       if (!item) break;
-      if (item[1]) {
-        const range = plural ? risingRange(item[1]) : undefined;
-        if (range) numbers.add(range[0]).add(range[1]);
-        else numbers.add(item[1].toLowerCase());
+      const number = item[1]?.toLowerCase();
+      const bracket = item[2] ?? '';
+      if (number) {
+        const range = plural ? listedRange(number) : undefined;
+        if (range) addRange(numbers, ...range);
+        else if (isRange && last) addRange(numbers, last, number);
+        else numbers.add(number);
+        last = range?.[1] ?? number;
+      } else if (followsNumber && BRACKETED_NUMBERS.test(bracket)) {
+        for (const inner of bracket.replace(/\u{2013}?\([^()]*\)/gu, '').split(', ')) {
+          numbers.add(inner.toLowerCase());
+        }
       }
+      followsNumber = number !== undefined;
       SEPARATOR.lastIndex = SECTION_ITEM.lastIndex;
-      SEPARATOR.exec(provision);
+      isRange = RANGE_SEPARATOR.test(SEPARATOR.exec(provision)?.[0] ?? '');
       at = Math.max(SEPARATOR.lastIndex, SECTION_ITEM.lastIndex);
     }
   }

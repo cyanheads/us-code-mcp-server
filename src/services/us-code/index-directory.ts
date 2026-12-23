@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from '@cyanheads/mcp-ts-core';
 import { logger, requestContextService, withExtra } from '@cyanheads/mcp-ts-core/utils';
+import { primaryCode } from './index-fault.js';
 import { IndexProblem } from './index-problem.js';
 import { SCHEMA_VERSION } from './schema.js';
 
@@ -49,10 +50,27 @@ const IndexPointerSchema = z.object({
   linkedRefs: z.number().int(),
   /** The last check that failed since then, in a sentence that is safe to show. */
   lastProblem: z.string().optional(),
+  /** When the file was found damaged. It is no index from then on, and is deleted. */
+  damagedAt: z.iso.datetime().optional(),
+  /**
+   * Which repair in a row this build is. The row goes on when a file is found damaged within a day
+   * of its build.
+   */
+  repairs: z.number().int().optional(),
 });
 
 /** The published index: which file it is, and what is known about it. */
 export type IndexPointer = Readonly<z.infer<typeof IndexPointerSchema>>;
+
+/** The pointer of a file that was found damaged. */
+export type DamagedPointer = IndexPointer & { readonly damagedAt: string };
+
+/**
+ * Whether two pointers mean the same file. One that was lost and built again keeps its name.
+ */
+export function isSameBuild(a: IndexPointer, b: IndexPointer): boolean {
+  return a.file === b.file && a.builtAt === b.builtAt;
+}
 
 const IndexProgressSchema = z.discriminatedUnion('phase', [
   z.object({ phase: z.literal('checking') }),
@@ -111,9 +129,7 @@ export class BuildLock implements Disposable {
       return new BuildLock(db);
     } catch (error) {
       db.close();
-      // Extended codes keep the primary one in the low byte.
-      const { errcode = 0 } = error as { errcode?: number };
-      if ((errcode & 0xff) === SQLITE_BUSY) return undefined;
+      if (primaryCode(error) === SQLITE_BUSY) return undefined;
       throw error;
     }
   }
@@ -176,6 +192,17 @@ export class IndexDirectory {
 
   writePointer(pointer: IndexPointer): void {
     this.#prepare(POINTER, pointer)();
+  }
+
+  /**
+   * Has every process stop using a file, which `removeLeftovers()` then deletes. The pointer stays
+   * for what a repair needs to know of the file. Only for the holder of the lock.
+   */
+  markDamaged(pointer: IndexPointer): DamagedPointer {
+    const { damagedAt = new Date().toISOString() } = pointer;
+    const damaged = { ...pointer, damagedAt };
+    if (!pointer.damagedAt) this.writePointer(damaged);
+    return damaged;
   }
 
   readProgress(): IndexProgress | undefined {
@@ -272,12 +299,13 @@ export class IndexDirectory {
   }
 
   /**
-   * Deletes what stopped processes left. Only for the holder of the lock, and only when the pointer
-   * was not replaced within the last minute: a process may still be reading the file it named
-   * before.
+   * Deletes what stopped processes left, and a damaged index. Only for the holder of the lock, and
+   * only when the pointer was not replaced within the last minute, unless its file is damaged: a
+   * process may still be reading the file it named before.
    */
   removeLeftovers(): void {
-    const inUse = this.readPointer()?.file;
+    const pointer = this.readPointer();
+    const inUse = pointer?.damagedAt === undefined ? pointer?.file : undefined;
     this.#removeWhere(
       (name) =>
         name.startsWith(BUILD_PREFIX) ||

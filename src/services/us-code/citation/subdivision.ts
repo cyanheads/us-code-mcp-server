@@ -96,6 +96,31 @@ export function matchKeyPath(
   return indices.length > 0 ? { kind: 'found', indices } : undefined;
 }
 
+/**
+ * Paths from one subdivision to another beside it, ends included, in document order. Empty when one
+ * of the two is not marked, or the markup has the second before the first.
+ */
+export function pathsBetween(
+  outline: readonly OutlineEntry[],
+  from: readonly string[],
+  to: readonly string[],
+): string[] {
+  const [start, end] = [matchPath(outline, from), matchPath(outline, to)];
+  if (start.kind !== 'found' || end.kind !== 'found') return [];
+  // A path that occurs twice opens two ranges, each up to the next end. One without an end is none.
+  const spans = start.indices.flatMap((first) => {
+    const last = end.indices.find((index) => index >= first);
+    return last === undefined ? [] : [[first, last] as const];
+  });
+  const levelOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')));
+  const paths = spans.flatMap(([first, last]) => {
+    const level = levelOf(outline[first]?.[0] ?? '');
+    const inside = outline.slice(first, last + 1).map(([path]) => path);
+    return inside.filter((path) => levelOf(path) === level);
+  });
+  return [...new Set(paths)];
+}
+
 /** The innermost label of the entry at a position: `3` for the path `c/3`. */
 export function labelAt(outline: readonly OutlineEntry[], index: number): string {
   return outline[index]?.[0].split('/').at(-1) ?? '';

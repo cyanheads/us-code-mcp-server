@@ -10,6 +10,7 @@ import type { ResolvedUnit } from '../../../services/us-code/citation/resolved-c
 import { getIndexManager } from '../../../services/us-code/index-manager.js';
 import type { UnitSummary } from '../../../services/us-code/types.js';
 import type { UsCodeIndex } from '../../../services/us-code/us-code-index.js';
+import { PROVISION_KINDS } from '../../../services/us-code/uslm/uslm-node.js';
 import {
   clampLimit,
   endPage,
@@ -34,13 +35,6 @@ import {
 
 const DEFAULT_ROWS = 100;
 const MAX_ROWS = 500;
-
-/** Kinds that are read, not walked. */
-const PROVISION_KINDS: ReadonlySet<string> = new Set([
-  'courtRule',
-  'reorganizationPlan',
-  'section',
-]);
 
 const browsedFields = {
   ...unitRowFields,
@@ -198,7 +192,7 @@ export const browseTitlesTool = tool('uscode_browse_titles', {
     {
       reason: 'index_building',
       code: JsonRpcErrorCode.ServiceUnavailable,
-      when: 'The first index is being downloaded or built',
+      when: 'The index is being downloaded or built, for the first time or because the one before was damaged or lost',
       retryable: true,
       recovery:
         'Call the same tool again with the same arguments. Each call waits up to 25 seconds for the index to finish.',
@@ -207,7 +201,7 @@ export const browseTitlesTool = tool('uscode_browse_titles', {
     {
       reason: 'index_unavailable',
       code: JsonRpcErrorCode.ServiceUnavailable,
-      when: 'No index exists and the last attempt to build one failed',
+      when: 'No index can be read: the last attempt to build one failed, or the file could not be read',
       retryable: true,
       recovery:
         'Call the same tool again in one minute to start another attempt. If it repeats, report the message to whoever runs the server.',

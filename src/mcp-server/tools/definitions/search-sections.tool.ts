@@ -8,7 +8,19 @@ import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { escapeMarkdownInline } from '@cyanheads/mcp-ts-core/utils';
 import { parseCitation } from '../../../services/us-code/citation/parse-citation.js';
 import { parseLawCitation } from '../../../services/us-code/citation/parse-law-citation.js';
+import {
+  citesSectionOfAct,
+  parseNamedLaw,
+} from '../../../services/us-code/citation/parse-named-law.js';
 import { getIndexManager } from '../../../services/us-code/index-manager.js';
+import {
+  matchesWithoutMarks,
+  type NameIndex,
+  type NameReading,
+  readName,
+  translateName,
+} from '../../../services/us-code/name-query.js';
+import { MAX_DEPTH, parseQuery } from '../../../services/us-code/query-syntax.js';
 import { translateQuery } from '../../../services/us-code/search-query.js';
 import type { SearchCorpus } from '../../../services/us-code/types.js';
 import {
@@ -19,6 +31,7 @@ import {
   nextOffsetField,
   offsetField,
 } from '../shared/limits.js';
+import { type GivenTopics, readTopics } from '../shared/note-topics.js';
 import { formatRelease, ReleaseSchema, releaseOf, staleNotices } from '../shared/release.js';
 import { readScope, type Scope, withinField } from '../shared/scope.js';
 import {
@@ -64,7 +77,7 @@ const HitSchema = z
       .string()
       .optional()
       .describe(
-        'For names: law that OLRC credits with the name, for example Pub. L. 117–228. uscode_find_references takes it as target. For an old act named later it is the naming law.',
+        'For names: law that has the name, for example Pub. L. 117–228. uscode_find_references takes it as target. Absent where OLRC gives no law with the name.',
       ),
   })
   .describe('A match');
@@ -72,19 +85,41 @@ const HitSchema = z
 type MatchCounts = Record<SearchCorpus, number>;
 
 interface SearchOutcome {
+  /** Whether the query is a section of an act, by the name of the act. */
+  readonly citesAct: boolean;
   readonly corpus: SearchCorpus;
   /** Whether a hit gives a law. */
   readonly givesLaw: boolean;
+  readonly hasQuotedPhrase: boolean;
   readonly matches: MatchCounts;
+  /** Whether no name matches, and one would without the quotation marks of the query. */
+  readonly mustDropMarks: boolean;
   readonly offset: number;
   readonly query: string;
   readonly requiredCount: number;
   readonly scope: Scope | undefined;
-  readonly topics: readonly string[];
+  /** Absent when notes of every topic count. */
+  readonly topics: GivenTopics | undefined;
+}
+
+/** What of the query was not searched as it was written. */
+function readingNotices(query: string, { yearLeftOut }: NameReading, hasRows: boolean): string[] {
+  const notices: string[] = [];
+  if (parseQuery(query).hasDeepGroups) {
+    notices.push(
+      `Parentheses more than ${MAX_DEPTH} deep were left out, and the words in them are not grouped.`,
+    );
+  }
+  if (yearLeftOut !== undefined) {
+    notices.push(`No name matches with the year ${yearLeftOut}, so it was left out.`);
+    if (hasRows) notices.push('These can be laws of another year.');
+  }
+  return notices;
 }
 
 /** Why nothing matched, and what to change. */
-function emptyNotices({ corpus, matches, requiredCount, scope, topics }: SearchOutcome): string[] {
+function emptyNotices(outcome: SearchOutcome): string[] {
+  const { corpus, hasQuotedPhrase, matches, mustDropMarks, requiredCount, scope, topics } = outcome;
   const notices: string[] = [];
   const others = CORPORA.filter((other) => other !== corpus && matches[other] > 0);
   if (others.length > 0) {
@@ -93,18 +128,27 @@ function emptyNotices({ corpus, matches, requiredCount, scope, topics }: SearchO
     );
     const limits = matches[corpus] > 0 ? ' with these topics' : '';
     notices.push(`No matches in ${corpus}${limits}.`, ...where);
+    // `HIPAA` is in the text, which is not where the law is found.
+    if (corpus === 'names' && requiredCount === 1 && !hasQuotedPhrase) {
+      notices.push('Few acronyms are among the names: to find a law, give its full name.');
+    }
   }
-  if (requiredCount > 1) {
+  // With no topic that a note has, nothing was searched, and no other change can help.
+  if (topics?.known.length === 0) return notices;
+  if (mustDropMarks) {
+    notices.push('Words in quotation marks must match as they stand. Send the name without them.');
+  } else if (requiredCount > 1) {
     notices.push(
       `No ${ROW_NOUNS[corpus]} searched matches the whole query. Remove a word or join alternatives with OR.`,
     );
   }
   if (scope) {
-    notices.push(`Only ${scope.name} was searched. Omit within to search the whole Code.`);
+    const verb = scope.units.length > 1 ? 'were' : 'was';
+    notices.push(`Only ${scope.name} ${verb} searched. Omit within to search the whole Code.`);
   }
-  if (topics.length > 0) {
+  if (topics) {
     notices.push(
-      `Only notes with topic ${topics.join(', ')} were searched. A topic is spelled in full: amendments, not amendment. Omit note_topics to search every note.`,
+      `Only notes with topic ${topics.known.join(', ')} were searched. Omit note_topics to search every note.`,
     );
   }
   if (notices.length === 0) {
@@ -113,9 +157,17 @@ function emptyNotices({ corpus, matches, requiredCount, scope, topics }: SearchO
   return notices;
 }
 
+/** Names the given topics that no note has. A guess at the closest one is often another topic. */
+function topicNotices(topics: GivenTopics | undefined, published: readonly string[]): string[] {
+  if (!topics?.unknown.length) return [];
+  return [
+    `No note in the Code has the topic ${topics.unknown.join(' or ')}. OLRC's topics: ${published.join(', ')}.`,
+  ];
+}
+
 /** What to call next, from what the query is and what it found. */
 function nextStepNotices(
-  { corpus, givesLaw, matches, offset, query }: SearchOutcome,
+  { citesAct, corpus, givesLaw, matches, offset, query }: SearchOutcome,
   total: number,
 ): string[] {
   const notices: string[] = [];
@@ -139,13 +191,18 @@ function nextStepNotices(
       `To list the sections this law enacted, amended, or repealed, call uscode_find_references with "${citation}".`,
     );
   }
+  if (citesAct) {
+    notices.push(
+      `This names a section of an act. To find where it is codified, call uscode_find_references with "${citation}".`,
+    );
+  }
   return notices;
 }
 
 export const searchSectionsTool = tool('uscode_search_sections', {
   title: 'uscode_search_sections',
   description:
-    'Search the United States Code. in: "names" finds a law by its name, such as "Clean Air Act", and returns the section that prints the name, with the public law or act behind it where OLRC credits one. in: "text" searches section headings and statutory text. in: "notes" searches OLRC\'s notes: amendment history, effective dates, prior wording, and uncodified provisions. All words must appear; OR between two words accepts either; use "quotes" for a phrase, a leading minus or NOT to exclude, and a trailing * for a prefix. Word endings are matched loosely. Scope with within, for example "Title 42" or "42 U.S.C. ch. 21". Results are ordered by BM25 relevance, with headings weighted four times the text.',
+    'Search the United States Code. in: "names" finds a law by its name, such as "Clean Air Act", and returns the section or other unit that prints the name, with the public law or act behind it where OLRC credits one. in: "text" searches section headings and statutory text. in: "notes" searches OLRC\'s notes: amendment history, effective dates, prior wording, and uncodified provisions. All words must appear; OR between two words accepts either; use "quotes" for a phrase, parentheses to group, as in marriage OR (civil action), a leading minus or NOT to exclude a word or a group, and a trailing * for a prefix. Word endings are matched loosely. Scope with within, for example "Title 42" or "42 U.S.C. ch. 21". Results are ordered by BM25 relevance, with headings weighted four times the text.',
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
 
   input: z.object({
@@ -153,7 +210,7 @@ export const searchSectionsTool = tool('uscode_search_sections', {
       .string()
       .min(1)
       .describe(
-        'Words to find, for example "retaliation" OR whistleblower -military. For a law, its name with in: "names".',
+        'Words to find, for example whistleblower OR (retaliation employee) -military. For a law, its name with in: "names": the article in front of it is left out, and so is a year at its end that no name has.',
       ),
     in: z
       .enum(CORPORA)
@@ -163,10 +220,16 @@ export const searchSectionsTool = tool('uscode_search_sections', {
       ),
     within: withinField(),
     note_topics: z
-      .array(z.string().describe('A topic, in any case'))
+      .array(
+        z
+          .string()
+          .describe(
+            'A topic, for example effectiveDate. Letter case, spaces, _, -, and a closing s do not count.',
+          ),
+      )
       .default([])
       .describe(
-        'With in: "notes", only notes with one of the given topics. Common ones: amendments, effectiveDate, effectiveDateOfAmendment, shortTitleOfAmendment, priorProvisions, historicalAndRevision, codification, removalDescription, referencesInText, transferOfFunctions, executiveOrder, and miscellaneous, which holds most uncodified provisions.',
+        'With in: "notes", only notes with one of the given topics. Common ones: amendments, effectiveDate, effectiveDateOfAmendment, shortTitleOfAmendment, priorProvisions, historicalAndRevision, codification, removalDescription, referencesInText, transferOfFunctions, executiveOrder, prospectiveAmendment, which tells of changes that the text does not show, and miscellaneous, which holds most uncodified provisions. A topic that no note has is named in notice, with a list of all topics.',
       ),
     limit: limitField(DEFAULT_ROWS, MAX_ROWS),
     offset: offsetField(),
@@ -180,12 +243,17 @@ export const searchSectionsTool = tool('uscode_search_sections', {
 
   enrichment: {
     totalCount: z.number().int().describe('Matches in the part searched, on all pages.'),
-    effectiveQuery: z.string().describe('The query as it was read.'),
+    effectiveQuery: z
+      .string()
+      .describe('The query as it was searched. Sent again, it finds the same rows.'),
     matches: z
       .object({
         text: z.number().int().describe('Matches in statutory text.'),
         notes: z.number().int().describe('Matches in notes of every topic.'),
-        names: z.number().int().describe('Matches in names of laws.'),
+        names: z
+          .number()
+          .int()
+          .describe('Matches in names of laws, an article in front of the query left out.'),
       })
       .describe('Matches of the same query in each part, inside within.'),
     notice: z.string().optional().describe('What to change or call next.'),
@@ -202,7 +270,7 @@ export const searchSectionsTool = tool('uscode_search_sections', {
     {
       reason: 'invalid_query',
       code: JsonRpcErrorCode.ValidationError,
-      when: 'No searchable word, a prefix under three characters, too many terms (over 50, or over 10 with a *), or over 100 words with those in phrases and those a prefix stands for',
+      when: 'No searchable word, a prefix under three characters, too many terms (over 50, or over 10 with a *), over 100 words with those in phrases and those a prefix stands for, or over 1,000 words with repeats',
       recovery:
         'Give 1 to 50 words to match, at most 10 of them with a * after three or more letters, or call uscode_browse_titles to look through a title.',
       thrownBy: 'service',
@@ -225,7 +293,7 @@ export const searchSectionsTool = tool('uscode_search_sections', {
     {
       reason: 'index_building',
       code: JsonRpcErrorCode.ServiceUnavailable,
-      when: 'The first index is being downloaded or built',
+      when: 'The index is being downloaded or built, for the first time or because the one before was damaged or lost',
       retryable: true,
       recovery:
         'Call the same tool again with the same arguments. Each call waits up to 25 seconds for the index to finish.',
@@ -234,7 +302,7 @@ export const searchSectionsTool = tool('uscode_search_sections', {
     {
       reason: 'index_unavailable',
       code: JsonRpcErrorCode.ServiceUnavailable,
-      when: 'No index exists and the last attempt to build one failed',
+      when: 'No index can be read: the last attempt to build one failed, or the file could not be read',
       retryable: true,
       recovery:
         'Call the same tool again in one minute to start another attempt. If it repeats, report the message to whoever runs the server.',
@@ -247,31 +315,56 @@ export const searchSectionsTool = tool('uscode_search_sections', {
     const rows = clampLimit(page, 'uscode_search_sections', ctx);
     const index = await getIndexManager().acquire(ctx.signal);
     const scope = readScope(within, index);
-    const { effectiveQuery, match, requiredCount } = translateQuery(query, index);
+    const { words } = index.search;
+    const inScope = scope && { within: scope.units };
+    const names: NameIndex = {
+      words,
+      count: (match, part) =>
+        index.search.count('names', { match, ...(part === 'searched' && inScope) }),
+    };
+    const name: NameReading =
+      corpus === 'names' ? readName(query, names) : { query: translateName(query, words) };
+    const read = corpus === 'names' ? name.query : translateQuery(query, words);
 
     const givenTopics = note_topics.map((topic) => topic.trim()).filter((topic) => topic !== '');
-    const topics = corpus === 'notes' ? givenTopics : [];
-    const everyNote = { match, ...(scope && { within: scope.units }) };
-    const request = { ...everyNote, noteTopics: topics };
-    const matches = {
-      text: index.searchCount('text', everyNote),
-      notes: index.searchCount('notes', everyNote),
-      names: index.searchCount('names', everyNote),
+    const topics =
+      corpus === 'notes' && givenTopics.length > 0
+        ? readTopics(givenTopics, index.noteTopics)
+        : undefined;
+    const everyNote = { match: read.match, ...inScope };
+    const request = {
+      ...everyNote,
+      ...(topics && { noteTopics: topics.known }),
+      ...(read.ranking !== undefined && { ranking: read.ranking }),
     };
-    const total = topics.length > 0 ? index.searchCount(corpus, request) : matches[corpus];
-    const hits = total === 0 ? [] : index.search(corpus, request, { limit: rows, offset });
+    const matches = {
+      text: index.search.count('text', everyNote),
+      notes: index.search.count('notes', everyNote),
+      names: names.count(name.query.match, 'searched'),
+    };
+    let total = matches[corpus];
+    // An empty list of topics would stand for all of them.
+    if (topics) total = topics.known.length > 0 ? index.search.count(corpus, request) : 0;
+    const hits = total === 0 ? [] : index.search.hits(corpus, request, { limit: rows, offset });
 
     ctx.enrich.total(total);
-    ctx.enrich.echo(effectiveQuery);
+    ctx.enrich.echo(read.effectiveQuery);
     ctx.enrich({ matches });
     const { nextOffset, notices } = endPage(page, hits.length, total);
+    const named =
+      parseCitation(query).kind === 'unparsed' && !parseLawCitation(query)
+        ? parseNamedLaw(query)
+        : undefined;
     const outcome: SearchOutcome = {
+      citesAct: named !== undefined && citesSectionOfAct(named, index.names),
       corpus,
       givesLaw: hits.some(({ law }) => law !== undefined),
+      hasQuotedPhrase: read.hasQuotedPhrase,
       matches,
+      mustDropMarks: corpus === 'names' && total === 0 && matchesWithoutMarks(query, names),
       offset,
       query,
-      requiredCount,
+      requiredCount: read.requiredCount,
       scope,
       topics,
     };
@@ -279,9 +372,11 @@ export const searchSectionsTool = tool('uscode_search_sections', {
       ...staleNotices(),
       ...notices,
       ...(scope?.notices ?? []),
-      ...(givenTopics.length > topics.length
+      ...(corpus !== 'notes' && givenTopics.length > 0
         ? ['note_topics applies to in: "notes" only and was set aside.']
         : []),
+      ...topicNotices(topics, index.noteTopics),
+      ...readingNotices(query, name, hits.length > 0),
       ...(total === 0 ? emptyNotices(outcome) : []),
       ...nextStepNotices(outcome, total),
     ];

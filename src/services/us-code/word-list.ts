@@ -5,6 +5,7 @@
  */
 
 import type { DatabaseSync } from 'node:sqlite';
+import type { IndexReader } from './index-reader.js';
 import { STEMMING_TOKENIZER, WORD_TOKENIZER } from './schema.js';
 
 /** One term of the search that a prefix becomes. */
@@ -65,20 +66,47 @@ DROP TABLE temp.word_terms;
 DROP TABLE temp.word_texts;`);
 }
 
+const WORD_OF_EACH_STEM =
+  'SELECT min(word) AS word, stem FROM words WHERE word >= ? AND word < ? GROUP BY stem';
+const IS_WORD = 'SELECT 1 FROM words WHERE word = ?';
+const STEM_OF_WORD = 'SELECT stem FROM words WHERE word = ?';
+const NEXT_LETTERS =
+  'SELECT DISTINCT substr(word, length(?) + 1, 1) AS letter FROM words WHERE word >= ? AND word < ?';
+/** A word that starts otherwise and whose stem starts this way. */
+const FOREIGN_STEM =
+  'SELECT 1 FROM words WHERE stem >= ? AND stem < ? AND NOT (word >= ? AND word < ?) LIMIT 1';
+
+/** Turns a word into the term that a tokenizer of FTS5 makes of it. */
+type Tokenizer = (word: string) => string;
+
 /** The `words` table of an open index. */
 export class StoredWordList implements WordList {
-  readonly #db: DatabaseSync;
-  #statements: ReturnType<typeof prepareLookups> | undefined;
+  readonly #reader: IndexReader;
+  #tokenizers: { readonly fold: Tokenizer; readonly stem: Tokenizer } | undefined;
 
-  constructor(db: DatabaseSync) {
-    this.#db = db;
+  constructor(reader: IndexReader) {
+    this.#reader = reader;
+  }
+
+  #tokenize(): { readonly fold: Tokenizer; readonly stem: Tokenizer } {
+    this.#tokenizers ??= {
+      fold: createTokenizer(this.#reader, 'folding', WORD_TOKENIZER),
+      stem: createTokenizer(this.#reader, 'stemming', STEMMING_TOKENIZER),
+    };
+    return this.#tokenizers;
+  }
+
+  /** What the search indexes keep of a word. */
+  stemOf(word: string): string {
+    // The table is much faster, and holds each word in lower case and without accents.
+    const row = this.#reader.get<{ stem: string }>(STEM_OF_WORD, word.toLowerCase());
+    return row?.stem ?? this.#tokenize().stem(word);
   }
 
   termsForPrefix(prefix: string): readonly PrefixTerm[] {
-    this.#statements ??= prepareLookups(this.#db);
-    const { fold } = this.#statements;
+    const { fold, stem } = this.#tokenize();
     const terms = new Map<string, PrefixTerm>();
-    this.#cover(fold(prefix), this.#statements, (term) => {
+    this.#cover(fold(prefix), stem, (term) => {
       terms.set(`${term.word}${term.isPrefix ? '*' : ''}`, term);
     });
     return [...terms.values()];
@@ -88,68 +116,42 @@ export class StoredWordList implements WordList {
    * FTS5 stems a prefix and compares it with stems, so `dis*` would look for `di`, and `mai*` would
    * find "may", whose stem is `mai`. Where that happens, each longer start is covered by itself.
    */
-  #cover(
-    start: string,
-    lookups: ReturnType<typeof prepareLookups>,
-    add: (term: PrefixTerm) => void,
-  ): void {
-    const { foreignStem, isWord, nextLetters, stem, stems } = lookups;
-    const found = stems.all(start, `${start}${LAST}`) as { stem: string; word: string }[];
+  #cover(start: string, stem: Tokenizer, add: (term: PrefixTerm) => void): void {
+    const reader = this.#reader;
+    const end = `${start}${LAST}`;
+    const found = reader.all<{ stem: string; word: string }>(WORD_OF_EACH_STEM, start, end);
     if (found.length <= FEW_STEMS) {
       for (const { word } of found) add({ word, isPrefix: false });
       return;
     }
-    if (stem(start) === start && !foreignStem.get({ start, end: `${start}${LAST}` })) {
+    if (stem(start) === start && !reader.get(FOREIGN_STEM, start, end, start, end)) {
       add({ word: start, isPrefix: true });
       for (const { stem: its, word } of found) {
         if (!its.startsWith(start)) add({ word, isPrefix: false });
       }
       return;
     }
-    if (isWord.get(start)) add({ word: start, isPrefix: false });
-    for (const { letter } of nextLetters.all({ start, end: `${start}${LAST}` })) {
-      if (letter !== '') this.#cover(`${start}${letter}`, lookups, add);
+    if (reader.get(IS_WORD, start)) add({ word: start, isPrefix: false });
+    for (const { letter } of reader.all<{ letter: string }>(NEXT_LETTERS, start, start, end)) {
+      if (letter !== '') this.#cover(`${start}${letter}`, stem, add);
     }
   }
 }
 
-function prepareLookups(db: DatabaseSync) {
-  return {
-    fold: createTokenizer(db, 'folding', WORD_TOKENIZER),
-    stem: createTokenizer(db, 'stemming', STEMMING_TOKENIZER),
-    stems: db.prepare(
-      'SELECT min(word) AS word, stem FROM words WHERE word >= ? AND word < ? GROUP BY stem',
-    ),
-    isWord: db.prepare('SELECT 1 FROM words WHERE word = ?'),
-    nextLetters: db.prepare(
-      'SELECT DISTINCT substr(word, length($start) + 1, 1) AS letter FROM words WHERE word >= $start AND word < $end',
-    ),
-    /** A word that starts otherwise and whose stem starts this way. */
-    foreignStem: db.prepare(
-      'SELECT 1 FROM words WHERE stem >= $start AND stem < $end AND NOT (word >= $start AND word < $end) LIMIT 1',
-    ),
-  };
-}
-
 /**
- * Makes a function that turns a word into the term a tokenizer of FTS5 makes of it. JavaScript folds
- * some letters otherwise than SQLite, which keeps the accent of `ё`. The tables are in `temp`.
+ * Makes the function out of FTS5 itself. JavaScript folds some letters otherwise than SQLite, which
+ * keeps the accent of `ё`. The tables are in `temp`.
  */
-function createTokenizer(
-  db: DatabaseSync,
-  name: string,
-  tokenizer: string,
-): (word: string) => string {
-  db.exec(`
-CREATE VIRTUAL TABLE temp.${name} USING fts5(word, tokenize='${tokenizer}');
-CREATE VIRTUAL TABLE temp.${name}_terms USING fts5vocab(temp, ${name}, instance);`);
-  const insert = db.prepare(`INSERT INTO temp.${name}(rowid, word) VALUES(1, ?)`);
-  const select = db.prepare(`SELECT term FROM temp.${name}_terms ORDER BY offset LIMIT 1`);
-  const clear = db.prepare(`DELETE FROM temp.${name}`);
+function createTokenizer(reader: IndexReader, name: string, tokenizer: string): Tokenizer {
+  reader.exec(`
+CREATE VIRTUAL TABLE IF NOT EXISTS temp.${name} USING fts5(word, tokenize='${tokenizer}');
+CREATE VIRTUAL TABLE IF NOT EXISTS temp.${name}_terms USING fts5vocab(temp, ${name}, instance);`);
   return (word) => {
-    insert.run(word);
-    const term = select.get()?.term;
-    clear.run();
-    return typeof term === 'string' ? term : word;
+    // One row, which the next word replaces, so a lookup that fails leaves nothing in its way.
+    reader.run(`INSERT OR REPLACE INTO temp.${name}(rowid, word) VALUES(1, ?)`, word);
+    const found = reader.get<{ term: string }>(
+      `SELECT term FROM temp.${name}_terms ORDER BY offset LIMIT 1`,
+    );
+    return found?.term ?? word;
   };
 }

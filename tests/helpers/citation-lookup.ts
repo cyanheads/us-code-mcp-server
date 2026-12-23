@@ -26,6 +26,7 @@ export type FixturePart =
 
 /** A note under a unit. Notes are numbered from 1 in the order given. */
 export interface FixtureNote {
+  readonly heading?: string;
   readonly text: string;
   readonly topic?: string;
 }
@@ -79,9 +80,13 @@ export function layOut(body: FixtureBody): {
   return { outline, text: text.trimEnd() };
 }
 
-/** Counts that the index takes from its reference and note tables, by `<title>:<number>`. */
+/** What the index takes from its reference, note, and name tables, counts by `<title>:<number>`. */
 export interface FixtureCounts {
+  /** Laws by name. An empty string stands for a name that OLRC gives without a law. */
+  readonly names?: Readonly<Record<string, string>>;
   readonly references?: Readonly<Record<string, number>>;
+  /** Citations of the sections that had a number before, by `<title>:<number>`. */
+  readonly renumbered?: Readonly<Record<string, readonly string[]>>;
   readonly revisionNotes?: Readonly<Record<string, number>>;
 }
 
@@ -96,7 +101,7 @@ export interface FixtureIndex {
 /** Builds a lookup over whole titles, in document order. */
 export function buildIndex(
   titles: readonly FixtureUnit[],
-  { references = {}, revisionNotes = {} }: FixtureCounts = {},
+  { names = {}, references = {}, renumbered = {}, revisionNotes = {} }: FixtureCounts = {},
 ): FixtureIndex {
   const units: CitationUnit[] = [];
   const addresses = new Map<CitationUnit, UnitAddress>();
@@ -161,10 +166,11 @@ export function buildIndex(
     (source.notes ?? []).map((note, index) => ({ ...note, number: index + 1, unit })),
   );
   const notesByUnit = Map.groupBy(
-    notes.map(({ number, topic, unit }, index) => ({
+    notes.map(({ heading, number, topic, unit }, index) => ({
       id: index + 1,
       number,
       unit,
+      ...(heading !== undefined && { heading }),
       ...(topic !== undefined && { topic }),
     })),
     ({ unit }) => unit,
@@ -176,6 +182,12 @@ export function buildIndex(
     urlPaths,
     lookup: {
       children: (id) => byParent.get(id) ?? [],
+      names: {
+        find: (readings) => {
+          const law = readings.map(({ name }) => names[name]).find((each) => each !== undefined);
+          return law === undefined ? undefined : { rows: [law ? { law } : {}], namesakes: [] };
+        },
+      },
       noteContent: (id) => notes[id - 1],
       notes: (id) => notesByUnit.get(id) ?? [],
       outline: (id) => bodies.get(id)?.outline ?? [],
@@ -184,7 +196,8 @@ export function buildIndex(
           citation,
           from: 'codification_note',
         })),
-      referenceCount: (title, number) => references[`${title}:${number}`] ?? 0,
+      references: { countByNumber: (title, number) => references[`${title}:${number}`] ?? 0 },
+      renumberedSections: (title, number) => renumbered[`${title}:${number}`] ?? [],
       revisionNoteCount: (title, number) => revisionNotes[`${title}:${number}`] ?? 0,
       sectionRecords: (title) => records.get(title) ?? noRecords,
       text: (id) => bodies.get(id)?.text ?? '',

@@ -5,6 +5,7 @@
  */
 
 import { DatabaseSync } from 'node:sqlite';
+import { IndexReader } from '@/services/us-code/index-reader.js';
 import { buildWordList, StoredWordList, type WordList } from '@/services/us-code/word-list.js';
 
 /** Runs a `MATCH` expression and returns the names of the documents it finds, in insertion order. */
@@ -33,5 +34,5 @@ CREATE VIRTUAL TABLE text_fts USING fts5(heading, text, tokenize='porter unicode
   );
   const search = (match: string): string[] =>
     select.all(match).map(({ rowid }) => names[Number(rowid) - 1] as string);
-  return Object.assign(search, { words: new StoredWordList(database) });
+  return Object.assign(search, { words: new StoredWordList(new IndexReader(database)) });
 }

@@ -85,6 +85,17 @@ describe('parseLawCitation', () => {
     expect(parseLawCitation('section 2-101 of Pub. L. 111-203')?.section).toBe('2–101');
   });
 
+  it('keeps the point in the section numbers of the Farm Credit Act', () => {
+    const read = { citation: 'Pub. L. 92–181', law: '92-181', section: '4.14A', setAside: [] };
+    expect(parseLawCitation('Pub. L. 92-181, § 4.14A')).toEqual(read);
+    expect(parseLawCitation('section 4.14A(b) of title IV of Pub. L. 92-181.')).toEqual({
+      ...read,
+      setAside: ['(b)', 'title IV'],
+    });
+    expect(parseLawCitation('Pub. L. 92-181, § 4.')?.section).toBe('4');
+    expect(parseLawCitation('Pub. L. 92-181, § 4.14.2')).toBeUndefined();
+  });
+
   it.each([
     ['June 6, 1934, ch. 404, § 10(b)', '10', ['(b)']],
     ['Pub. L. 111-203, title IX, § 922(b)(1)', '922', ['title IX', '(b)(1)']],
@@ -97,6 +108,29 @@ describe('parseLawCitation', () => {
     expect(read?.setAside).toEqual(setAside);
   });
 
+  it.each([
+    ['title VII of Pub. L. 88-352, § 703', '88-352', '703', ['title VII']],
+    ['title VII of Pub. L. 88-352, § 703(a)', '88-352', '703', ['title VII', '(a)']],
+    ['section 703 of Pub. L. 88-352, title VII', '88-352', '703', ['title VII']],
+    ['title LXII of the Revised Statutes, § 5136', 'rs', '5136', ['title LXII']],
+    ['title LXII of R.S. 5136', 'rs', '5136', ['title LXII']],
+  ])('reads parts on both sides of the law in %j', (input, law, section, setAside) => {
+    expect(parseLawCitation(input)).toMatchObject({ law, section, setAside });
+  });
+
+  it.each([
+    'Pub. L. 93-112, § 504, as amended',
+    'section 504 of Pub. L. 93-112, as amended',
+    'Pub. L. 93-112, § 504 (1973), as amended',
+  ])('reads past the closing words of %j', (input) => {
+    expect(parseLawCitation(input)).toMatchObject({ law: '93-112', section: '504', setAside: [] });
+  });
+
+  it('refuses a second section on the other side of the law', () => {
+    expect(parseLawCitation('section 504 of Pub. L. 93-112, § 505')).toBeUndefined();
+    expect(parseLawCitation('section 5136 of R.S. 5137')).toBeUndefined();
+  });
+
   it('reads past the date and the pages that close a full citation', () => {
     const read = { citation: 'Pub. L. 93–112', law: '93-112', section: '504', setAside: [] };
     expect(parseLawCitation('Pub. L. No. 93-112, § 504, 87 Stat. 355, 394 (1973)')).toEqual(read);
@@ -104,6 +138,85 @@ describe('parseLawCitation', () => {
     expect(parseLawCitation('Pub. L. 93-112, § 504 (1973)')).toEqual(read);
     expect(parseLawCitation('Pub. L. 93-112, § 504(a) (1973)')).toEqual({
       ...read,
+      setAside: ['(a)'],
+    });
+  });
+
+  it.each([
+    'R.S. § 1979',
+    'R. S. § 1979',
+    'R.S.§1979',
+    'R.S. 1979',
+    'RS 1979',
+    'R.S., § 1979',
+    'Rev. Stat. § 1979',
+    'Rev.Stat. § 1979',
+    'Rev. Stat. § 1979 (1875)',
+    'Rev. Stat. 1979 (1875)',
+    'Revised Statutes § 1979',
+    'Revised Statute 1979',
+    'Revised Statutes, section 1979',
+    'section 1979 of the Revised Statutes',
+    '§ 1979 of the Revised Statutes',
+    'Section 1979 of the Revised Statutes of the United States',
+    'section 1979 of the Revised Statutes of 1878',
+    'section 1979, Revised Statutes',
+    '“r.s. § 1979.”',
+  ])('reads a section of the Revised Statutes in %j', (input) => {
+    expect(parseLawCitation(input)).toEqual({
+      citation: 'R.S.',
+      law: 'rs',
+      section: '1979',
+      setAside: [],
+    });
+  });
+
+  it.each([
+    ['R.S.', undefined, []],
+    ['the Revised Statutes', undefined, []],
+    ['title LXII of the Revised Statutes', undefined, ['title LXII']],
+    ['section 5136 of title LXII of the Revised Statutes', '5136', ['title LXII']],
+    ['R.S. § 1977A', '1977A', []],
+    ['R.S. § 5240(a)', '5240', ['(a)']],
+    ['R.S. 5240(a)(1)', '5240', ['(a)(1)']],
+    // Both values of an entry in `sourceCreditLaws`, as OLRC prints the second.
+    ['R.S. § 5191 (part)', '5191', ['(part)']],
+    ['R.S., § 5240 (par.)', '5240', ['(par.)']],
+    ['R.S. § 5240 (pars.)', '5240', ['(pars.)']],
+  ])('reads the Revised Statutes in %j', (input, section, setAside) => {
+    const read = parseLawCitation(input);
+    expect(read).toMatchObject({ citation: 'R.S.', law: 'rs', setAside });
+    expect(read?.section).toBe(section);
+  });
+
+  it.each([
+    'Colo. Rev. Stat. § 18-1-101',
+    'A.R.S. § 13-1105',
+    'La. R.S. 14:30',
+    'R.S. 14:30',
+    'Rev. Stat. § 18-1-101',
+    'R.S. § 48.105',
+    'R.S. 1963, § 41.360',
+    'section 5 of the Revised Statutes of the District of Columbia',
+    'Revised Statutes of Missouri § 5',
+    'R.S.D.C. § 752',
+    'R.S. §§ 47, 48',
+    'R.S. §§ 47-48',
+    'R.S. 47, 48',
+    'R.S. 47-48',
+    'R.S. § 12345',
+    'R.S. § 1979 and R.S. § 1980',
+    'R.S. § 1979 et seq.',
+    'RS',
+  ])('refuses a state code, and more than one section: %s', (input) => {
+    expect(parseLawCitation(input)).toBeUndefined();
+  });
+
+  it('reads a law behind a comma', () => {
+    expect(parseLawCitation('section 504(a), Pub. L. 93-112')).toEqual({
+      citation: 'Pub. L. 93–112',
+      law: '93-112',
+      section: '504',
       setAside: ['(a)'],
     });
   });

@@ -50,6 +50,11 @@ function readings(label: string): Reading[] {
   return found;
 }
 
+/** One key for each run a label can belong to. Two of one run compare as their labels follow. */
+export function runKeys(label: string): string[] {
+  return readings(label).map(({ rank, style }) => `${style} ${String(rank).padStart(8, '0')}`);
+}
+
 /** Steps from one label to another in each run that both can belong to. */
 function distances(from: string, to: string): number[] {
   const starts = readings(from);
@@ -64,6 +69,7 @@ export function isBefore(earlier: string, later: string): boolean {
   // Letters go on from `(z)` to `(aa)`. In `(b), (bb)` the second is of another run.
   return (
     /^(?:([a-z])\1*|([A-Z])\2*)$/.test(earlier) &&
+    /^[A-Za-z]/.test(later) &&
     later === (later[0] ?? '').repeat(earlier.length + 1) &&
     (later[0] ?? '') < (earlier[0] ?? '') &&
     /[a-z]/.test(later) === /[a-z]/.test(earlier)

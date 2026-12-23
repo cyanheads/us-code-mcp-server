@@ -4,8 +4,9 @@
  */
 
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
-import { formatCitation } from './citation/format-citation.js';
-import { sectionNumbers, sortKey } from './citation/section-number.js';
+import { formatCitation, formatPath } from './citation/format-citation.js';
+import { rangeKeys } from './citation/range-key.js';
+import { dashedRange, sectionNumbers, sortKey } from './citation/section-number.js';
 import { sourceUrlPath } from './citation/source-url.js';
 import { subdivisionKeys } from './citation/subdivision.js';
 import { firstIdentifier, type UnitAncestor } from './citation/unit-address.js';
@@ -14,16 +15,18 @@ import {
   INDEXES,
   LAW_PLACE,
   REFERENCE_BASIS,
+  REVISED_STATUTES,
   SCHEMA_VERSION,
   TABLES,
 } from './schema.js';
 import type { BuildProgress, BuildResult, ReleaseInfo } from './types.js';
-import { lawTarget, linkedProvision, provisionSections, risingRange } from './uslm/law-links.js';
-import { type LawName, readLawNames } from './uslm/law-names.js';
+import { lawTarget, linkedProvision, provisionSections } from './uslm/law-links.js';
+import { type CreditLaw, type LawName, readLawNames } from './uslm/law-names.js';
 import { renderNotes } from './uslm/notes.js';
 import { type RenderedText, renderText } from './uslm/render-text.js';
-import { readSourceCredit } from './uslm/source-credit.js';
-import { readTextCitations, type TextCitation } from './uslm/text-citations.js';
+import { readRevisedStatutes } from './uslm/revised-statutes.js';
+import { readSourceCredit, type SourceCredit } from './uslm/source-credit.js';
+import { readTextCitations, type TextCitations } from './uslm/text-citations.js';
 import { readUnitName } from './uslm/unit-heading.js';
 import { detach, PROVISION_KINDS } from './uslm/uslm-node.js';
 import { type UslmFileMeta, UslmReader, type UslmUnit } from './uslm/uslm-reader.js';
@@ -82,6 +85,15 @@ interface UnitRow extends UnitAncestor {
   readonly status: string | undefined;
 }
 
+/** Where a text names a law, and which part of it. */
+interface LawMention {
+  readonly at: number;
+  readonly law: string;
+  readonly provision: string | undefined;
+  /** As `provisionSections` writes them. Read from the provision when absent. */
+  readonly sections?: string;
+}
+
 /** Title 26 is not positive law, and cites its own sections by bare number all the same. */
 const SELF_CITING_TITLE = '26';
 
@@ -102,6 +114,10 @@ const SEARCHED_TEXTS = [
   'SELECT id, name AS words FROM names',
 ];
 
+/** Most frequent first, which is the order a caller is given them in. */
+const NOTE_TOPICS =
+  'SELECT topic FROM notes WHERE topic IS NOT NULL GROUP BY topic ORDER BY count(*) DESC, topic';
+
 const json = (values: readonly unknown[]): string | null =>
   values.length > 0 ? JSON.stringify(values) : null;
 
@@ -120,6 +136,7 @@ function prepareInserts(db: DatabaseSync) {
     note: insert('notes', 8),
     noteFts: insert('note_fts', 'rowid,heading,text'),
     number: insert('section_numbers', 5),
+    range: insert('ref_ranges', 9),
     reference: insert('refs', 8),
     text: insert('texts', 7),
     textFts: insert('text_fts', 'rowid,heading,text'),
@@ -154,9 +171,11 @@ class IndexWriter {
     const row = this.#rowOf(unit);
     row.last = unit.last;
     const isProvision = PROVISION_KINDS.has(unit.kind);
-    this.#addText(unit, row, meta);
+    const credit = unit.credit && readSourceCredit(unit.credit);
+    const creditLaws = credit ? lawsOf(credit) : [];
+    this.#addText(unit, row, meta, credit, creditLaws[0]);
     this.#addHeadingLaws(unit, row);
-    this.#addNotes(unit, row, meta);
+    this.#addNotes(unit, row, meta, creditLaws);
     const { parent } = row;
     if (parent) {
       parent.sectionCount += isProvision ? 1 : row.sectionCount;
@@ -195,7 +214,13 @@ class IndexWriter {
   }
 
   /** Stores the text, credit, and footnotes of a unit. Most hierarchy units have none of them. */
-  #addText(unit: UslmUnit, row: UnitRow, meta: UslmFileMeta): void {
+  #addText(
+    unit: UslmUnit,
+    row: UnitRow,
+    meta: UslmFileMeta,
+    credit: SourceCredit | undefined,
+    enactedBy: CreditLaw | undefined,
+  ): void {
     const { identifier } = unit;
     // A list or a range is a placeholder, and holds no subdivisions of its own.
     const base = identifier && !/ |\.\.\./.test(identifier) ? identifier : undefined;
@@ -204,7 +229,6 @@ class IndexWriter {
       footnotesFrom: [unit.number, unit.heading].filter((element) => element !== undefined),
     });
     const { footnotes, links, outline, text } = rendered;
-    const credit = unit.credit && readSourceCredit(unit.credit);
     const isProvision = PROVISION_KINDS.has(unit.kind);
     if (!isProvision && !text && !credit && footnotes.length === 0) return;
     this.#insert.text.run(
@@ -223,6 +247,7 @@ class IndexWriter {
     if (text) {
       const keys = subdivisionKeys('', outline).map((key) => key.slice(1));
       this.#addLinks(rendered, unit.id, null, LAW_PLACE.text, keys);
+      this.#addRevisedStatutes(text, unit.id, LAW_PLACE.text, null);
       const citations = readTextCitations(text, {
         title: meta.number,
         links,
@@ -242,27 +267,30 @@ class IndexWriter {
       const seen = new Set<string>();
       for (const { at, entry } of credit.entries) {
         const { law, provision } = entry;
-        if (law) this.#addLaw(law, unit.id, LAW_PLACE.sourceCredit, null, provision, at, seen);
+        if (law) {
+          this.#addLaw({ at, law, provision }, unit.id, LAW_PLACE.sourceCredit, null, seen);
+        }
       }
     }
     if (text) {
-      const law = credit?.entries.find(({ entry }) => entry.law)?.entry.law;
       const givesShortTitle = /short title/i.test(row.heading);
       this.#addNames(
         readLawNames(text, { givesShortTitle, source: 'section' }),
         unit.id,
         null,
-        law,
+        enactedBy?.law,
       );
     }
   }
 
   #addHeadingLaws({ heading, id }: UslmUnit, { status }: UnitRow): void {
     if (!heading || !status) return;
-    this.#addLinks(renderText(heading.children), id, null, LAW_PLACE.heading, []);
+    const rendered = renderText(heading.children);
+    this.#addLinks(rendered, id, null, LAW_PLACE.heading, []);
+    this.#addRevisedStatutes(rendered.text, id, LAW_PLACE.heading, null);
   }
 
-  #addNotes(unit: UslmUnit, row: UnitRow, meta: UslmFileMeta): void {
+  #addNotes(unit: UslmUnit, row: UnitRow, meta: UslmFileMeta, credit: readonly CreditLaw[]): void {
     for (const note of renderNotes(unit.notes)) {
       const id = ++this.counts.notes;
       const { footnotes, group, heading, links, number, text, topic } = note;
@@ -281,6 +309,7 @@ class IndexWriter {
       row.lastNote = id;
       row.noteCount++;
       this.#addLinks(note, unit.id, id, LAW_PLACE.note, []);
+      this.#addRevisedStatutes(text, unit.id, LAW_PLACE.note, id);
       if (topic !== SUPERSEDED_TOPIC) {
         const citations = readTextCitations(text, {
           title: meta.number,
@@ -292,7 +321,7 @@ class IndexWriter {
       }
       const givesShortTitle =
         SHORT_TITLE_TOPICS.has(topic ?? '') || (heading ?? '').startsWith('Short Title');
-      this.#addNames(readLawNames(text, { givesShortTitle, source: 'note' }), unit.id, id);
+      this.#addNames(readLawNames(text, { credit, givesShortTitle, source: 'note' }), unit.id, id);
     }
   }
 
@@ -325,30 +354,37 @@ class IndexWriter {
       }
       const target = lawTarget(link.href);
       if (target) {
-        this.#addLaw(target.law, unit, place, note, linkedProvision(text, link), link.start, seen);
+        const provision = linkedProvision(text, link);
+        this.#addLaw({ at: link.start, law: target.law, provision }, unit, place, note, seen);
       }
+    }
+  }
+
+  /** Stores the citations of the Revised Statutes, which have no links. */
+  #addRevisedStatutes(text: string, unit: number, place: number, note: number | null): void {
+    const seen = new Set<string>();
+    for (const citation of readRevisedStatutes(text)) {
+      this.#addLaw({ law: REVISED_STATUTES, ...citation }, unit, place, note, seen);
     }
   }
 
   /** Stores a law once for each provision of it that a place names. */
   #addLaw(
-    law: string,
+    { at, law, provision, ...mention }: LawMention,
     unit: number,
     place: number,
     note: number | null,
-    provision: string | undefined,
-    at: number,
     seen: Set<string>,
   ): void {
     const key = `${law} ${provision ?? ''}`;
     if (seen.has(key)) return;
     seen.add(key);
-    const sections = provision && provisionSections(provision);
+    const sections = mention.sections ?? (provision && provisionSections(provision));
     this.#insert.law.run(law, unit, place, note, provision ?? null, sections ?? null, at);
   }
 
   #addWordingReferences(
-    citations: readonly TextCitation[],
+    { citations, ranges }: TextCitations,
     unit: number,
     note: number | null,
     subdivisionAt: (at: number) => string | null,
@@ -364,6 +400,14 @@ class IndexWriter {
         at,
         REFERENCE_BASIS.wording,
       );
+    }
+    for (const { at, from, title, to } of ranges) {
+      const [low, high] = rangeKeys(from, to) ?? [];
+      if (low === undefined || high === undefined) continue;
+      const isInside = from.number === to.number;
+      const first = isInside ? from.number + formatPath(from.path) : from.number;
+      const last = isInside ? formatPath(to.path) : to.number;
+      this.#insert.range.run(title, low, high, first, last, unit, note, subdivisionAt(at), at);
     }
   }
 
@@ -442,23 +486,26 @@ class IndexWriter {
   /** Creates the indexes and settles which sections the wording cites. */
   finish(release: ReleaseInfo): void {
     const db = this.#db;
+    const topics = db.prepare(NOTE_TOPICS).all();
     db.exec('BEGIN');
     const meta = db.prepare('INSERT INTO meta VALUES(?,?)');
     meta.run('schema_version', String(SCHEMA_VERSION));
     meta.run('release_point', release.releasePoint);
     meta.run('current_through', release.currentThrough);
     meta.run('built_at', new Date().toISOString());
+    meta.run('note_topics', JSON.stringify(topics.map(({ topic }) => topic)));
     db.exec('COMMIT');
+    buildWordList(db, SEARCHED_TEXTS);
     // One at a time, so that a worker told to stop does so between two of them.
     for (const statement of INDEXES) db.exec(statement);
     this.#settleReferences();
-    buildWordList(db, SEARCHED_TEXTS);
     db.exec('ANALYZE');
   }
 
   /**
-   * Stores a range under its two ends, and drops wording citations of sections that do not exist.
-   * `3114–3116` names a section or a range, and only the finished table can tell.
+   * Stores a range under its two ends, and drops wording citations of sections that do not exist,
+   * and ranges with such an end. `3114–3116` names a section or a range, and only the finished table
+   * can tell.
    */
   #settleReferences(): void {
     const db = this.#db;
@@ -476,7 +523,18 @@ class IndexWriter {
     const addEnd = db.prepare(
       `INSERT INTO refs SELECT title, ?, path, unit, note, from_path, at, basis FROM refs WHERE ${cites}`,
     );
+    const addRange = db.prepare(
+      `INSERT INTO ref_ranges SELECT title, ?, ?, ?, ?, unit, note, from_path, at FROM refs WHERE ${cites}`,
+    );
     const keepStart = db.prepare(`UPDATE refs SET num = ?, path = '' WHERE ${cites}`);
+    const named = db.prepare(
+      `SELECT u.num FROM section_numbers s JOIN units u ON u.id = s.unit
+       WHERE s.title = ? AND s.lo = ? AND s.tier = 1 AND lower(u.num) = ?`,
+    );
+    /** A number in the spelling of the Code, which prints `45A` where a citation may have `45a`. */
+    const spell = (title: string, number: string): string =>
+      (named.get(title, sortKey(number), number.toLowerCase()) as { num: string } | undefined)
+        ?.num ?? number;
     const cited = db.prepare('SELECT DISTINCT title, num, basis FROM refs').all() as unknown as {
       basis: number;
       num: string;
@@ -485,18 +543,52 @@ class IndexWriter {
     db.exec('BEGIN');
     for (const { basis, num, title } of cited) {
       if (resolves(title, num)) continue;
-      const range = risingRange(num);
-      if (range && resolves(title, range[0]) && resolves(title, range[1])) {
-        addEnd.run(range[1], title, num, basis);
-        keepStart.run(range[0], title, num, basis);
+      const range = dashedRange(num);
+      if (range?.every((end) => resolves(title, end))) {
+        const [first, last] = range;
+        const ends = [spell(title, first), spell(title, last)];
+        addRange.run(sortKey(first), sortKey(last), ...ends, title, num, basis);
+        addEnd.run(last, title, num, basis);
+        keepStart.run(first, title, num, basis);
       } else if (basis === REFERENCE_BASIS.wording) drop.run(title, num, basis);
     }
+    this.#settleRanges(resolves, spell);
     db.exec('COMMIT');
     const count = db.prepare('SELECT count(*) AS total FROM refs WHERE basis = ?');
     const totalOf = (basis: number) => (count.get(basis) as { total: number }).total;
     this.counts.linkedReferences = totalOf(REFERENCE_BASIS.link);
     this.counts.wordingReferences = totalOf(REFERENCE_BASIS.wording);
   }
+
+  /** Drops the ranges with an end that does not exist, and spells the others as the Code does. */
+  #settleRanges(
+    resolves: (title: string, number: string) => boolean,
+    spell: (title: string, number: string) => string,
+  ): void {
+    const db = this.#db;
+    const cites = 'title = ? AND lo = ? AND hi = ? AND first = ? AND last = ?';
+    const drop = db.prepare(`DELETE FROM ref_ranges WHERE ${cites}`);
+    const respell = db.prepare(`UPDATE ref_ranges SET first = ?, last = ? WHERE ${cites}`);
+    const cited = db.prepare('SELECT DISTINCT title, lo, hi, first, last FROM ref_ranges').all();
+    for (const row of cited as unknown as Record<string, string>[]) {
+      const { first = '', hi = '', last = '', lo = '', title = '' } = row;
+      // The last subdivision of a range is without the number: `552(b)(1)` and `(b)(9)`.
+      const numbers = [first, last].flatMap((end) => /^[^(]+/.exec(end) ?? []);
+      if (!numbers.every((number) => resolves(title, number))) {
+        drop.run(title, lo, hi, first, last);
+        continue;
+      }
+      const ends = [first, last].map((end) =>
+        end.replace(/^[^(]+/, (number) => spell(title, number)),
+      );
+      if (ends.join() !== [first, last].join()) respell.run(...ends, title, lo, hi, first, last);
+    }
+  }
+}
+
+/** The laws of a credit in order, without their provisions and pages. */
+function lawsOf({ entries }: SourceCredit): CreditLaw[] {
+  return entries.flatMap(({ entry: { date, law } }) => (law ? { law, ...(date && { date }) } : []));
 }
 
 function ancestorsOf(row: UnitRow): UnitRow[] {

@@ -17,6 +17,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { damageRest } from '../helpers/index-damage.js';
 import {
   buildFile,
   downloadFile,
@@ -123,6 +124,15 @@ class IndexProcess {
         ? (said as Extract<IndexProcessEvent, { event: Name }>)
         : undefined;
     });
+  }
+
+  /** Has the process read a section, and waits for what it says next. */
+  async read(identifier: string): Promise<IndexProcessEvent> {
+    const before = this.#lines.all.length;
+    this.child.stdin.write(`${identifier}\n`);
+    const isAnswer = (line: string) => /"event":"(?:served|failed)"/.test(line);
+    await until(() => this.#lines.all.slice(before).some(isAnswer));
+    return JSON.parse(this.#lines.all.slice(before).find(isAnswer) as string) as IndexProcessEvent;
   }
 
   /** Has the process stop its manager. Nothing else ends it. */
@@ -291,6 +301,40 @@ describe.skipIf(isAnyMissing)('a Node and a Bun process on one directory', () =>
     expect(await Promise.all(both.map((process) => process.stop()))).toEqual([0, 0]);
     expect(filesIn(directory)).toEqual([LOCK, POINTER, indexFile(POINT)].sort());
   });
+
+  it.each([
+    ['Node', 'node', 'bun'],
+    ['Bun', 'bun', 'node'],
+  ] as const)(
+    'build a damaged index again once, here when the %s one meets the damage',
+    async (_, finder, other) => {
+      const [first, second] = [new IndexProcess(finder), new IndexProcess(other)];
+      await Promise.all([first.event('served'), second.event('served')]);
+      damageRest(join(directory, indexFile(POINT)));
+      expect(await first.read('/us/usc/t42/s450')).toEqual({
+        event: 'failed',
+        message:
+          'The US Code index was damaged and is being built again: looking up the current release point.',
+      });
+      const answer = { event: 'served', heading: 'Heading 450 of title 42', releasePoint: POINT };
+      expect(await first.read('/us/usc/t42/s450')).toEqual(answer);
+      // It may meet the damage itself, lose the file that was replaced under it, or notice the
+      // new pointer first. Whatever it was, the next call is answered.
+      const said = await second.read('/us/usc/t42/s450');
+      if (said.event === 'failed') {
+        expect(said.message).toMatch(
+          /^The US Code index (?:was damaged and is being built again: |is not available: the index file could not be read\.$)/,
+        );
+        expect(await second.read('/us/usc/t42/s450')).toEqual(answer);
+      } else expect(said).toEqual(answer);
+      const built = [first, second].flatMap(({ events }) => events).filter((it) => it === 'built');
+      expect(built).toHaveLength(2);
+      expect(olrc.zipRequests).toHaveLength(2);
+      expect(readJson(directory, POINTER)).toMatchObject({ repairs: 1 });
+      expect(await Promise.all([first.stop(), second.stop()])).toEqual([0, 0]);
+      expect(filesIn(directory)).toEqual([LOCK, POINTER, indexFile(POINT)].sort());
+    },
+  );
 
   it.each([
     ['Node', 'node', 'bun'],

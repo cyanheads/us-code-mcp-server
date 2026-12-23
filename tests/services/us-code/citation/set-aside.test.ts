@@ -20,12 +20,85 @@ function setAside(input: string) {
 function named(input: string): string[] {
   const parsed = parseCitation(input);
   if (parsed.kind !== 'sections') return [parsed.kind];
-  return parsed.items.map((item) =>
-    item.kind === 'section'
-      ? `${parsed.title} § ${item.number}${item.path.map((label) => `(${label})`).join('')}`
-      : `${parsed.title} §§ ${item.from} to ${item.to}`,
-  );
+  const print = (labels: readonly string[]) => labels.map((label) => `(${label})`).join('');
+  return parsed.items.map((item) => {
+    if (item.kind === 'range') return `${parsed.title} §§ ${item.from} to ${item.to}`;
+    if (item.kind === 'subdivision') return `${item.isEnd ? 'to' : 'and'} ${print(item.labels)}`;
+    return `${parsed.title} § ${item.number}${print(item.path)}`;
+  });
 }
+
+describe('words before a citation', () => {
+  it.each([
+    ['Clean Air Act, 42 U.S.C. §§ 7401-7671q', '42 § 7401–7671q', 'Clean Air Act'],
+    [
+      'section 504 of the Rehabilitation Act of 1973 (29 U.S.C. 794)',
+      '29 § 794',
+      'section 504 of the Rehabilitation Act of 1973',
+    ],
+    [
+      'ERISA § 502(a)(1)(B), 29 U.S.C. § 1132(a)(1)(B)',
+      '29 § 1132(a)(1)(B)',
+      'ERISA § 502(a)(1)(B)',
+    ],
+    [
+      'ERISA § 502(a)(1)(B) and (a)(3), 29 U.S.C. § 1132(a)',
+      '29 § 1132(a)',
+      'ERISA § 502(a)(1)(B) and (a)(3)',
+    ],
+    ['Pub. L. 88-352, 42 U.S.C. § 2000e', '42 § 2000e', 'Pub. L. 88–352'],
+    ['Federal Reserve Act, 12 U.S.C. § 221', '12 § 221', 'Federal Reserve Act'],
+    ['R.S. § 1979, 42 U.S.C. § 1983', '42 § 1983', 'R.S. § 1979'],
+    ['R.S. 2477 (43 U.S.C. § 932)', '43 § 932', 'R.S. 2477'],
+    ['R.S. §§ 47, 48, 2 U.S.C. § 5307', '2 § 5307', 'R.S. §§ 47, 48'],
+    ['Rev. Stat. § 1979, 42 U.S.C. § 1983', '42 § 1983', 'Rev. Stat. § 1979'],
+    ['See 42 U.S.C. § 1983', '42 § 1983', 'See'],
+    ['See, e.g., 28 U.S.C. § 1331', '28 § 1331', 'See, e.g.'],
+    ['cf. 28 U.S.C. § 1331', '28 § 1331', 'cf.'],
+  ])('are set aside when they only name the law: %s', (input, citation, lead) => {
+    expect(named(input)).toEqual([citation]);
+    expect(setAside(input)).toEqual({ ...NOTHING, lead });
+  });
+
+  it('are set aside beside what closes the citation', () => {
+    expect(setAside('Civil Rights Act of 1964, 42 U.S.C. § 2000e et seq. (2018)')).toEqual({
+      edition: '(2018)',
+      etSeq: true,
+      lead: 'Civil Rights Act of 1964',
+      note: false,
+    });
+    expect(setAside('ERISA (29 U.S.C. 1001 et seq.)')).toEqual({
+      etSeq: true,
+      lead: 'ERISA',
+      note: false,
+    });
+  });
+
+  it.each([
+    'former 42 U.S.C. § 1973',
+    'formerly codified at 42 U.S.C. § 1973',
+    'the former Voting Rights Act, 42 U.S.C. § 1973',
+    'paragraph (2) of section 504 of the Rehabilitation Act (29 U.S.C. 794)',
+    'section 5 of 42 U.S.C. § 1983',
+    'and 42 U.S.C. § 1983',
+    'former R.S. § 1979, 42 U.S.C. § 1983',
+    'A.R.S. § 13-1105, 42 U.S.C. § 1983',
+    // The Code prints the rules too, so these cite two of its provisions.
+    'under Fed. R. Evid. 702, 28 U.S.C. § 1331',
+    'motion under FRCP 12(b)(6), 28 U.S.C. § 1331',
+    'the Federal Rules of Criminal Procedure (18 U.S.C. § 3771)',
+    // Longer than any name, and it would be repeated with each provision of a list.
+    `${'Act '.repeat(80)}, 42 U.S.C. § 1983`,
+  ])('are refused when they can change what is cited: %s', (input) => {
+    expect(parseCitation(input)).toMatchObject({ kind: 'unparsed', reason: 'lead' });
+  });
+
+  it('do not go with what is left for another call', () => {
+    const { lookup } = buildIndex(CODE);
+    const { deferred } = resolveCitations(['Civil Rights Act, 42 U.S.C. §§ 1981-1983'], lookup, 1);
+    expect(deferred).toEqual(['42 U.S.C. §§ 1981a to 1983']);
+  });
+});
 
 describe('words after a section', () => {
   it.each([
@@ -44,6 +117,9 @@ describe('words after a section', () => {
       '29 § 794',
       ['(Section 504 of the Rehabilitation Act)'],
     ],
+    ['42 U.S.C. § 1983 (R.S. § 1979)', '42 § 1983', ['(R.S. § 1979)']],
+    ['12 U.S.C. § 93(a) (R.S. § 5239(a))', '12 § 93(a)', ['(R.S. § 5239(a))']],
+    ['43 U.S.C. § 932 (RS 2477)', '43 § 932', ['(RS 2477)']],
     ['5 U.S.C. § 552 (FOIA)', '5 § 552', ['(FOIA)']],
     ['5 U.S.C. § 552(b)(6) (FOIA)', '5 § 552(b)(6)', ['(FOIA)']],
     ['section 552 of title 5 (FOIA)', '5 § 552', ['(FOIA)']],
@@ -90,6 +166,18 @@ describe('words after a section', () => {
     expect(setAside('42 U.S.C. §§ 1981, 1983 (Civil Rights Acts)')).toEqual({
       ...NOTHING,
       words: ['(Civil Rights Acts)'],
+    });
+  });
+
+  it('belong to every subdivision of a list, and to the last of several citations', () => {
+    expect(named('5 U.S.C. § 552 (b)(6), (7)(C) (FOIA)')).toEqual(['5 § 552(b)(6)', 'and (7)(C)']);
+    expect(setAside('5 U.S.C. § 552 (b)(6), (7)(C) (FOIA)')).toEqual({
+      ...NOTHING,
+      words: ['(FOIA)'],
+    });
+    expect(parseCitation('42 U.S.C. § 1983 and 28 U.S.C. § 1343, as amended')).toMatchObject({
+      kind: 'several',
+      parts: [{ setAside: NOTHING }, { setAside: { ...NOTHING, words: ['as amended'] } }],
     });
   });
 
@@ -179,10 +267,6 @@ describe('a parenthesis that could be part of the citation', () => {
     '42 U.S.C. § 1983 (28 C.F.R. § 35.101)',
     '50 U.S.C. § 3024 (formerly § 403-1)',
     '42 U.S.C. § 1a (repealed)',
-    '5 U.S.C. § 552(b)(6) and (7)(C)',
-    '5 U.S.C. § 552(b)(6), (7)(C) (FOIA)',
-    '5 U.S.C. § 552 (b)(6) and (7)',
-    '42 U.S.C. § 1983 and 28 U.S.C. § 1343, as amended',
     '42 U.S.C. § 1983 (Civil Rights Act',
     '42 U.S.C. § 1983 Civil Rights Act)',
     // Another section of the same title, whose number looks like a year.

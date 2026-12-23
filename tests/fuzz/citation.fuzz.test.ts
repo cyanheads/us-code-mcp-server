@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { formatLaw } from '@/services/us-code/citation/format-citation.js';
 import { parseCitation } from '@/services/us-code/citation/parse-citation.js';
 import { parseLawCitation } from '@/services/us-code/citation/parse-law-citation.js';
+import { parseNamedLaw } from '@/services/us-code/citation/parse-named-law.js';
 import { resolveCitations } from '@/services/us-code/citation/resolve-citation.js';
 import { sortKey } from '@/services/us-code/citation/section-number.js';
 import { CODE } from '../fixtures/citation/code.js';
@@ -32,6 +33,9 @@ const FRAGMENTS = [
   '1983',
   '1, ',
   '1395w-4',
+  'R.S. ',
+  'Rev. Stat. ',
+  'of the Revised Statutes',
   '1–',
   '1a–',
   '1 to ',
@@ -58,6 +62,17 @@ const FRAGMENTS = [
   ' nt.',
   ' of the ',
   ' of title 42',
+  '; ',
+  ' & ',
+  ' and (7)(C)',
+  '(b)(6)',
+  '(l)(2)(B)(i), (ii)',
+  ' and 28 U.S.C. § 1331',
+  ' and section 552',
+  'UCMJ ',
+  ' art. 120',
+  'Article 120, ',
+  '17 C.F.R. § 240',
   'Fed. R. ',
   'Civ. P. ',
   'FRCP ',
@@ -75,9 +90,21 @@ const FRAGMENTS = [
   'Rules Governing Section 2254 Cases',
   '28 U.S.C. foll. § 2254',
   'Pub. L. 93-112',
+  ': ',
+  ': Civil action for deprivation of rights',
+  '...',
+  '\u2026',
+  ' | ',
+  ' | U.S. Code | US Law | LII',
+  " advisory committee's note",
+  ' to 2000 amendment',
+  'Committee Notes on Rules\u2014',
+  'Aug. 14, 1935, ch. 531',
   ', § 504',
   'title IX, ',
   'June 6, 1934, ch. 404',
+  'Clean Air Act',
+  'Act of 1973, Part II, ',
   ', 87 Stat. 355',
   'C.F.R.',
   '/us/usc/t42/s1983',
@@ -159,6 +186,23 @@ function expectLinear(read: (text: string) => unknown, text: Stretchable): void 
   expect(long).toBeLessThanOrEqual(short * GROWTH * 1.5 + 1000);
 }
 
+/** A lookup that counts how often a provision's markup or words are read. */
+function countReads(): { readonly lookup: typeof lookup; reads(): number } {
+  let count = 0;
+  const read = <Value>(value: Value): Value => {
+    count++;
+    return value;
+  };
+  return {
+    lookup: {
+      ...lookup,
+      outline: (id) => read(lookup.outline(id)),
+      text: (id) => read(lookup.text(id)),
+    },
+    reads: () => count,
+  };
+}
+
 describe('the work meter', () => {
   it('counts the same work every time', () => {
     const read = () => parseCitation('42 U.S.C. §§ 1981, 1983, and 1985(3) (2018)');
@@ -222,12 +266,48 @@ describe('parseCitation', () => {
   });
 });
 
+describe('lists and several citations', () => {
+  /** What the patterns for joints, openings, and names could go back over. */
+  it.each([
+    ['joints that open nothing', '42 U.S.C. § 1983', ', and ', ''],
+    ['marks without a title', '42 U.S.C. § 1983', ', section 1', ''],
+    ['marks before one title', '42 U.S.C. § 1983', ', section 1', ' of title 5'],
+    ['a long way to a title', '42 U.S.C. § 1983 and section 1', ' a', ' of title 5'],
+    ['articles without the Code', '10 U.S.C. § 920', ', article 1', ''],
+    ['rules without a set', 'Fed. R. Civ. P. 12', ', rule 1', ' of the '],
+    ['parentheses that stay open', '42 U.S.C. § 1983 ', '(; ', ''],
+    ['parentheses that close nothing', '42 U.S.C. § 1983', '); ', ''],
+    ['subdivisions', '5 U.S.C. § 552(b)(1)', ', (2)', ''],
+    ['ranges', '5 U.S.C. § 552(b)(1)', '–(2)', ''],
+    ['whole citations', '', '42 U.S.C. § 1983; ', ''],
+    ['names of laws', '', 'Pub. L. 88-352, 42 U.S.C. § 2000e and ', ''],
+    ['names that open nothing', 'Clean Air Act', ', 42 U.S.C. § 1 x', ''],
+    ['a name with a list of labels', 'ERISA § 502(a)', ', (b)', ', 29 U.S.C. § 1132'],
+    ['spaces', '42 U.S.C. § 1983 and', ' ', '28 U.S.C. § 1331'],
+    ['line breaks', '42 U.S.C. § 1983', ';\n', '28 U.S.C. § 1331'],
+    ['names of the supplemental rules', '', 'Supp. R. ', '6'],
+  ])('take work in proportion to a run of %s', (_what, head, repeated, tail) => {
+    const work = (length: number) =>
+      countWork(() => parseCitation(stretch({ head, repeated, tail }, length)));
+    const [short, long] = [work(5000), work(40_000)];
+    expect(long).toBeLessThanOrEqual(short * 8 * 1.5);
+  });
+
+  it('settle a list with a bounded number of looks into the provision', () => {
+    const { lookup: counted, reads } = countReads();
+    // Two levels fit each (ii), and (a)(6)(A) has both (i) and (ii).
+    const list = '5 U.S.C. § 552(a)(6)(A)(i)'.concat(', (aa)(6)(A)(ii), (i)'.repeat(2000));
+    resolveCitations([list], counted, 25);
+    expect(reads()).toBeLessThan(2000);
+  });
+});
+
 describe('parseLawCitation', () => {
   it('reads every string without an error', () => {
     fc.assert(
       fc.property(anyText, (input) => {
         const read = parseLawCitation(input);
-        expect(read === undefined || /^(?:\d+-\d+|\d{4}-\d\d-\d\d\/\w+)$/.test(read.law)).toBe(
+        expect(read === undefined || /^(?:\d+-\d+|\d{4}-\d\d-\d\d\/\w+|rs)$/.test(read.law)).toBe(
           true,
         );
       }),
@@ -244,6 +324,7 @@ describe('parseLawCitation', () => {
 
   it('reads back every law it prints, with a section before or after it', () => {
     const law = fc.oneof(
+      fc.constant('rs'),
       fc
         .tuple(fc.integer({ min: 57, max: 150 }), fc.integer({ min: 1, max: 999 }))
         .map(([congress, number]) => `${congress}-${number}`),
@@ -267,6 +348,67 @@ describe('parseLawCitation', () => {
         expect(parseLawCitation(`${citation}, § ${section}`)).toEqual(expected);
         expect(parseLawCitation(`section ${section} of ${citation}`)).toEqual(expected);
       }),
+    );
+  });
+});
+
+describe('parseNamedLaw', () => {
+  it('takes work in proportion to the length of the string', () => {
+    fc.assert(
+      fc.property(stretchable, (text) => expectLinear(parseNamedLaw, text)),
+      { numRuns: 100 },
+    );
+    for (const repeated of FRAGMENTS) {
+      expectLinear(parseNamedLaw, { head: 'Clean Air Act, § 111', repeated, tail: '' });
+    }
+  });
+
+  it('finds the name, the section, and the parts in every order they are written in', () => {
+    const name = fc
+      .tuple(
+        fc.array(fc.constantFrom('Clean', 'Air,', 'and', 'Water', 'Safe-Harbor', '(NET)', '7(a)'), {
+          minLength: 1,
+          maxLength: 5,
+        }),
+        fc.constantFrom('Act', 'Act of 1973', 'Amendments, 1947', 'Code'),
+      )
+      .map(([words, end]) => `X ${words.join(' ')} ${end}`);
+    const cited = fc.record({
+      name,
+      section: fc.integer({ min: 1, max: 9999 }),
+      title: fc.option(fc.constantFrom('I', 'VII', '4'), { nil: undefined }),
+      order: fc.constantFrom('before', 'after', 'around'),
+      law: fc.option(fc.constantFrom('93-112', '104-1'), { nil: undefined }),
+    });
+    fc.assert(
+      fc.property(cited, ({ law, name: given, order, section, title }) => {
+        const inTitle = title === undefined ? '' : `title ${title}`;
+        const named = law === undefined ? given : `${given}, Pub. L. ${law}`;
+        const text = {
+          before: `section ${section} of ${inTitle && `${inTitle} of `}the ${named}`,
+          after: `${named}, ${inTitle && `${inTitle}, `}§ ${section}`,
+          around: `${inTitle && `${inTitle} of the `}${named}, § ${section}`,
+        }[order];
+        const read = parseNamedLaw(text);
+        const folded = given.replaceAll('-', '–');
+        if (read?.kind === 'with_law') {
+          expect([read.name, read.law.law, read.law.section]).toEqual([
+            folded,
+            law,
+            String(section),
+          ]);
+          expect(read.law.setAside).toEqual(inTitle ? [inTitle] : []);
+          return;
+        }
+        // `7(a)` beside a law can be a label, so that such a name is not left out.
+        if (law !== undefined) expect(given).toMatch(/7\(a\)|\(NET\) (?![A-Z])/);
+        else {
+          const last = read?.readings.at(-1);
+          expect([last?.name, read?.section]).toEqual([folded, String(section)]);
+          expect(last?.setAside).toEqual(inTitle ? [inTitle] : []);
+        }
+      }),
+      { numRuns: 2000 },
     );
   });
 });
@@ -335,9 +477,9 @@ describe('resolveCitations', () => {
 
   it('says the same about each provision when a citation is read page by page', () => {
     const NUMBERS =
-      '1 1a 1j 2 3 81 1981 1981a 1982 1983 1985(3) 1985(9) 1981-82 1981-83 1395w-4 2000e-99 1531-44 99999 1932 2891'.split(
-        ' ',
-      );
+      '1396a(a)(10)(A)(ii)(I),(V),(a) 501(c)(3)-(6),(d) 501(c)(28)to(99) 1182(t)(1)through(3) 1 1a 1j 2 3 81 1981 1981a 1982 1983 1985(3) 1985(9) 1981-82 1981-83 1395w-4 2000e-99 1531-44 99999 1932 2891'
+        .split(' ')
+        .map((item) => item.replace(/to|through/, ' $& '));
     const RANGES = ['1981 to 1983', '1 to 10', '1931 to 1933', '2890 to 2893', '4219 to 4226'];
     const citation = fc
       .record({

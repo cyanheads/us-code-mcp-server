@@ -1,11 +1,12 @@
 /**
- * @fileoverview Tests for what each tool says when it has no index to answer from, or one that was
- * last checked long ago. A real manager reads real files, uscode.house.gov and the build are
+ * @fileoverview Tests for what each tool says when it has no index to answer from, a damaged one, or
+ * one that was last checked long ago. A real manager reads real files, uscode.house.gov and the build are
  * stand-ins, and time passes only when a test says so.
  * @module tests/tools/index-state.tool.test
  */
 
 import type * as fs from 'node:fs';
+import { copyFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
@@ -14,11 +15,13 @@ import { browseTitlesTool } from '@/mcp-server/tools/definitions/browse-titles.t
 import { findReferencesTool } from '@/mcp-server/tools/definitions/find-references.tool.js';
 import { getSectionTool } from '@/mcp-server/tools/definitions/get-section.tool.js';
 import { searchSectionsTool } from '@/mcp-server/tools/definitions/search-sections.tool.js';
+import type { IndexPointer } from '@/services/us-code/index-directory.js';
 import { type IndexManager, initIndexManager } from '@/services/us-code/index-manager.js';
 import { FakeBuild } from '../helpers/index-build.js';
+import { changedCopy, damageTable, failReads } from '../helpers/index-damage.js';
 import { FakeOlrc, HeldZip } from '../helpers/olrc.js';
 import { startClock, type TestClock, until } from '../helpers/real-io.js';
-import { serveIndex } from '../helpers/served-index.js';
+import { publishIndex, serveIndex } from '../helpers/served-index.js';
 import { temporaryDirectory } from '../helpers/temporary-directory.js';
 import { call, fail, type Tool } from '../helpers/tool-calls.js';
 import { packFixtures } from '../helpers/uslm-index.js';
@@ -199,6 +202,118 @@ describe.each(CALLS)('$name without an index', ({ input, tool }) => {
     build.finish();
     await other.settled;
     expect(other.value?.data.release.releasePoint).toBe('119-162not155');
+  });
+});
+
+describe('a damaged index', () => {
+  const NOW = '2026-12-22T12:00:00.000Z';
+  const root = temporaryDirectory();
+  const PREFIX: ToolCall = {
+    name: 'uscode_search_sections with a prefix',
+    tool: searchSectionsTool,
+    input: { query: 'depriv*' },
+  };
+  let made = 0;
+  let clock: TestClock;
+  let olrc: FakeOlrc;
+  let manager: IndexManager;
+
+  /** Serves an index, whose table `damaged` cannot be read. */
+  async function serveFile(damaged?: string, fields: Partial<IndexPointer> = {}): Promise<void> {
+    const directory = join(root, String(++made));
+    mkdirSync(directory);
+    const files = packFixtures(['usc42-range-placeholder.xml']);
+    const { file } = await publishIndex(directory, files, {
+      builtAt: '2026-12-22T11:00:00.000Z',
+      ...fields,
+    });
+    const sound = join(root, `${made}.db`);
+    copyFileSync(join(directory, file), sound);
+    if (damaged) damageTable(join(directory, file), damaged);
+    const build = new FakeBuild();
+    build.write = (path) => {
+      changedCopy(sound, path, `UPDATE meta SET value = '${NOW}' WHERE key = 'built_at'`);
+    };
+    manager = initIndexManager({
+      directory,
+      fetch: olrc.fetch,
+      refreshHours: 0,
+      runBuild: build.run,
+      version: '0.0.0',
+    });
+    manager.start();
+  }
+
+  beforeEach(() => {
+    clock = startClock(NOW);
+    olrc = new FakeOlrc();
+  });
+  afterEach(async () => {
+    await manager.stop();
+    clock.stop();
+  });
+
+  it.each([...CALLS.map((each) => ({ ...each, table: 'units' })), { ...PREFIX, table: 'words' }])(
+    'is told of by $name, which answers once it is built again',
+    async ({ input, table, tool }) => {
+      await serveFile(table);
+      const refused = await fail(tool, input);
+      expect(refused).toMatchObject({
+        code: JsonRpcErrorCode.ServiceUnavailable,
+        message:
+          'The US Code index was damaged and is being built again: looking up the current release point.',
+      });
+      expect(refused.data).toEqual({
+        reason: 'index_building',
+        phase: 'checking',
+        retryable: true,
+        recovery: {
+          hint: 'Call the same tool again with the same arguments. Each call waits up to 25 seconds for the index to finish.',
+        },
+      });
+      const { data } = await call(tool, input);
+      expect(data.release.releasePoint).toBe('119-162not155');
+      expect(olrc.zipRequests).toHaveLength(1);
+    },
+  );
+
+  it.each(CALLS)('that was built again twice today is laid to the disk by $name', async (each) => {
+    await serveFile('units', { repairs: 2 });
+    for (let time = 0; time < 2; time++) {
+      const refused = await fail(each.tool, each.input);
+      expect(refused.message).toBe(
+        'The US Code index was damaged and could not be built again: each of the last two builds was damaged within a day; check the disk, or set USCODE_INDEX_DIR to a directory on another one.',
+      );
+      // In place of the advice to call again in a minute, which would start nothing.
+      expect(refused.data).toEqual({
+        reason: 'index_unavailable',
+        retryable: true,
+        recovery: {
+          hint: 'Report the message to whoever runs the server. The next attempt starts a day after the last build, and no call starts one before that.',
+        },
+      });
+    }
+    expect(olrc.requests).toEqual([]);
+  });
+
+  it.each(CALLS)('is not what $name makes of one that the disk did not give', async (each) => {
+    await serveFile();
+    // SQLITE_IOERR_READ
+    failReads(266);
+    const refused = await fail(each.tool, each.input);
+    expect(refused.message).toBe(
+      'The US Code index is not available: the index file could not be read.',
+    );
+    expect(refused.data).toEqual({
+      reason: 'index_unavailable',
+      retryable: true,
+      recovery: {
+        hint: 'Call the same tool again with the same arguments. The next call opens the file anew.',
+      },
+    });
+    const { data } = await call(each.tool, each.input);
+    expect(data.release.releasePoint).toBe('119-162not155');
+    expect(olrc.requests).toEqual([]);
   });
 });
 

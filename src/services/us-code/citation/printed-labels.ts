@@ -209,3 +209,28 @@ export function findMisplaced(
   }
   return;
 }
+
+/**
+ * Looks for a path beside a level instead of inside it. Where (A) and (B) follow the last of (1) to
+ * (3) and belong to all of them, they are often cited as parts of (3): 5 U.S.C. 553(b)(B) as
+ * 553(b)(3)(B). A level with parts of its own, or with labels of the same kind, is left alone.
+ */
+export function findBeside(
+  outline: readonly OutlineEntry[],
+  level: number | undefined,
+  labels: readonly string[],
+): Omit<MisplacedLabel, 'count'> | undefined {
+  if (level === undefined || childIndices(outline, level).length > 0) return;
+  const [wanted = '', ...rest] = labels.map((label) => label.toLowerCase());
+  const enclosing = parentOf(outline, level);
+  const sibling = childIndices(outline, enclosing).find((index) => {
+    const label = labelAt(outline, index);
+    return (
+      index > level && label.toLowerCase() === wanted && !isSameKind(label, labelAt(outline, level))
+    );
+  });
+  if (sibling === undefined) return;
+  const wantedPath = [outline[sibling]?.[0].toLowerCase(), ...rest].join('/');
+  const markedAs = outline.find(([path]) => path.toLowerCase() === wantedPath)?.[0];
+  return markedAs === undefined ? undefined : { enclosing, markedAs };
+}

@@ -7,7 +7,11 @@
 import { describe, expect, it } from 'vitest';
 import { resolveCitations } from '@/services/us-code/citation/resolve-citation.js';
 import { CODE } from '../../../fixtures/citation/code.js';
-import { buildIndex } from '../../../helpers/citation-lookup.js';
+import {
+  buildIndex,
+  type FixturePart,
+  type FixtureUnit,
+} from '../../../helpers/citation-lookup.js';
 
 const { lookup } = buildIndex(CODE);
 
@@ -41,6 +45,9 @@ describe('a section', () => {
     'https://uscode.house.gov/us/usc/t42/s1983/',
     'https://www.law.cornell.edu/uscode/text/42/1983',
     '/us/usc/t42/s1983',
+    '(42USC1983)',
+    '(42 U.S.C. § 1983)',
+    '42 U.S.C. § 1983 | U.S. Code | Legal Information Institute',
   ])('is found from %j', (input) => {
     expect(answers(input)).toEqual(['found /us/usc/t42/s1983']);
   });
@@ -77,6 +84,17 @@ describe('a section', () => {
     const { outcome, units } = only('10 U.S.C. § 929a');
     expect(outcome).toBe('found');
     expect(units[0]?.unit).toMatchObject({ key: '/us/usc/t10/s929a', status: 'unknown' });
+  });
+});
+
+describe('what stands behind a bar', () => {
+  it.each([
+    '42 U.S.C. ch. 21 | subchapter XVIII',
+    '42 U.S.C. ch. 21 | Part A',
+    '42 U.S.C. § 1983 | App. III',
+    'Fed. R. Civ. P. 5 | Social Security',
+  ])('is not left off when it can say which provision is meant: %s', (input) => {
+    expect(only(input)).toMatchObject({ outcome: 'unparsed', units: [] });
   });
 });
 
@@ -495,7 +513,6 @@ describe('a list or a range', () => {
   it('that is empty or runs backwards finds nothing', () => {
     expect(answers('42 U.S.C. §§ 90000 to 90001')).toEqual(['not_found']);
     expect(answers('42 U.S.C. §§ 1983 to 1981')).toEqual(['unparsed']);
-    expect(answers('5 U.S.C. § 552(b)(6), (7)(C)')).toEqual(['unparsed']);
   });
 
   it('answers for the sections that exist beside one that does not', () => {
@@ -505,6 +522,249 @@ describe('a list or a range', () => {
       'found /us/usc/t42/s1988',
     ]);
   });
+});
+
+describe('a list of subdivisions', () => {
+  it.each([
+    [
+      '26 U.S.C. § 501(c)(3), (c)(99), (d), and 1',
+      [
+        'found /us/usc/t26/s501/c/3',
+        'subdivision_not_found /us/usc/t26/s501/c',
+        'found /us/usc/t26/s501/d',
+        'not_found',
+      ],
+    ],
+    [
+      '5 U.S.C. § 552(b)(6) and (7)(C)',
+      ['found /us/usc/t5/s552/b/6', 'enclosing_provision /us/usc/t5/s552/b/7'],
+    ],
+    [
+      '5 U.S.C. § 552(a)(6)(A)(i), (ii)',
+      ['found /us/usc/t5/s552/a/6/A/i', 'found /us/usc/t5/s552/a/6/A/ii'],
+    ],
+    [
+      'Fed. R. Civ. P. 12(b)(6), (c), and Rule 5',
+      [
+        'found /us/usc/t28a/courtRules/Civil/rule12/b/6',
+        'found /us/usc/t28a/courtRules/Civil/rule12/c',
+        'found /us/usc/t28a/courtRules/Civil/rule5~1',
+      ],
+    ],
+    [
+      'Supp. R. E(4)(e) to (f)',
+      [
+        'found /us/usc/t28a/courtRules/Civil/ruleE/4/e',
+        'found /us/usc/t28a/courtRules/Civil/ruleE/4/f',
+      ],
+    ],
+    // One number has two subsections (t).
+    [
+      '8 U.S.C. § 1182(t)(2) to (4)',
+      [
+        'ambiguous /us/usc/t8/s1182/t/2~1 /us/usc/t8/s1182/t/2~2',
+        'found /us/usc/t8/s1182/t/3',
+        'found /us/usc/t8/s1182/t/4',
+      ],
+    ],
+  ])('answers each one of its own: %s', (input, expected) => {
+    expect(answers(input)).toEqual(expected);
+  });
+
+  it('gives each answer a citation that finds the same alone', () => {
+    for (const input of [
+      '5 U.S.C. §§ 552(b)(6), (7)(C), and 552(a)(4) to (6)',
+      'Supp. R. E(4)(f), (9), and G(8)',
+      '5 U.S.C. § 552(b)(1) to (12)',
+      '42 U.S.C. § 1983; 28 U.S.C. §§ 1931, 1932; Fed. R. Civ. P. 12(b)(6), (c)',
+    ]) {
+      for (const { guidance, input: own, outcome, units } of resolveCitations([input], lookup, 25)
+        .results) {
+        const alone = resolveCitations([own], lookup, 25).results;
+        expect(alone).toMatchObject([{ outcome, units }]);
+        expect(alone[0]?.guidance).toBe(guidance);
+      }
+    }
+  });
+
+  it('answers a range by the end that is not marked', () => {
+    expect(only('5 U.S.C. § 552(b)(1) to (12)')).toMatchObject({
+      outcome: 'subdivision_not_found',
+      guidance:
+        '5 U.S.C. § 552 has no (b)(12). (b) contains (1)…(9). A range is listed only when OLRC marks both of its ends.',
+    });
+    expect(only('5 U.S.C. § 552(b)(7)(A) to (C)').outcome).toBe('enclosing_provision');
+    expect(answers('42 U.S.C. § 99999(a) to (c)')).toEqual(['not_found']);
+  });
+
+  it.each([
+    '10 U.S.C. § 130g(a) to (c)(3)',
+    '5 U.S.C. § 552(b)(9) to (1)',
+    '5 U.S.C. § 552(b)(1) to (a)(4)',
+    '5 U.S.C. § 552(b)(1) to (A)',
+    // Nine labels: more than OLRC marks anywhere.
+    '5 U.S.C. § 552(a)(1)(A)(i)(I)(aa)(AA)(1)(a), (b)',
+  ])('is refused when the levels do not fit: %s', (input) => {
+    expect(answers(input)).toEqual(['unparsed']);
+  });
+});
+
+describe('a later item that two levels fit', () => {
+  const part = (label: string, parts: FixturePart[] = [], text?: string): FixturePart => ({
+    label,
+    parts,
+    ...(text !== undefined && { text }),
+  });
+  const { lookup: other } = buildIndex([
+    {
+      kind: 'title',
+      heading: 'TEST',
+      identifier: '/us/usc/t42',
+      units: [
+        {
+          kind: 'section',
+          heading: 'Levels',
+          identifier: '/us/usc/t42/s1',
+          num: '1',
+          body: {
+            parts: [
+              // (b) and the unmarked (3)(b) are both there.
+              part('b', [part('3', [], 'any person, (a) by contract, or (b) by deed;')]),
+              part('l', [part('2', [part('B', ['i', 'ii'])]), part('4', [part('A', ['i', 'v'])])]),
+              part('ii'),
+            ],
+          },
+        },
+      ],
+    },
+  ]);
+  const said = (input: string) =>
+    resolveCitations([input], other, 25).results.map(({ guidance, outcome, units }) => [
+      outcome,
+      units[0]?.subdivision?.label ?? guidance,
+    ]);
+
+  it('continues the one that the section has', () => {
+    expect(said('42 U.S.C. § 1(l)(4)(A)(i), (v)')).toEqual([
+      ['found', '(l)(4)(A)(i)'],
+      ['found', '(l)(4)(A)(v)'],
+    ]);
+  });
+
+  it.each([
+    [
+      '(l)(2)(B)(i) and (ii)',
+      '"(ii)" after 42 U.S.C. § 1(l)(2)(B)(i) can mean 42 U.S.C. § 1(ii) or 42 U.S.C. § 1(l)(2)(B)(ii).',
+    ],
+    // Markup alone would take (b), and the printed (b)(3)(b) is meant.
+    [
+      '(b)(3)(a) and (b)',
+      '"(b)" after 42 U.S.C. § 1(b)(3)(a) can mean 42 U.S.C. § 1(b) or 42 U.S.C. § 1(b)(3)(b).',
+    ],
+    [
+      '(l)(4)(A)(i), (bb)',
+      '"(bb)" after 42 U.S.C. § 1(l)(4)(A)(i) can mean 42 U.S.C. § 1(bb) or 42 U.S.C. § 1(l)(4)(A)(bb), neither of which the Code has.',
+    ],
+  ])('refuses the whole list when it has both or none: %s', (path, readings) => {
+    expect(said(`42 U.S.C. § 1${path}`)).toEqual([
+      ['unparsed', `${readings} Send each provision as its own citation, with all of its labels.`],
+    ]);
+  });
+});
+
+describe('articles of the Uniform Code of Military Justice', () => {
+  const article = (num: string, heading: string, status = 'current') => ({
+    kind: 'section',
+    heading,
+    identifier: `/us/usc/t10/s${num}`,
+    num,
+    status,
+    body: { parts: ['a', 'b', 'c'] },
+  });
+  const chapter = (num: string, units: FixtureUnit[]) => ({
+    kind: 'chapter',
+    heading: 'UNIFORM CODE OF MILITARY JUSTICE',
+    identifier: `/us/usc/t10/ch${num}`,
+    num,
+    units,
+  });
+  const { lookup: military } = buildIndex([
+    {
+      kind: 'title',
+      heading: 'ARMED FORCES',
+      identifier: '/us/usc/t10',
+      units: [
+        chapter('47', [
+          {
+            kind: 'subchapter',
+            heading: 'GENERAL PROVISIONS',
+            identifier: '/us/usc/t10/ch47/schI',
+            units: [
+              article('801', 'Article 1. Definitions'),
+              article('806a', 'Art. 6a. Investigation and disposition of matters'),
+              article('870', 'Art. 70. Appellate counsel'),
+              article('871', 'Repealed.', 'repealed'),
+              article('872', 'Art. 72. Vacation of suspension'),
+              article('920', 'Art. 120. Rape and sexual assault generally'),
+            ],
+          },
+        ]),
+        chapter('47A', [article('948a', 'Art. 200. No article of the Code')]),
+      ],
+    },
+  ]);
+  const said = (input: string) =>
+    resolveCitations([input], military, 25).results.map(({ guidance, outcome, units }) => {
+      const [unit] = units;
+      return unit ? `${unit.unit.citation}${unit.subdivision?.label ?? ''}` : [outcome, guidance];
+    });
+
+  it.each([
+    'UCMJ art. 120',
+    'U.C.M.J. art. 120',
+    'UCMJ, Article 120',
+    'Art. 120, UCMJ',
+    'Article 120 (UCMJ)',
+    'Article 120 of the Uniform Code of Military Justice',
+    'Article 120, Uniform Code of Military Justice (UCMJ)',
+    'UCMJ art. 120 (2019)',
+    'UCMJ art. 120 et seq.',
+  ])('are found by the heading that prints them: %s', (input) => {
+    expect(said(input)).toEqual(['10 U.S.C. § 920']);
+  });
+
+  it('are read with labels, in lists, and with a letter', () => {
+    expect(said('Article 1, UCMJ')).toEqual(['10 U.S.C. § 801']);
+    expect(said('UCMJ arts. 6A(b), (c), and 120(a) to (c)')).toEqual([
+      '10 U.S.C. § 806a(b)',
+      '10 U.S.C. § 806a(c)',
+      '10 U.S.C. § 920(a)',
+      '10 U.S.C. § 920(b)',
+      '10 U.S.C. § 920(c)',
+    ]);
+  });
+
+  it('say what stands around one that no heading prints', () => {
+    expect(said('UCMJ art. 71')).toEqual([
+      [
+        'not_found',
+        'No heading in 10 U.S.C. ch. 47 prints article 71. Nearest: art. 70 (10 U.S.C. § 870), art. 72 (10 U.S.C. § 872). 10 U.S.C. § 871 stands between them and names no article: the heading of a repealed section has none.',
+      ],
+    ]);
+    expect(said('UCMJ art. 200')).toEqual([
+      [
+        'not_found',
+        'No heading in 10 U.S.C. ch. 47 prints article 200. Nearest: art. 120 (10 U.S.C. § 920).',
+      ],
+    ]);
+  });
+
+  it.each(['Article 120', 'art. 120', 'UCMJ', 'UCMJ arts. 77-134', 'U.S. Const. art. III'])(
+    'need the name of the Code, and take no range: %s',
+    (input) => {
+      expect(resolveCitations([input], military, 25).results[0]?.outcome).toBe('unparsed');
+    },
+  );
 });
 
 describe('court rules', () => {

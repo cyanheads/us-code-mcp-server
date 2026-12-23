@@ -154,15 +154,57 @@ describe('entries', () => {
     );
   });
 
+  it('are none when the credit names no law', () => {
+    expect(creditOf('usc18a-acts-and-rules.xml', '/us/usc/t18a/courtRules/Crim/rule2')).toEqual({
+      entries: [],
+      footnotes: [],
+      text: '(As amended Apr. 29, 2002, eff. Dec. 1, 2002.)',
+    });
+  });
+
+  it('have the Revised Statutes in their place, which OLRC does not link', () => {
+    expect(creditOf('usc25-nested-section.xml', '/us/usc/t25/s1')).toEqual({
+      entries: [{ at: 1, entry: { law: 'rs', provision: '\u{a7} 462', statutes: [] } }],
+      footnotes: [],
+      text: '(R.S. \u{a7} 462.)',
+    });
+    expect(entriesOf('usc42-range-placeholder.xml', '/us/usc/t42/s1983')).toEqual([
+      { law: 'rs', provision: '\u{a7} 1979', statutes: [] },
+      { law: '96-170', provision: '\u{a7} 1', date: '1979-12-29', statutes: ['93 Stat. 1284'] },
+      {
+        law: '104-317',
+        provision: 'title III, \u{a7} 309(c)',
+        date: '1996-10-19',
+        statutes: ['110 Stat. 3853'],
+      },
+    ]);
+  });
+
   it.each([
+    // 2 U.S.C. § 5307, 12 U.S.C. §§ 143 and 483, 42 U.S.C. § 1981a.
+    ['R.S. \u{a7}\u{a7} 47, 48; LAW', ['\u{a7}\u{a7} 47, 48', undefined]],
+    ['R.S. \u{a7} 5191 (part).', ['\u{a7} 5191 (part)']],
+    ['R.S. \u{a7} 5240 (par.); LAW', ['\u{a7} 5240 (par.)', undefined]],
+    ['R.S. \u{a7} 1977A, as added LAW', ['\u{a7} 1977A', undefined]],
+    // 12 U.S.C. § 25a, the one credit that names them twice.
     [
-      'usc18a-acts-and-rules.xml',
-      '/us/usc/t18a/courtRules/Crim/rule2',
-      '(As amended Apr. 29, 2002, eff. Dec. 1, 2002.)',
+      'R.S. \u{a7} 5136B, formerly \u{a7} 5136A, as added LAW; renumbered R.S. \u{a7} 5136B, LAW',
+      ['\u{a7} 5136B, formerly \u{a7} 5136A', undefined, '\u{a7} 5136B', undefined],
     ],
-    ['usc25-nested-section.xml', '/us/usc/t25/s1', '(R.S. \u{a7} 462.)'],
-  ])('are none when the credit names no law: %s', (file, identifier, printed) => {
-    expect(creditOf(file, identifier)).toEqual({ entries: [], footnotes: [], text: printed });
+  ])(
+    'end the provision of the Revised Statutes where the next law starts: %s',
+    (credit, provisions) => {
+      const law = '<ref href="/us/pl/90/203">Pub. L. 90\u{2013}203</ref>';
+      const { entries } = readWritten(`(${credit.replaceAll('LAW', law)})`);
+      expect(entries.map(({ entry }) => entry.provision)).toEqual(provisions);
+      expect(entries.map(({ entry }) => entry.law)).toEqual(
+        provisions.map((provision) => (provision ? 'rs' : '90-203')),
+      );
+    },
+  );
+
+  it('do not take a state code for the Revised Statutes', () => {
+    expect(readWritten('(Haw. Rev. Stat. \u{a7} 393; A.R.S. \u{a7} 5.)').entries).toEqual([]);
   });
 
   it('skip an effective date that stands where the date of the law is missing', () => {
@@ -226,14 +268,20 @@ describe('statuteUrl', () => {
     ['124 Stat. 1848', 'https://www.govinfo.gov/link/statute/124/1848'],
     ['1 Stat. 73', 'https://www.govinfo.gov/link/statute/1/73'],
     ['138 Stat. 5', 'https://www.govinfo.gov/link/statute/138/5'],
+    ['88 Stat. 1561\u{2013}1564', 'https://www.govinfo.gov/link/statute/88/1561'],
   ])('links the page of %s', (citation, url) => {
     expect(statuteUrl(citation)).toBe(url);
   });
 
-  it.each(['139 Stat. 5', '0 Stat. 5', '68A Stat. 3', '112 Stat. 2681\u{2013}739'])(
-    'gives none for %s, which the official site does not answer',
-    (citation) => {
-      expect(statuteUrl(citation)).toBeUndefined();
-    },
-  );
+  it.each([
+    '139 Stat. 5',
+    '139 Stat. 5\u{2013}7',
+    '0 Stat. 5',
+    '68A Stat. 3',
+    '112 Stat. 2681\u{2013}739',
+    '100 Stat. 3207\u{2013}48',
+    '101 Stat. 1330\u{2013}75 to 1330\u{2013}78',
+  ])('gives none for %s, which the official site does not answer', (citation) => {
+    expect(statuteUrl(citation)).toBeUndefined();
+  });
 });

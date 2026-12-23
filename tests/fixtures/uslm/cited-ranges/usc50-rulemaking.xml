@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t50" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 50</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>50</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-09-24T08:58:04</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id9800be2c-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50"><num value="50">Title 50—</num><heading>WAR AND NATIONAL DEFENSE</heading>
+<chapter style="-uslm-lc:I81" id="id994e9b60-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/ch55"><num value="55">CHAPTER 55—</num><heading>DEFENSE PRODUCTION</heading>
+<subchapter style="-uslm-lc:I81" id="id99537ced-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/ch55/schIII"><num value="III">SUBCHAPTER III—</num><heading>GENERAL PROVISIONS</heading>
+<section style="-uslm-lc:I80" id="id995837cd-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s4559"><num value="4559">§ 4559.</num><heading> Public participation in rulemaking</heading><subsection style="-uslm-lc:I19" class="indent2 firstIndent-2" id="id995837ce-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s4559/a"><num value="a" class="bold">(a)</num><heading class="bold"> Exemption from Administrative Procedure Act</heading><content><p style="-uslm-lc:I11" class="indent0">Any regulation issued under this chapter shall not be subject to sections 551 through 559 of title 5.</p>
+</content>
+</subsection>
+<subsection style="-uslm-lc:I19" class="indent2 firstIndent-2" id="id995837cf-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s4559/b"><num value="b" class="bold">(b)</num><heading class="bold"> Opportunity for notice and comment</heading><paragraph style="-uslm-lc:I79" class="indent3 firstIndent-2" id="id995837d0-b817-11f1-b12d-8c5a06520415" identifier="/us/usc/t50/s4559/b/1"><num value="1" class="bold">(1)</num><heading class="bold"> In general</heading><content><p style="-uslm-lc:I12" class="indent1">Except as provided in subsection (c), any regulation issued under this chapter shall be published in the Federal Register and opportunity for public comment shall be provided for not less than 30 days, consistent with the requirements of <ref href="/us/usc/t5/s553/b">section 553(b) of title 5</ref>.</p>
+</content>
+</paragraph>
+</subsection>
+<sourceCredit id="id995837d7-b817-11f1-b12d-8c5a06520415">(<ref href="/us/act/1950-09-08/ch932">Sept. 8, 1950, ch. 932</ref>, title VII, § 709, <ref href="/us/stat/64/819">64 Stat. 819</ref>; <ref href="/us/pl/102/558/tI/s136/a">Pub. L. 102–558, title I, § 136(a)</ref>, <date date="1992-10-28">Oct. 28, 1992</date>, <ref href="/us/stat/106/4216">106 Stat. 4216</ref>.)</sourceCredit>
+</section>
+</subchapter>
+</chapter>
+</title>
+</main>
+</uscDoc>

@@ -4,10 +4,11 @@
  * @module services/us-code/citation/parse-code-url
  */
 
+import { CODE_CITATION } from './citation-grammar.js';
 import type { RuleSet } from './court-rules.js';
 import { formatRule } from './format-citation.js';
 import { isNumbered } from './label-run.js';
-import { foldDashes } from './normalize-citation.js';
+import { foldDashes, trimClosing } from './normalize-citation.js';
 import { readRuleCitation } from './parse-rule-citation.js';
 import type { CitationReading, SetAside } from './parsed-citation.js';
 import { isSectionNumber } from './section-number.js';
@@ -43,6 +44,9 @@ const GOVINFO_GRANULE =
 
 /** What the site puts before the labels of a subdivision or a rule in a fragment. */
 const FRAGMENT_PREFIX = /^(?:substructure-location_|rule_[0-9a-z.]{1,8}(?:_|$))/i;
+
+/** Another link or a citation of the Code behind white space, which is no part of an address. */
+const ANOTHER = new RegExp(String.raw`(?<=\s)(?:https?:|${CODE_CITATION.source})`, 'iu');
 
 const UNKNOWN_FORM: CitationReading = { kind: 'unparsed', reason: 'unknown_form' };
 
@@ -145,10 +149,23 @@ function select(reading: CitationReading, labels: readonly string[]): CitationRe
 /**
  * Reads a link to uscode.house.gov, in its current form or the `view.xhtml` form that older
  * documents use, to the Code or the federal rules at law.cornell.edu, or to a section at
- * govinfo.gov. Undefined for a text that is no link.
+ * govinfo.gov. Undefined for a text that is no link. One with another provision behind it is refused,
+ * because the answer to the link would drop that provision.
  */
 export function readCodeUrl(text: string): CodeUrl | undefined {
   if (!ANY_LINK.test(text) && !BARE_LINK.test(text)) return;
+  const another = ANOTHER.exec(text)?.index;
+  if (another !== undefined) {
+    const citation = trimClosing(
+      text
+        .slice(0, another)
+        .trimEnd()
+        .replace(/\s(?:and|or|&)$/i, ''),
+    );
+    const tail = text.slice(another);
+    const reading: CitationReading = { kind: 'unparsed', reason: 'leftover', citation, tail };
+    return { reading, setAside: NOTHING_SET_ASIDE };
+  }
   const address = decode(ANY_LINK.test(text) ? text : `https://${text}`) ?? '';
   const hash = address.indexOf('#');
   const location = hash < 0 ? address : address.slice(0, hash);

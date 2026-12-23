@@ -3,6 +3,7 @@
  * @module services/us-code/citation/citation-lookup
  */
 
+import type { NameLookup } from './parse-named-law.js';
 import type { SectionRecord } from './section-table.js';
 import type { OutlineEntry } from './subdivision.js';
 
@@ -37,6 +38,8 @@ export interface PlaceholderTarget {
 
 /** A note under a unit. */
 export interface CitationNote {
+  /** As printed. */
+  readonly heading?: string;
   readonly id: number;
   /** Number callers select it by, from 1. */
   readonly number: number;
@@ -48,6 +51,7 @@ export interface CitationNote {
 export interface CitationLookup {
   /** Units directly under a unit, in document order. */
   children(unitId: number): readonly CitationUnit[];
+  readonly names: NameLookup;
   /** Text of a note, by its `id`. */
   noteContent(noteId: number): { readonly text: string } | undefined;
   /** Notes directly under a unit, in document order. */
@@ -56,8 +60,15 @@ export interface CitationLookup {
   outline(unitId: number): readonly OutlineEntry[];
   /** Where a placeholder points. Empty when it points nowhere. */
   pointsTo(unitId: number): readonly PlaceholderTarget[];
-  /** How many stored references cite a section number, whether or not the section exists. */
-  referenceCount(title: string, sectionNumber: string): number;
+  readonly references: {
+    /** How many stored references cite a section number, whether or not the section exists. */
+    countByNumber(title: string, sectionNumber: string): number;
+  };
+  /**
+   * Citations of the sections of a title whose amendment notes say that they had this number before,
+   * in document order.
+   */
+  renumberedSections(title: string, sectionNumber: string): readonly string[];
   /**
    * Hits of the notes search `"<title>:<number>"` on topic `historicalAndRevision`. For the acts of
    * the former title 5 appendix the notes print a short name in place of a title: `FACA \u{a7} 10`.

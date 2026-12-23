@@ -187,6 +187,7 @@ describe('a walk to the end', () => {
       { query: 'section', in: 'notes', within: 'Title 1', limit: 4 },
       [4, 4],
     ],
+    ['the names without a year', { query: 'the act of 1799', in: 'names', limit: 4 }, [4, 4, 1]],
     ['rows one by one', { query: 'act', in: 'names', limit: 1 }, [1, 1, 1, 1, 1, 1, 1, 1, 1]],
   ])('through %s gives the rows of one large page', async (_, input, expected) => {
     const { pages, rows } = await walk(input);

@@ -248,6 +248,49 @@ describe('passing deferred back until nothing is left', () => {
     expect(said(1)).toEqual(guidance);
   });
 
+  it.each([
+    ['26 U.S.C. § 501(c)(3) to (c)(9), (d)', 3, '26 U.S.C. § 501(c)(6) to (c)(9), 501(d)'],
+    ['5 U.S.C. §§ 552(b)(6), (7)(C), (8) (2018)', 1, '5 U.S.C. §§ 552(b)(7)(C), 552(b)(8) (2018)'],
+    ['Supp. R. E(4)(a) to (f) note', 5, 'Fed. R. Civ. P. Supp. Rule E(4)(f) (Admiralty) note'],
+    ['Fed. R. Civ. P. 12(b)(6), (c), 5', 1, 'Fed. R. Civ. P. 12(c), 5'],
+  ])('leaves the rest of %s as one citation', (citation, maxUnits, deferred) => {
+    expect(call([citation], maxUnits).deferred).toEqual([deferred]);
+    const said = (size: number) =>
+      walk([citation], size).flatMap(({ results }) =>
+        results.map(({ guidance, outcome, units: found }) => [
+          outcome,
+          guidance,
+          keysOf([{ input: '', outcome, units: found }]),
+        ]),
+      );
+    for (const size of [1, 2, 3]) expect(said(size)).toEqual(said(25));
+  });
+
+  it('leaves a citation with its heading as it was given', () => {
+    const civil = '42 U.S.C. § 1983: Civil action for deprivation of rights';
+    const tax =
+      '26 U.S.C. § 501(c)(3), (d): Exemption from tax on corporations, certain trusts, etc.';
+    expect(call([`${civil}; ${tax}`, civil], 1)).toMatchObject({
+      keys: ['/us/usc/t42/s1983'],
+      // The period that closes a text is no part of it.
+      deferred: [tax.slice(0, -1), civil],
+    });
+    expect(call([tax], 1)).toMatchObject({
+      keys: ['/us/usc/t26/s501/c/3'],
+      deferred: ['26 U.S.C. § 501(d)'],
+    });
+  });
+
+  it('leaves later citations of one text as they stand in it', () => {
+    const text = 'Civil Rights Act, 42 U.S.C. §§ 1981, 1983; FRCP 5, 12(c); 28 U.S.C. § 1932';
+    expect(call([text, '1 U.S.C. § 1'], 1).deferred).toEqual([
+      '42 U.S.C. § 1983',
+      'FRCP 5, 12(c)',
+      '28 U.S.C. § 1932',
+      '1 U.S.C. § 1',
+    ]);
+  });
+
   it('does not turn a wrong number into a range', () => {
     // Without a plural mark, 1981-82 is one number, which does not exist.
     const outcomes = (maxUnits: number) =>

@@ -4,12 +4,11 @@
  * @module services/us-code/citation/resolve-citation
  */
 
-import { toRoman } from './citation-grammar.js';
+import { CODE_CITATION } from './citation-grammar.js';
 import type { CitationLookup, CitationUnit } from './citation-lookup.js';
-import { type RuleSet, ruleNumberOf, ruleSetOf } from './court-rules.js';
+import { findCommitteeNote, printedCommitteeNotes } from './committee-note.js';
 import {
-  type ChapterPart,
-  formatChapter,
+  formatArticle,
   formatCode,
   formatPath,
   formatRule,
@@ -17,26 +16,33 @@ import {
   formatSectionNumbers,
 } from './format-citation.js';
 import { guidance } from './guidance.js';
-import { parseCitation } from './parse-citation.js';
-import type { ParsedCitation, SectionItem } from './parsed-citation.js';
-import { countInPlanSection } from './plan-section.js';
+import type { HeadedCitation } from './headed-citation.js';
+import { headingTest, wordingsOf } from './match-heading.js';
+import { withoutArticle } from './military-code.js';
+import { type Spelling, spellingOf } from './normalize-citation.js';
+import { parseCitation, parseHeaded } from './parse-citation.js';
+import { citesSectionOfAct, parseNamedLaw } from './parse-named-law.js';
+import type { CommitteeNote, ParsedCitation } from './parsed-citation.js';
 import type { Resolution, ResolvedCitation, ResolvedUnit } from './resolved-citation.js';
 import {
   isSectionNumber,
   listNames,
   SECTION_NUMBER_SOURCE,
+  type SectionNumbers,
   sectionNumbers,
   sortKey,
 } from './section-number.js';
+import type { SectionRange, SectionTable } from './section-table.js';
+import { answerUnits, select } from './select-provision.js';
+import { listSetAside, NOTHING_SET_ASIDE } from './set-aside.js';
 import {
-  type SectionRange,
-  type SectionRecord,
-  SectionTable,
-  suggestRange,
-} from './section-table.js';
-import { answerPath, answerUnits, nameOf, PROVISION_KINDS, select } from './select-provision.js';
-import { listSetAside } from './set-aside.js';
-import { matchKeyPath, type PathMatch } from './subdivision.js';
+  type Numbering,
+  pathsOf,
+  restOfRange,
+  type SettledItem,
+  settleList,
+} from './settle-list.js';
+import { notFound, UnitFinder } from './unit-finder.js';
 
 /** One answer in a sequence, and the citations that would give it and everything after it. */
 interface Answer {
@@ -44,99 +50,155 @@ interface Answer {
   readonly result: ResolvedCitation;
 }
 
-/** Appendix that prints each rule set. */
-const RULE_TITLES = {
-  Admiralty: '28a',
-  App: '28a',
-  Bankr: '11a',
-  Civil: '28a',
-  Crim: '18a',
-  Evid: '28a',
-  SocialSecurity: '28a',
-} satisfies Record<RuleSet, string>;
+/** Rules of a set, or articles, with the answer for a number that none of them has. */
+interface Numbered extends Numbering {
+  missing(number: string): Resolution;
+}
 
-/** Acts that the title 5 appendix held, by the short names its revision notes use. */
-const TITLE_5_ACTS = [
-  { short: 'FACA', name: 'Federal Advisory Committee Act' },
-  { short: 'IGA', name: 'Inspector General Act of 1978' },
-  { short: 'EGA', name: 'Ethics in Government Act of 1978' },
-] as const;
+/** Citations for the items of a list from a position on. `instead` stands for the item there. */
+type ListFrom = (position: number, instead?: readonly SettledItem[]) => readonly string[];
 
-/** Start of the last segment of an identifier: `sch` in `/us/usc/t42/ch21/schVI`. */
-const PART_SEGMENTS = {
-  division: 'd',
-  part: 'pt',
-  subchapter: 'sch',
-  subpart: 'spt',
-} satisfies Record<ChapterPart['kind'], string>;
+/** A citation once the words behind it were compared with headings. */
+interface SettledCitation {
+  readonly citation: ParsedCitation;
+  /** Set when the heading picks one of the units that the citation names. */
+  readonly resolution?: Resolution;
+}
 
-const HABEAS_RULE = /^Rule (\d{1,2})\. /gm;
+/** Where an item stands in its list, and what its answers need of the rest. */
+interface ListPlace {
+  readonly isLast: boolean;
+  readonly listFrom: ListFrom;
+  /** The whole citation. */
+  readonly parsed: ParsedCitation;
+  readonly position: number;
+  /** The item as a citation of its own. */
+  readonly written: string;
+}
+
 /** `A prior section 332`, `Prior sections 8038 to 8040`, `Another section 2247`. */
 const PRIOR_SECTIONS = new RegExp(
   `(?:prior|another|other) sections? (${SECTION_NUMBER_SOURCE}(?:(?:, and |, or |, | and | or | to )${SECTION_NUMBER_SOURCE})*)`,
   'giu',
 );
 
-/** A key nests at most eight levels of subdivision, and never needs more tries than this. */
-const MAX_KEY_LEVELS = 12;
-
-const tables = new WeakMap<readonly SectionRecord[], SectionTable>();
+/** Words that cite another provision, and not only name a law. */
+const CITES = new RegExp(
+  String.raw`${CODE_CITATION.source}|(?<![a-z])(?:rule|section) \d|\u{a7} ?\d`,
+  'iu',
+);
 
 /** Resolves citations against one index. */
 class Resolver {
+  readonly #finder: UnitFinder;
   readonly #lookup: CitationLookup;
+  /** Of the citation spoken of last. Every answer to a list quotes the same words of it. */
+  #spelling: { readonly input: string; readonly spelling: Spelling } | undefined;
 
   constructor(lookup: CitationLookup) {
+    this.#finder = new UnitFinder(lookup);
     this.#lookup = lookup;
   }
 
-  /** Answers a citation: once, or once per provision for a list or a range. */
-  *answer(parsed: ParsedCitation): Generator<Answer> {
-    if (parsed.kind === 'sections') {
-      yield* this.#sections(parsed);
+  /** Answers a citation: once, or once per provision for a list, a range, or several citations. */
+  *answer(given: ParsedCitation): Generator<Answer> {
+    const { citation: parsed, resolution } = this.settle(given);
+    if (resolution) {
+      yield this.#whole(parsed, resolution);
       return;
     }
-    const { input } = parsed;
-    const result = this.#result(input, this.#single(parsed), parsed.setAside, true);
-    yield { result, remainder: () => [input] };
+    switch (parsed.kind) {
+      case 'several':
+        for (const [position, part] of parsed.parts.entries()) {
+          for (const { remainder, result } of this.answer(part)) {
+            const later = () => parsed.parts.slice(position + 1).map(({ input }) => input);
+            yield { result, remainder: () => [...remainder(), ...later()] };
+          }
+        }
+        return;
+      case 'sections':
+        yield* this.#sections(parsed);
+        return;
+      case 'rules':
+        yield* this.#numbered(parsed, {
+          cite: (list) => formatRule(parsed.set, list),
+          missing: () => notFound(guidance.noSuchUnit(this.#finder.ruleRoot(parsed.set)?.key)),
+          unitsOf: (number) => this.#finder.rules(parsed.set, number),
+        });
+        return;
+      case 'articles':
+        yield* this.#numbered(parsed, {
+          cite: formatArticle,
+          missing: (number) => this.#finder.noSuchArticle(number),
+          unitsOf: (number) => this.#finder.articles(number),
+        });
+        return;
+      default:
+        yield this.#whole(parsed, this.#single(parsed));
+    }
   }
 
-  #single(parsed: Exclude<ParsedCitation, { readonly kind: 'sections' }>): Resolution {
+  /** Words of a citation as they were written, to quote them. */
+  #written(input: string, words: string): string {
+    if (this.#spelling?.input !== input) this.#spelling = { input, spelling: spellingOf(input) };
+    return this.#spelling.spelling.last(words);
+  }
+
+  /** The one answer to all of a citation. */
+  #whole({ input, setAside }: ParsedCitation, resolution: Resolution): Answer {
+    const result = this.#result(input, resolution, { input, setAside }, true);
+    return { result, remainder: () => [input] };
+  }
+
+  #single(
+    parsed: Exclude<
+      ParsedCitation,
+      { readonly kind: 'articles' | 'rules' | 'sections' | 'several' }
+    >,
+  ): Resolution {
     switch (parsed.kind) {
       case 'unparsed':
         return { outcome: 'unparsed', units: [], guidance: [this.#unparsed(parsed)] };
       case 'url': {
         const unit = this.#lookup.unitByUrlPath(parsed.path);
         if (unit) return answerUnits(this.#lookup, [{ unit, matchedBy: 'key' }], parsed.path);
-        return this.#key(parsed.path.replaceAll('-', '\u{2013}').replace(/\/$/, ''));
+        return this.#finder.key(parsed.path.replaceAll('-', '\u{2013}').replace(/\/$/, ''));
       }
       case 'key':
-        return this.#key(parsed.key);
+        return this.#finder.key(parsed.key);
       case 'title':
-        return this.#title(parsed.title);
+        return this.#finder.title(parsed.title);
       case 'chapter':
-        return this.#chapter(parsed);
+        return this.#finder.chapter(parsed);
       case 'appendix':
-        return this.#appendix(parsed);
+        return this.#finder.appendix(parsed);
       case 'appendix_act':
-        return this.#appendixAct(parsed);
+        return this.#finder.appendixAct(parsed);
       case 'plan':
-        return this.#plan(parsed);
+        return this.#finder.plan(parsed);
       case 'habeas_rule':
-        return this.#habeasRule(parsed);
+        return this.#finder.habeasRule(parsed);
       case 'rule':
-        return this.#rule(parsed);
+        return this.#finder.rule(parsed);
       default:
         return parsed satisfies never;
     }
   }
 
   #unparsed(parsed: Extract<ParsedCitation, { readonly kind: 'unparsed' }>): string {
+    if (parsed.reason !== 'law') {
+      const named = this.#namedLaw(parsed.input);
+      if (named !== undefined) return named;
+    }
     switch (parsed.reason) {
       case 'leftover':
-        return guidance.leftover(parsed.tail, parsed.citation);
+        return guidance.leftover(this.#written(parsed.input, parsed.tail), parsed.citation);
+      case 'lead':
+        return guidance.lead(this.#written(parsed.input, parsed.lead), parsed.citation);
       case 'no_title':
         return guidance.noTitleNumber(parsed.number);
+      case 'no_rule_set':
+        return guidance.noRuleSet(parsed.rule);
       case 'regulation':
         return guidance.regulation;
       case 'law':
@@ -145,29 +207,57 @@ class Resolver {
           : guidance.wholeLaw(parsed.wholeLaw);
       case 'unknown_form':
         return guidance.unknownForm;
+      case 'other_heading': {
+        const { citation, headings, input, words } = parsed;
+        const written = this.#written(input, words);
+        return guidance.otherHeading(written, citation, headings, CITES.test(words));
+      }
       default:
         return parsed satisfies never;
     }
+  }
+
+  /** What to do with a citation that gives a law by its name, when `uscode_find_references` knows it. */
+  #namedLaw(input: string): string | undefined {
+    const named = parseNamedLaw(input);
+    if (!named) return;
+    if (citesSectionOfAct(named, this.#lookup.names)) return guidance.sectionOfAct(input.trim());
+    return named.kind === 'with_law' ? guidance.wholeLaw(named.law.citation) : undefined;
   }
 
   /** Adds what was set aside to an answer. A closing `note` or `et seq.` is about the last one. */
   #result(
     input: string,
     { guidance: own, outcome, units }: Resolution,
-    { edition, etSeq, note, words = [] }: ParsedCitation['setAside'],
+    { input: whole, setAside }: Pick<ParsedCitation, 'input' | 'setAside'>,
     last: boolean,
   ): ResolvedCitation {
+    const { committeeNote, edition, etSeq, note } = setAside;
     const all = [...own];
     const [first] = units;
     if (last && first && note) all.push(guidance.note);
+    if (last && first && committeeNote) all.push(this.#committeeNote(first.unit, committeeNote));
     if (last && first && etSeq) {
-      const parent = this.#parent(first.unit);
+      const parent = this.#finder.parent(first.unit);
       if (parent) all.push(guidance.etSeq(parent.key));
     }
-    const parts = edition === undefined ? words : [...words, edition];
-    if (parts.length > 0) all.push(guidance.setAside(parts));
+    // Notes and `et seq.` have been spoken of above.
+    const parts = listSetAside(withoutNotes(setAside));
+    if (parts.length > 0) {
+      all.push(guidance.setAside(parts.map((part) => this.#written(whole, part))));
+    }
     if (edition !== undefined) all.push(...this.#priorProvisions(units));
     return { input, outcome, units, ...(all.length > 0 && { guidance: all.join(' ') }) };
+  }
+
+  /** Which notes of a rule carry what a citation says of the committee's. */
+  #committeeNote({ citation, id, key }: CitationUnit, asked: CommitteeNote): string {
+    const printed = printedCommitteeNotes(this.#lookup.notes(id));
+    const note = findCommitteeNote(printed, asked);
+    if (note) return guidance.committeeNote(note);
+    const { isProposed, year } = asked;
+    const which = isProposed ? 'on proposed rules' : year && `of ${year}`;
+    return guidance.committeeNotes(citation ?? key, which, printed);
   }
 
   /** For an edition: what a note says about the time before a unit had its number. */
@@ -183,114 +273,187 @@ class Resolver {
     return isReused.length > 0 ? [guidance.priorProvisions(isReused.includes(true))] : [];
   }
 
-  #parent({ parent }: CitationUnit): CitationUnit | undefined {
-    return parent === undefined ? undefined : this.#lookup.unitById(parent);
-  }
+  /* --------------------------------- Headings ---------------------------------- */
 
-  #titleUnit(title: string): CitationUnit | undefined {
-    return this.#lookup.unitByKey(`/us/usc/t${title}`);
-  }
-
-  /** Units of one kind in a title, found by walking down to them. */
-  #unitsOfKind(root: CitationUnit, kind: string): CitationUnit[] {
-    const found: CitationUnit[] = [];
-    const open = [root];
-    for (let unit = open.pop(); unit; unit = open.pop()) {
-      if (unit.kind === kind && unit !== root) found.push(unit);
-      else if (!PROVISION_KINDS.has(unit.kind) && unit.kind !== 'chapter') {
-        open.push(...this.#lookup.children(unit.id));
-      }
+  /**
+   * Reads the words behind a citation that is refused for them. When they are the heading of what it
+   * names, they say nothing more and the citation stands. That goes before several citations in one
+   * text, because a heading can cite a provision itself. Anything else comes back as it is, or as
+   * refused for its heading.
+   */
+  settle(parsed: ParsedCitation): SettledCitation {
+    if (parsed.kind !== 'unparsed' && parsed.kind !== 'several') return { citation: parsed };
+    const { input } = parsed;
+    const readings = parseHeaded(input);
+    for (const reading of readings) {
+      const settled = this.#matchHeading(reading);
+      if (settled) return { ...settled, citation: { ...settled.citation, input } };
     }
-    return found.sort((a, b) => a.id - b.id);
+    // The first is the likeliest one.
+    const [reading] = readings;
+    if (parsed.kind === 'several' || !reading?.isAnnounced) return { citation: parsed };
+    return { citation: this.#otherHeading(reading, input) ?? parsed };
   }
 
-  /* ---------------------------------- Misses ----------------------------------- */
-
-  #notFound(...lines: string[]): Resolution {
-    return { outcome: 'not_found', units: [], guidance: lines };
+  /** The citation without its heading. Undefined when the words are none. */
+  #matchHeading(reading: HeadedCitation): SettledCitation | undefined {
+    const { citation, isCut } = reading;
+    const { outcome, units = [] } = this.#headed(citation) ?? {};
+    if (units.length === 0) return;
+    for (const { setAside, words } of wordingsOf(reading)) {
+      const isHeading = headingTest(words, isCut);
+      const named = units.filter((each) => headingsOf(each).some(isHeading));
+      const [first] = named;
+      if (!first) continue;
+      const settled = { ...citation, setAside };
+      const isPlaceholder = this.#severalNumbers(citation) !== undefined;
+      const items = citation.kind === 'sections' ? citation.items : [];
+      if (!isPlaceholder && (named.length === units.length || items.length > 1)) {
+        return { citation: settled };
+      }
+      const name = first.unit.citation ?? first.unit.key;
+      const path = items[0]?.kind === 'section' ? items[0].path : [];
+      const resolution =
+        outcome === 'found' || outcome === 'ambiguous'
+          ? answerUnits(this.#lookup, named, name)
+          : select(
+              this.#lookup,
+              named.map(({ matchedBy, unit }) => ({ matchedBy, unit })),
+              path,
+              name,
+            );
+      return { citation: settled, resolution };
+    }
+    return;
   }
 
-  #noSuchTitle(title: string): Resolution {
-    return this.#notFound(title === '53' ? guidance.reservedTitle : guidance.noSuchTitle);
+  /** What to say of words that are announced as a heading and are another one. */
+  #otherHeading({ citation, words }: HeadedCitation, input: string): ParsedCitation | undefined {
+    const headed = this.#headed(citation);
+    if (!headed || headed.outcome === 'unparsed') return;
+    // Without a unit there is nothing to compare, and the number is what is wrong.
+    if (headed.units.length === 0) return { ...citation, input };
+    // Behind `note` they can be the heading of the note.
+    if (citation.setAside.note || citation.setAside.committeeNote) return;
+    const headings = headed.units.flatMap(({ subdivision, unit }) => [
+      ...(subdivision?.heading === undefined ? [] : [subdivision.heading]),
+      unit.heading,
+    ]);
+    return {
+      kind: 'unparsed',
+      reason: 'other_heading',
+      citation: citation.input,
+      headings: [...new Set(headings)],
+      input,
+      setAside: NOTHING_SET_ASIDE,
+      words,
+    };
   }
 
-  /** Answer for an appendix the Code does not have. `appendix` is `46a`. */
-  #noSuchAppendix(appendix: string, section?: string): Resolution {
-    const title = appendix.slice(0, -1);
-    if (!this.#titleUnit(title)) return this.#noSuchTitle(title);
-    const notes =
-      section === undefined ? 0 : this.#lookup.revisionNoteCount(`${title} App.`, section);
-    return this.#notFound(guidance.noSuchAppendix(title, section, notes));
+  /**
+   * What a heading behind a citation can belong to: the units with its one number, or the placeholder
+   * that OLRC prints for exactly its numbers. Undefined when it names several units.
+   */
+  #headed(citation: ParsedCitation): Pick<ResolvedCitation, 'outcome' | 'units'> | undefined {
+    const numbers = this.#severalNumbers(citation);
+    if (citation.kind !== 'sections') {
+      return numbers ? undefined : this.answer(citation).next().value?.result;
+    }
+    const table = this.#finder.table(citation.title);
+    if (!numbers) {
+      // Less than an answer, which looks for other sections that had the number.
+      const [item] = citation.items;
+      if (item?.kind !== 'section') return;
+      const units = this.#finder.sectionsNumbered(table, item.number);
+      if (units.length === 0) return { outcome: 'not_found', units };
+      return select(this.#lookup, units, citation.items.length > 1 ? [] : item.path, '');
+    }
+    const [first] = numbers.numbers;
+    if (first === undefined) return;
+    const units = this.#finder.sectionUnits(
+      numbers.range ? table.enclosing(first) : table.named(first),
+    );
+    const placeholder = units.find(({ unit }) => isFor(unit, numbers));
+    return placeholder && { outcome: 'found', units: [placeholder] };
+  }
+
+  /** The numbers of a list or a range. Undefined for one number, whatever is cited of it. */
+  #severalNumbers(citation: ParsedCitation): SectionNumbers | undefined {
+    const { kind } = citation;
+    if (kind !== 'sections' && kind !== 'rules' && kind !== 'articles') return;
+    const { items } = citation;
+    const [first] = items;
+    if (first?.kind === 'range' && items.length === 1) {
+      return { numbers: [first.from, first.to], range: true };
+    }
+    const numbers = items.flatMap((item) => {
+      if (item.kind === 'range') return [item.from, item.to];
+      return item.kind === 'section' ? [item.number] : [];
+    });
+    if (new Set(numbers.map((number) => number.toLowerCase())).size > 1) {
+      const isPlain = items.every((item) => item.kind === 'section' && item.path.length === 0);
+      return { numbers: isPlain ? numbers : [], range: false };
+    }
+    if (kind !== 'sections' || first?.kind !== 'section' || first.path.length > 0) return;
+    const table = this.#finder.table(citation.title);
+    if (table.named(first.number).length > 0) return;
+    const range = table.readDashRange(first.number, citation.plural);
+    return range && { numbers: [range.from, range.to], range: true };
   }
 
   /* --------------------------------- Sections ---------------------------------- */
 
-  #table(title: string): SectionTable {
-    const records = this.#lookup.sectionRecords(title);
-    let table = tables.get(records);
-    if (!table) {
-      table = new SectionTable(records);
-      tables.set(records, table);
-    }
-    return table;
-  }
-
-  #sectionUnit(unitId: number): ResolvedUnit | undefined {
-    const unit = this.#lookup.unitById(unitId);
-    if (!unit) return;
-    const read = sectionNumbers(unit.identifier ?? '');
-    if (read?.range) return { unit, matchedBy: 'range_placeholder' };
-    return { unit, matchedBy: (read?.numbers.length ?? 1) > 1 ? 'listed_placeholder' : 'number' };
-  }
-
-  #sectionUnits(unitIds: readonly number[]): ResolvedUnit[] {
-    return unitIds.flatMap((unitId) => this.#sectionUnit(unitId) ?? []);
-  }
-
-  #noSuchSection(title: string, number: string, table: SectionTable, plural: boolean): Resolution {
-    const nearest = table.nearest(number, (unitId) => {
-      const unit = this.#lookup.unitById(unitId);
-      const read = sectionNumbers(unit?.identifier ?? '');
-      return read ? formatSectionNumbers(read) : (unit?.num ?? '');
-    });
-    const references = this.#lookup.referenceCount(title, number);
-    const notes = this.#lookup.revisionNoteCount(title, number);
-    const lines = [guidance.noSuchSection(title, number, nearest, references)];
-    if (notes > 0) lines.push(guidance.oldNumber(title, number, notes));
-    const range = plural ? undefined : suggestRange(number);
-    if (range) lines.push(guidance.maybeRange(title, range.from, range.to));
-    return this.#notFound(...lines);
+  /**
+   * Says where an earlier section with the number of a live one is now. A placeholder says itself
+   * where its text went.
+   */
+  #reusedNumber(title: string, number: string, units: readonly ResolvedUnit[]): string[] {
+    if (!units.some(({ unit }) => unit.status === 'current')) return [];
+    const own = new Set(units.map(({ unit }) => unit.citation));
+    const others = this.#lookup.renumberedSections(title, number).filter((now) => !own.has(now));
+    return others.length > 0 ? [guidance.reusedNumber(number, others)] : [];
   }
 
   /** Answers a list of sections, one provision at a time. */
   *#sections(parsed: Extract<ParsedCitation, { readonly kind: 'sections' }>): Generator<Answer> {
-    const { input, items, plural, setAside, title } = parsed;
-    const exists = this.#titleUnit(title) !== undefined;
-    const table = this.#table(title);
-
-    /** The items from a position on, as one citation. */
-    const listFrom = (position: number): readonly string[] => {
-      if (position === 0) return [input];
-      if (position >= items.length) return [];
-      return close([formatItems(title, items.slice(position), plural)], setAside, true);
+    const { input, plural, setAside, title } = parsed;
+    const exists = this.#finder.titleUnit(title) !== undefined;
+    const table = this.#finder.table(title);
+    const numbering: Numbering = {
+      cite: (number) => formatSection(title, number),
+      unitsOf: (number) => this.#finder.sectionsNumbered(table, number),
     };
+    const settled = settleList(this.#lookup, parsed.items, numbering);
+    if ('refusal' in settled) {
+      yield this.#whole(parsed, { outcome: 'unparsed', units: [], guidance: [settled.refusal] });
+      return;
+    }
+    const { items } = settled;
+    const write = (some: readonly SettledItem[]) => [formatItems(title, some, plural)];
+    const listFrom = this.#listFrom(parsed, items, write);
 
     for (const [position, item] of items.entries()) {
       const isLast = position === items.length - 1;
       const written = items.length === 1 ? input : formatItems(title, [item], plural);
       const single = (resolution: Resolution): Answer => ({
-        result: this.#result(written, resolution, setAside, isLast),
+        result: this.#result(written, resolution, parsed, isLast),
         remainder: () => listFrom(position),
       });
 
       if (!exists) {
-        yield single(this.#noSuchTitle(title));
+        yield single(this.#finder.noSuchTitle(title));
         continue;
       }
       if (isLast && setAside.ff && this.#endsInLetters(item, table)) {
-        const number = item.kind === 'range' ? item.to : item.number;
+        const number = lastNumber(item);
         const lines = [guidance.followingOrNumber(formatCode(title), number)];
         yield single({ outcome: 'unparsed', units: [], guidance: lines });
+        continue;
+      }
+      if (item.kind === 'subdivisions') {
+        const missing = () => this.#finder.noSuchSection(title, item.number, table, plural);
+        const about = { isLast, listFrom, parsed, position, written };
+        yield* this.#subdivisions(item, { ...numbering, missing }, about);
         continue;
       }
       let range: SectionRange | undefined;
@@ -298,16 +461,18 @@ class Resolver {
         range = item;
       } else {
         const { number, path } = item;
-        const named = table.named(number);
+        const isNamed = table.named(number).length > 0;
         // `1-20` falls inside the placeholder for 1 to 1j, so it is tried as a range before that.
-        if (named.length === 0 && path.length === 0) range = table.readDashRange(number, plural);
+        if (!isNamed && path.length === 0) range = table.readDashRange(number, plural);
         if (!range) {
-          const units = this.#sectionUnits(named.length > 0 ? named : table.enclosing(number));
-          yield single(
-            units.length > 0
-              ? select(this.#lookup, units, path, formatSection(title, number))
-              : this.#noSuchSection(title, number, table, plural),
-          );
+          const units = numbering.unitsOf(number);
+          if (units.length === 0) {
+            yield single(this.#finder.noSuchSection(title, number, table, plural));
+            continue;
+          }
+          const selected = select(this.#lookup, units, path, formatSection(title, number));
+          const reused = this.#reusedNumber(title, number, units);
+          yield single({ ...selected, guidance: [...selected.guidance, ...reused] });
           continue;
         }
       }
@@ -318,14 +483,14 @@ class Resolver {
         continue;
       }
       for (const [index, unitId] of members.entries()) {
-        const unit = this.#sectionUnit(unitId);
+        const unit = this.#finder.sectionUnit(unitId);
         if (!unit) continue;
         const read = sectionNumbers(unit.unit.identifier ?? '');
         yield {
           result: this.#result(
             read ? formatSection(title, read) : unit.unit.key,
             { outcome: 'found', units: [unit], guidance: [] },
-            setAside,
+            parsed,
             isLast && index === members.length - 1,
           ),
           remainder: () =>
@@ -344,16 +509,117 @@ class Resolver {
     }
   }
 
+  /**
+   * Citations that give the items of a list from a position on, or the given ones in place of the
+   * item there. The list as a whole is what the caller wrote.
+   */
+  #listFrom(
+    { input, setAside }: ParsedCitation,
+    items: readonly SettledItem[],
+    write: (items: readonly SettledItem[]) => readonly string[],
+  ): ListFrom {
+    return (position, instead) => {
+      if (position === 0 && !instead) return [input];
+      const left = [
+        ...(instead ?? items.slice(position, position + 1)),
+        ...items.slice(position + 1),
+      ];
+      return left.length === 0 ? [] : close(write(left), setAside, true);
+    };
+  }
+
+  /** Answers a list of rules of one set, or of articles. */
+  *#numbered(
+    parsed: Extract<ParsedCitation, { readonly kind: 'articles' | 'rules' }>,
+    numbering: Numbered,
+  ): Generator<Answer> {
+    const { input } = parsed;
+    const settled = settleList(this.#lookup, parsed.items, numbering);
+    if ('refusal' in settled) {
+      yield this.#whole(parsed, { outcome: 'unparsed', units: [], guidance: [settled.refusal] });
+      return;
+    }
+    const { items } = settled;
+    const listFrom = this.#listFrom(parsed, items, (some) => [numbering.cite(listItems(some))]);
+    for (const [position, item] of items.entries()) {
+      const isLast = position === items.length - 1;
+      const written = items.length === 1 ? input : numbering.cite(listItems([item]));
+      // Neither rules nor articles are cited by a range of their numbers.
+      if (item.kind === 'range') continue;
+      if (item.kind === 'subdivisions') {
+        const about = { isLast, listFrom, parsed, position, written };
+        yield* this.#subdivisions(item, numbering, about);
+        continue;
+      }
+      const { number, path } = item;
+      const units = numbering.unitsOf(number);
+      const resolution =
+        units.length === 0
+          ? numbering.missing(number)
+          : select(this.#lookup, units, path, numbering.cite(number));
+      yield {
+        result: this.#result(written, resolution, parsed, isLast),
+        remainder: () => listFrom(position),
+      };
+    }
+  }
+
+  /**
+   * Answers each subdivision of a range. When OLRC does not mark both ends, what stands between
+   * them is not known, and the end that is not marked gets the one answer.
+   */
+  *#subdivisions(
+    { from, number, to }: Extract<SettledItem, { readonly kind: 'subdivisions' }>,
+    { cite, missing, unitsOf }: Numbered,
+    { isLast, listFrom, parsed, position, written }: ListPlace,
+  ): Generator<Answer> {
+    const units = unitsOf(number);
+    const between = (start: readonly string[]) => pathsOf(this.#lookup, units, start, to);
+    const paths = between(from);
+    if (paths.length === 0) {
+      const isFromMarked = pathsOf(this.#lookup, units, from, from).length > 0;
+      const end =
+        units.length > 0 && select(this.#lookup, units, isFromMarked ? to : from, cite(number));
+      // A placeholder has nothing to mark, and its own guidance says where to look.
+      const hasText = units.some(({ unit }) => this.#lookup.text(unit.id) !== '');
+      const resolution = end
+        ? { ...end, guidance: [...end.guidance, ...(hasText ? [guidance.unmarkedRange] : [])] }
+        : missing(number);
+      yield {
+        result: this.#result(written, resolution, parsed, isLast),
+        remainder: () => listFrom(position),
+      };
+      return;
+    }
+    for (const [index, path] of paths.entries()) {
+      const isEnd = index === paths.length - 1;
+      yield {
+        result: this.#result(
+          cite(number + formatPath(path)),
+          select(this.#lookup, units, path, cite(number)),
+          parsed,
+          isLast && isEnd,
+        ),
+        remainder: () =>
+          index === 0
+            ? listFrom(position)
+            : listFrom(position, restOfRange(number, paths.slice(index), to, between)),
+      };
+    }
+  }
+
   /** Whether `ff` after an item makes another section number of the title, as in \u{a7} 360ff. */
-  #endsInLetters(item: SectionItem, table: SectionTable): boolean {
-    if (item.kind === 'section' && item.path.length > 0) return false;
-    const number = `${item.kind === 'range' ? item.to : item.number}ff`;
+  #endsInLetters(item: SettledItem, table: SectionTable): boolean {
+    if (item.kind === 'subdivisions' || (item.kind === 'section' && item.path.length > 0)) {
+      return false;
+    }
+    const number = `${lastNumber(item)}ff`;
     return isSectionNumber(number) && table.names(number);
   }
 
   #noSuchRange(title: string, { from, to }: SectionRange, table: SectionTable): Resolution {
-    const [missing] = this.#noSuchSection(title, from, table, true).guidance;
-    return this.#notFound(
+    const [missing] = this.#finder.noSuchSection(title, from, table, true).guidance;
+    return notFound(
       (missing ?? '').replace(`\u{a7} ${from} `, () => `\u{a7}\u{a7} ${from} to ${to} `),
     );
   }
@@ -386,288 +652,85 @@ class Resolver {
     }
     return keys;
   }
+}
 
-  /* ------------------------------ Everything else ------------------------------ */
+/** Headings that words behind a citation can give: of the subdivision, of the unit, of the article. */
+function headingsOf({ subdivision, unit }: ResolvedUnit): string[] {
+  return [subdivision?.heading ?? '', unit.heading, withoutArticle(unit.heading)];
+}
 
-  #title(title: string): Resolution {
-    const unit = this.#titleUnit(title);
-    return unit
-      ? answerUnits(this.#lookup, [{ unit, matchedBy: 'number' }], title)
-      : this.#noSuchTitle(title);
-  }
+/** Whether a placeholder stands for exactly these section numbers. */
+function isFor({ identifier = '' }: CitationUnit, { numbers, range }: SectionNumbers): boolean {
+  const own = sectionNumbers(identifier);
+  return (
+    own?.range === range &&
+    own.numbers.length === numbers.length &&
+    own.numbers.every((number, at) => sortKey(number) === sortKey(numbers[at] ?? number))
+  );
+}
 
-  #chapter({
-    below = [],
-    chapter,
-    title,
-  }: Extract<ParsedCitation, { readonly kind: 'chapter' }>): Resolution {
-    const root = this.#titleUnit(title);
-    if (!root) return this.#noSuchTitle(title);
-    const segment = `/ch${chapter.toLowerCase()}`;
-    let units = this.#unitsOfKind(root, 'chapter').filter(({ identifier }) =>
-      identifier?.toLowerCase().endsWith(segment),
-    );
-    let holder = root;
-    for (const part of below) {
-      if (units.length === 1 && units[0]) holder = units[0];
-      units = units.flatMap((unit) => this.#partsOf(unit, part));
-    }
-    if (units.length === 0) return this.#notFound(guidance.noSuchUnit(holder.key));
-    return answerUnits(
-      this.#lookup,
-      units.map((unit) => ({ unit, matchedBy: 'number' })),
-      formatChapter(title, chapter, below),
-    );
-  }
+/** What was set aside from a citation, without the words that are about its last provision alone. */
+function withoutNotes({
+  committeeNote: _,
+  ...setAside
+}: ParsedCitation['setAside']): ParsedCitation['setAside'] {
+  return { ...setAside, etSeq: false, note: false };
+}
 
-  /** Units of a kind and number inside another, the nearest ones when a level was left out. */
-  #partsOf(unit: CitationUnit, { kind, number }: ChapterPart): CitationUnit[] {
-    const segment = `/${PART_SEGMENTS[kind]}${number}`.toLowerCase();
-    let level = [unit];
-    while (level.length > 0) {
-      const inside = level.flatMap(({ id }) => this.#lookup.children(id));
-      const found = inside.filter(
-        (each) => each.kind === kind && each.identifier?.toLowerCase().endsWith(segment),
-      );
-      if (found.length > 0) return found;
-      level = inside.filter((each) => !PROVISION_KINDS.has(each.kind));
-    }
-    return [];
-  }
-
-  #appendix({
-    item,
-    path,
-    section,
-    title,
-  }: Extract<ParsedCitation, { readonly kind: 'appendix' }>): Resolution {
-    const root = this.#titleUnit(title);
-    if (!root) return this.#noSuchAppendix(title, section ?? item?.toString());
-    if (item === undefined && section === undefined) {
-      return answerUnits(this.#lookup, [{ unit: root, matchedBy: 'number' }], formatCode(title));
-    }
-    if (title === '5a') {
-      const acts = TITLE_5_ACTS.filter(
-        ({ short }) => section !== undefined && this.#lookup.revisionNoteCount(short, section) > 0,
-      );
-      return this.#notFound(guidance.title5Appendix(section, acts));
-    }
-    if (title === '50a') {
-      return this.#notFound(guidance.title50Appendix(section ?? String(item)));
-    }
-    const nowhere = this.#notFound(guidance.appendixItem(root.key));
-    if (title !== '18a') return nowhere;
-    // The Code prints no item numbers. The acts stand in the order in which they are numbered.
-    const acts = this.#lookup.children(root.id).filter(({ kind }) => kind !== 'courtRules');
-    const act = item === undefined ? undefined : acts[item - 1];
-    if (item !== undefined && !act) return nowhere;
-    if (section === undefined) {
-      return act
-        ? answerUnits(this.#lookup, [{ unit: act, matchedBy: 'number' }], act.key)
-        : nowhere;
-    }
-    const units = (act ? [act] : acts).flatMap(({ id }) => this.#actSections(id, section));
-    if (units.length > 0) {
-      const name = `${formatCode(title)}${item === undefined ? '' : ` ${item}`} \u{a7} ${section}`;
-      return select(this.#lookup, units, path, name);
-    }
-    return act ? this.#notFound(guidance.noSuchUnit(act.key)) : nowhere;
-  }
-
-  #appendixAct({
-    law,
-    path,
-    section,
-    title,
-  }: Extract<ParsedCitation, { readonly kind: 'appendix_act' }>): Resolution {
-    const root = this.#titleUnit(title);
-    if (!root) return this.#noSuchAppendix(title);
-    const [act] = this.#lookup.unitsByIdentifier(`${root.key}/pl/${law.replace('-', '/')}`);
-    if (!act) return this.#notFound(guidance.noSuchUnit(root.key));
-    if (section === undefined)
-      return answerUnits(this.#lookup, [{ unit: act, matchedBy: 'number' }], act.key);
-    const units = this.#actSections(act.id, section);
-    if (units.length === 0) return this.#notFound(guidance.noSuchUnit(act.key));
-    return select(this.#lookup, units, path, units[0]?.unit.citation ?? act.key);
-  }
-
-  /** Sections of an appendix act with this number. Its placeholders have only printed numbers. */
-  #actSections(actId: number, section: string): ResolvedUnit[] {
-    const key = sortKey(section);
-    return this.#lookup.children(actId).flatMap((unit): ResolvedUnit[] => {
-      const [from = '', to] = (unit.num ?? '').split(' to ');
-      if (to !== undefined) {
-        const encloses =
-          isSectionNumber(from) &&
-          isSectionNumber(to) &&
-          sortKey(from) <= key &&
-          key <= sortKey(to);
-        return encloses ? [{ unit, matchedBy: 'range_placeholder' }] : [];
+/** `1981, 1983 to 1985, 1988(b), 1396a(a)(26) to (a)(88)` */
+function listItems(items: readonly SettledItem[]): string {
+  return items
+    .map((item) => {
+      switch (item.kind) {
+        case 'section':
+          return item.number + formatPath(item.path);
+        case 'subdivisions':
+          return `${item.number}${formatPath(item.from)} to ${formatPath(item.to)}`;
+        case 'range':
+          return formatSectionNumbers({ numbers: [item.from, item.to], range: true });
+        default:
+          return item satisfies never;
       }
-      const numbers = from.split(', ');
-      if (!numbers.some((number) => isSectionNumber(number) && sortKey(number) === key)) return [];
-      return [{ unit, matchedBy: numbers.length > 1 ? 'listed_placeholder' : 'number' }];
-    });
-  }
+    })
+    .join(', ');
+}
 
-  #plan({ number, section, year }: Extract<ParsedCitation, { readonly kind: 'plan' }>): Resolution {
-    // OLRC's identifiers number the plans of 1939 and 1940 from I to V, and later ones from 1.
-    const units = [String(number), toRoman(number)]
-      .filter((form) => form !== undefined)
-      .flatMap((form) => this.#lookup.unitsByIdentifier(`/us/usc/t5a/reorgPlan/${year}/${form}`))
-      .map((unit): ResolvedUnit => ({ unit, matchedBy: 'number' }));
-    if (units.length === 0) return this.#notFound(guidance.noSuchUnit('/us/usc/t5a'));
-    const [found] = units;
-    if (!section || !found) {
-      return answerUnits(this.#lookup, units, `Reorganization Plan No. ${number} of ${year}`);
-    }
-    const { number: sectionNumber, path } = section;
-    const text = this.#lookup.text(found.unit.id);
-    const count = countInPlanSection(text, sectionNumber, path);
-    const label = `\u{a7} ${sectionNumber}`;
-    const line =
-      count === undefined
-        ? guidance.noLabels(nameOf(found), label)
-        : guidance.enclosing(
-            label + formatPath(path.slice(0, count)),
-            nameOf(found),
-            formatPath(path.slice(count)),
-          );
-    const outcome = count === undefined ? 'subdivision_not_found' : 'enclosing_provision';
-    return { outcome, units, guidance: [line] };
-  }
-
-  /** The rules have no unit of their own. The note that prints the one asked for is looked up. */
-  #habeasRule({
-    rule,
-    section,
-  }: Extract<ParsedCitation, { readonly kind: 'habeas_rule' }>): Resolution {
-    const printed = this.#table('28')
-      .named(section)
-      .flatMap((unitId) => this.#lookup.notes(unitId))
-      .flatMap(({ id, number }) => {
-        const text = this.#lookup.noteContent(id)?.text ?? '';
-        return [...text.matchAll(HABEAS_RULE)].map((match) => ({ note: number, rule: match[1] }));
-      });
-    const note = printed.find((each) => each.rule === rule)?.note;
-    const notes = printed.map((each) => each.note);
-    return this.#notFound(guidance.habeasRules(section, rule, note, notes));
-  }
-
-  #rule({ path, rule, set }: Extract<ParsedCitation, { readonly kind: 'rule' }>): Resolution {
-    const root = this.#titleUnit(RULE_TITLES[set]);
-    const number = rule.toLowerCase();
-    const units = (root ? this.#unitsOfKind(root, 'courtRule') : [])
-      .filter((unit) => ruleNumberOf(unit.identifier)?.toLowerCase() === number)
-      .filter((unit) => this.#ruleSet(unit) === set)
-      .map((unit): ResolvedUnit => ({ unit, matchedBy: 'number' }));
-    if (units.length === 0) return this.#notFound(guidance.noSuchUnit(root?.key));
-    return select(this.#lookup, units, path, formatRule(set, rule));
-  }
-
-  #ruleSet(unit: CitationUnit): RuleSet | undefined {
-    const parent = this.#parent(unit);
-    return ruleSetOf({
-      ancestors: parent ? [parent] : [],
-      title: unit.title,
-      ...(unit.identifier !== undefined && { identifier: unit.identifier }),
-    });
-  }
-
-  /** Resolves a key, an OLRC identifier, or either one with a subdivision path after it. */
-  #key(key: string): Resolution {
-    const exact = this.#unitsAt(key);
-    if (exact.length > 0) return answerUnits(this.#lookup, exact, key);
-
-    const section = /^\/us\/usc\/t(\d{1,3}a?)\/s([^/~]{1,80})(?:\/(.*))?$/is.exec(key);
-    if (section && isSectionNumber(section[2] ?? '')) {
-      const [, title = '', number = '', path = ''] = section;
-      if (!this.#titleUnit(title)) return this.#noSuchTitle(title);
-      const table = this.#table(title);
-      const named = table.named(number);
-      const units = this.#sectionUnits(named.length > 0 ? named : table.enclosing(number)).map(
-        (found): ResolvedUnit =>
-          found.matchedBy === 'number' ? { ...found, matchedBy: 'key' } : found,
-      );
-      if (units.length === 0) return this.#noSuchSection(title, number, table, false);
-      return this.#keyPath(units, path, formatSection(title, number));
-    }
-
-    let end = key.length;
-    for (let level = 0; level < MAX_KEY_LEVELS; level++) {
-      end = key.lastIndexOf('/', end - 1);
-      if (end <= 0) break;
-      const units = this.#unitsAt(key.slice(0, end));
-      const [first] = units;
-      if (!first) continue;
-      const holdsText =
-        PROVISION_KINDS.has(first.unit.kind) || this.#lookup.text(first.unit.id) !== '';
-      if (!holdsText) return this.#notFound(guidance.noSuchUnit(first.unit.key));
-      return this.#keyPath(units, key.slice(end + 1), first.unit.citation ?? first.unit.key);
-    }
-    return this.#notFound(guidance.noSuchUnit(undefined));
-  }
-
-  #unitsAt(address: string): ResolvedUnit[] {
-    const unit = this.#lookup.unitByKey(address);
-    const units = unit ? [unit] : this.#lookup.unitsByIdentifier(address);
-    return units.map((found) => ({ unit: found, matchedBy: 'key' }));
-  }
-
-  #keyPath(units: readonly ResolvedUnit[], path: string, citation: string): Resolution {
-    if (path === '') return answerUnits(this.#lookup, units, citation);
-    const labels = path.split('/').map((segment) => segment.replace(/~\d{1,3}$/, ''));
-    // `~n` that picks nothing is a key from another release point. It must not lead elsewhere.
-    const selectable = units.filter(({ unit }) =>
-      matchKeyPath(this.#lookup.outline(unit.id), path),
-    );
-    if (selectable.length === 0) {
-      const parent = units[0] && this.#parent(units[0].unit);
-      return this.#notFound(guidance.noSuchUnit(parent?.key));
-    }
-    return answerPath(
-      this.#lookup,
-      selectable,
-      labels,
-      citation,
-      (outline) => matchKeyPath(outline, path) as PathMatch,
-    );
-  }
+/** The number that closes an item. */
+function lastNumber(item: SettledItem): string {
+  return item.kind === 'range' ? item.to : item.number;
 }
 
 /**
- * `42 U.S.C. §§ 1981, 1983 to 1985, 1988(b)`. A list written without the plural mark keeps the
- * single one, because `§ 1981-82` is a number and `§§ 1981-82` can be a range.
+ * `42 U.S.C. \u{a7}\u{a7} 1981, 1983 to 1985, 1988(b)`. A list written without the plural mark keeps the
+ * single one, because `\u{a7} 1981-82` is a number and `\u{a7}\u{a7} 1981-82` can be a range.
  */
-function formatItems(title: string, items: readonly SectionItem[], plural: boolean): string {
+function formatItems(title: string, items: readonly SettledItem[], plural: boolean): string {
   const [first] = items;
   const isOne =
-    items.length === 1 && first?.kind === 'section' && !first.number.includes('\u{2013}');
-  const list = items
-    .map((item) =>
-      item.kind === 'section'
-        ? item.number + formatPath(item.path)
-        : formatSectionNumbers({ numbers: [item.from, item.to], range: true }),
-    )
-    .join(', ');
-  return `${formatCode(title)} ${plural && !isOne ? '\u{a7}\u{a7}' : '\u{a7}'} ${list}`;
+    items.length === 1 && first?.kind !== 'range' && !first?.number.includes('\u{2013}');
+  return `${formatCode(title)} ${plural && !isOne ? '\u{a7}\u{a7}' : '\u{a7}'} ${listItems(items)}`;
 }
 
 /**
- * Citations that stand for the rest of one, with what was set aside from it. Words and the edition
- * go with each of them. A closing `note` or `et seq.` is about the last provision of the whole
+ * Citations that stand for the rest of one, with what was set aside from its end. Words and the
+ * edition go with each of them. A closing note or `et seq.` is about the last provision of the whole
  * citation.
  */
 function close(
   citations: readonly string[],
-  setAside: ParsedCitation['setAside'],
+  { lead: _, ...setAside }: ParsedCitation['setAside'],
   endsCitation: boolean,
 ): string[] {
   return citations.map((citation, position) => {
     const isLast = endsCitation && position === citations.length - 1;
-    const closing = isLast ? setAside : { ...setAside, etSeq: false, note: false };
+    const closing = isLast ? setAside : withoutNotes(setAside);
     return [citation, ...listSetAside(closing)].join(' ');
   });
+}
+
+/** A citation once the words behind it were compared with the heading of what it names. */
+export function settleHeading(parsed: ParsedCitation, lookup: CitationLookup): ParsedCitation {
+  return new Resolver(lookup).settle(parsed).citation;
 }
 
 /** Answers to a batch of citations, and the citations left for another call. */

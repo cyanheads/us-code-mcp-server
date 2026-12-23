@@ -5,38 +5,57 @@
 
 import {
   APPENDIX,
+  BANKRUPTCY_CODE,
   CODE,
+  JOINT,
   leftover,
   MARK,
   REGULATION,
   readPath,
   readSmallNumber,
   SMALL_NUMBER,
+  TAX_CODE,
 } from './citation-grammar.js';
+import { divideCitation, type PartReader } from './divide-citation.js';
 import { formatChapter, formatCode, formatPath, formatSection } from './format-citation.js';
-import { normalizeCitation, trimClosing } from './normalize-citation.js';
+import { type HeadedCitation, readHeaded } from './headed-citation.js';
+import {
+  isCutShort,
+  leaveOffSite,
+  normalizeCitation,
+  spellingOf,
+  trimClosing,
+} from './normalize-citation.js';
+import { readArticleCitation } from './parse-article-citation.js';
 import { readChapter } from './parse-chapter.js';
 import { readCodeUrl } from './parse-code-url.js';
 import { readHabeasRule } from './parse-habeas-rule.js';
 import { parseLawCitation, readLawPrefix } from './parse-law-citation.js';
 import { readPlanCitation } from './parse-plan-citation.js';
-import { readRuleCitation } from './parse-rule-citation.js';
-import type { CitationReading, ParsedCitation, SectionItem } from './parsed-citation.js';
+import { readBareRule, readRuleCitation } from './parse-rule-citation.js';
+import type { CitationReading, ParsedCitation } from './parsed-citation.js';
+import { type CitedList, readList } from './read-list.js';
 import { Scanner } from './scanner.js';
-import { SECTION_NUMBER_SOURCE, sortKey } from './section-number.js';
-import { splitSetAside } from './set-aside.js';
+import { SECTION_NUMBER_SOURCE } from './section-number.js';
+import { NOTHING_SET_ASIDE, splitLead, splitSetAside } from './set-aside.js';
 
 /** `, United States Code` or ` of the United States Code` after a title number. */
 const OF_THE_CODE = `,? ?(?:of (?:the )?)?${CODE}`;
 const NAMED_TITLE_SOURCE = String.raw`title (\d{1,3})(?![0-9a-z])(?:${OF_THE_CODE})?`;
-/** The Code of 1939 had other section numbers, so it is not title 26. */
-const TAX_CODE_SOURCE = String.raw`(?:i\.? ?r\.? ?c\.?|internal revenue code)(?![a-z])(?: of 19(?:54|86))?`;
+/** Codes that are cited by a name of their own, and the titles they are. */
+const NAMED_CODES = [
+  { title: '26', source: TAX_CODE },
+  { title: '11', source: BANKRUPTCY_CODE },
+].map(({ source, title }) => ({
+  title,
+  opening: new RegExp(source, 'iuy'),
+  closing: new RegExp(`,? ?(?:of|in) (?:the )?${source}$`, 'iuy'),
+}));
 
 /* Ways to open a citation */
 const CODED_TITLE = new RegExp(String.raw`(?:title )?(\d{1,3}) ?${CODE}`, 'iuy');
 const NAMED_TITLE = new RegExp(NAMED_TITLE_SOURCE, 'iuy');
 const MARKED_TITLE = /(\d{1,3}) ?(?=\u{a7})/uy;
-const TAX_CODE = new RegExp(TAX_CODE_SOURCE, 'iuy');
 const SHORT_APPENDIX = /^(?:5|11|18|28|50)a$/i;
 
 /* Ways to close one */
@@ -45,7 +64,6 @@ const CLOSING_TITLE = new RegExp(
   String.raw`,? ?(?:(?:of|in) (?:the )?)?(?:${NAMED_TITLE_SOURCE}|(\d{1,3}) ?${CODE})$`,
   'iuy',
 );
-const CLOSING_TAX_CODE = new RegExp(`,? ?(?:of|in) (?:the )?${TAX_CODE_SOURCE}$`, 'iuy');
 const CLOSING_APPENDIX = new RegExp(String.raw` ?\((\d{1,3}) ?${CODE},? ?${APPENDIX}\)`, 'iuy');
 
 /* What a title holds */
@@ -53,50 +71,28 @@ const COMMA = /,? ?/uy;
 const SECTION_MARK = new RegExp(`${MARK} ?`, 'iuy');
 /** Stops before `42 U.S.C.`, which opens another citation. */
 const NUMBER = new RegExp(`(${SECTION_NUMBER_SOURCE})(?! ?${CODE})`, 'iuy');
-const THROUGH = new RegExp(`,? ?(?:to|through|thru) (?:${MARK} ?)?`, 'iuy');
-const AND = new RegExp(`(?:, ?(?:(?:and|or|&) )?| (?:and|or|&) )(?:${MARK} ?)?`, 'iuy');
+const AND = new RegExp(`${JOINT}(?:${MARK} ?)?`, 'iuy');
 const APPENDIX_WORD = new RegExp(APPENDIX, 'iuy');
 const APPENDIX_ITEM = new RegExp(
   String.raw`(?:no\.? ?)?(${SMALL_NUMBER})(?![0-9a-z\u{2013}(])`,
   'iuy',
 );
 
-interface SectionList {
-  readonly items: readonly SectionItem[];
-  /** Citation of the last section read. Undefined when there was none. */
-  readonly last?: string;
+interface SectionList extends CitedList {
   readonly plural: boolean;
 }
 
-/** Reads `§§ 1981, 1983, and 1985(3)`, and stops at the first thing not part of the list. */
+/** Reads `\u{a7}\u{a7} 1981, 1983, and 1985(3)`, and stops at the first thing not part of the list. */
 function readSections(scanner: Scanner, title: string): SectionList {
   const mark = scanner.take(SECTION_MARK)?.[0] ?? '';
-  const plural = /\u{a7} ?\u{a7}|s\.? ?$/iu.test(mark);
-  const items: SectionItem[] = [];
-  let last: string | undefined;
-  let end = scanner.position;
-  let isRange = false;
-  for (;;) {
-    const number = scanner.take(NUMBER)?.[1];
-    if (number === undefined) break;
-    const path = readPath(scanner);
-    if (isRange) {
-      const from = items.at(-1);
-      // Subdivisions have no place at either end of a range, and the end cannot sort first.
-      if (from?.kind !== 'section' || from.path.length > 0 || path.length > 0) break;
-      if (sortKey(number) < sortKey(from.number)) break;
-      items[items.length - 1] = { kind: 'range', from: from.number, to: number };
-      last = formatSection(title, { numbers: [from.number, number], range: true });
-    } else {
-      items.push({ kind: 'section', number, path });
-      last = formatSection(title, number) + formatPath(path);
-    }
-    end = scanner.position;
-    isRange = scanner.take(THROUGH) !== undefined;
-    if (!isRange && !scanner.take(AND)) break;
-  }
-  scanner.position = end;
-  return { items, plural, ...(last !== undefined && { last }) };
+  const list = readList(scanner, {
+    cite: (from, to) =>
+      formatSection(title, to === undefined ? from : { numbers: [from, to], range: true }),
+    joint: AND,
+    number: NUMBER,
+    takesRanges: true,
+  });
+  return { ...list, plural: /\u{a7} ?\u{a7}|s\.? ?$/iu.test(mark) };
 }
 
 function sections(title: string, { items, plural }: SectionList): CitationReading {
@@ -149,7 +145,8 @@ function readFromTitle(text: string): CitationReading | undefined {
   const title =
     scanner.take(CODED_TITLE) ?? scanner.take(NAMED_TITLE) ?? scanner.take(MARKED_TITLE);
   if (title) return readInTitle(scanner, String(Number(title[1])));
-  return scanner.take(TAX_CODE) && readInTitle(scanner, '26');
+  const named = NAMED_CODES.find(({ opening }) => scanner.take(opening));
+  return named && readInTitle(scanner, named.title);
 }
 
 /** Reads the forms that close with it: `section 552(a) of title 5`, `chapter 21 of title 42`. */
@@ -168,12 +165,13 @@ function readBeforeTitle(text: string): CitationReading | undefined {
 
   const list = readSections(scanner, '');
   const [first] = list.items;
-  if (!first) return;
+  if (!first || first.kind === 'subdivision') return;
   if (scanner.done) {
     const number = first.kind === 'range' ? first.from : first.number + formatPath(first.path);
     return { kind: 'unparsed', reason: 'no_title', number };
   }
-  if (scanner.take(CLOSING_TAX_CODE)) return sections('26', list);
+  const named = NAMED_CODES.find(({ closing }) => scanner.take(closing));
+  if (named) return sections(named.title, list);
   const title = readTitle();
   return title === undefined ? undefined : sections(title, list);
 }
@@ -205,14 +203,16 @@ function read(text: string): CitationReading {
   const law = parseLawCitation(text);
   if (law) {
     const isWhole = law.section === undefined;
-    return { kind: 'unparsed', reason: 'law', ...(isWhole && { wholeLaw: text }) };
+    return { kind: 'unparsed', reason: 'law', ...(isWhole && { wholeLaw: law.citation }) };
   }
   return (
     readPlanCitation(text) ??
     readHabeasRule(text) ??
     readRuleCitation(text) ??
+    readArticleCitation(text) ??
     readFromTitle(text) ??
-    readBeforeTitle(text) ?? { kind: 'unparsed', reason: 'unknown_form' }
+    readBeforeTitle(text) ??
+    readBareRule(text) ?? { kind: 'unparsed', reason: 'unknown_form' }
   );
 }
 
@@ -223,12 +223,76 @@ function read(text: string): CitationReading {
  */
 function namesSection(reading: CitationReading): boolean {
   if (reading.kind === 'appendix') return reading.section !== undefined;
-  return reading.kind === 'sections' || reading.kind === 'key';
+  return reading.kind === 'sections' || reading.kind === 'articles' || reading.kind === 'key';
 }
 
 /**
- * Reads a citation, a key, or a link to a provision. Never throws, and takes time in proportion to
- * the length of the input.
+ * Reads a citation of a section behind the name of its law or a signal such as `See`. Undefined when
+ * there is none, or more than its own words follow it.
+ */
+function readBehindLead(
+  text: string,
+): (CitationReading & Pick<ParsedCitation, 'setAside'>) | undefined {
+  const split = splitLead(text);
+  if (!split) return;
+  const { body, isName, lead } = split;
+  const { input: _, setAside, ...reading } = readWhole(body);
+  if (reading.kind !== 'sections') return;
+  return isName
+    ? { ...reading, setAside: { ...setAside, lead } }
+    : { kind: 'unparsed', reason: 'lead', citation: body, lead, setAside };
+}
+
+/**
+ * Reads rules with the words behind them that point to a committee's note. Undefined when the rest
+ * is no rule: `42 U.S.C. \u{a7} 1983 advisory committee's note` cites nothing.
+ */
+function readNotedRule(input: string): ParsedCitation | undefined {
+  const { body, setAside } = splitSetAside(input, 'committeeNote');
+  if (!setAside.committeeNote) return;
+  const reading = read(body);
+  const isRule =
+    reading.kind === 'rule' ||
+    reading.kind === 'rules' ||
+    (reading.kind === 'unparsed' && reading.reason === 'no_rule_set');
+  return isRule ? { ...reading, input, setAside } : undefined;
+}
+
+/** Reads a normalized text as one citation, or as one list. */
+function readWhole(text: string): ParsedCitation {
+  const input = normalizeCitation(text);
+  const noted = readNotedRule(input);
+  if (noted) return noted;
+  const named = splitSetAside(input, 'names');
+  if (named.setAside.words) {
+    const reading = read(named.body);
+    if (namesSection(reading)) return { ...reading, input, setAside: named.setAside };
+  }
+  const { body, setAside } = splitSetAside(input);
+  const reading = read(body);
+  const isUnknown = reading.kind === 'unparsed' && reading.reason === 'unknown_form';
+  const behind = isUnknown ? readBehindLead(input) : undefined;
+  return behind ? { ...behind, input } : { ...reading, input, setAside };
+}
+
+/**
+ * Ways to read a text as a citation with the heading of its unit behind it, the likeliest first.
+ * Which of them it is, if any, only the data can tell.
+ */
+export function parseHeaded(input: string): readonly HeadedCitation[] {
+  return readHeaded(input, readWhole);
+}
+
+const PART_READER: PartReader = {
+  isHeaded: (text) => parseHeaded(text)[0]?.isAnnounced === true,
+  readWhole,
+};
+
+/**
+ * Reads a citation, a key, or a link to a provision. The first of these that reads the text decides:
+ * a link, one citation or list, several citations. A text that is one citation is never divided.
+ * One with a heading behind it is refused here, and `parseHeaded` reads it for the resolver, which
+ * can compare the words. Never throws, and takes time in proportion to the length of the input.
  */
 export function parseCitation(input: string): ParsedCitation {
   const link = readCodeUrl(
@@ -237,12 +301,15 @@ export function parseCitation(input: string): ParsedCitation {
       .trim(),
   );
   if (link) return { ...link.reading, input, setAside: link.setAside };
-  const text = normalizeCitation(input);
-  const named = splitSetAside(text, true);
-  if (named.setAside.words) {
-    const reading = read(named.body);
-    if (namesSection(reading)) return { ...reading, input, setAside: named.setAside };
+  const { input: text, ...whole } = readWhole(input);
+  if (whole.kind === 'unparsed') {
+    const isCut = isCutShort(leaveOffSite(input));
+    const parts = divideCitation(isCut ? `${text}\u{2026}` : text, PART_READER);
+    if (parts) {
+      const spelling = spellingOf(input);
+      const written = parts.map((part) => ({ ...part, input: spelling.next(part.input) }));
+      return { kind: 'several', parts: written, input, setAside: NOTHING_SET_ASIDE };
+    }
   }
-  const { body, setAside } = splitSetAside(text, false);
-  return { ...read(body), input, setAside };
+  return { ...whole, input };
 }

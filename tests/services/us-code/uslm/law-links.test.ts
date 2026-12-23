@@ -94,6 +94,11 @@ describe('linkedProvision', () => {
       'section 3 of title III',
     ],
     ['referred to in text, is title X of ⟦Pub. L. 111–203⟧, July 21, 2010', 'title X'],
+    // A section that a law numbers in a bracket.
+    ['A prior section, ⟦act Sept. 21, 1950, ch. 967⟧, § 2[24], as added', '§ 2[24]'],
+    ['were transferred to section 2[8] of ⟦Pub. L. 85–536⟧, and are', 'section 2[8]'],
+    ['means section 2[20(a)] of ⟦Pub. L. 85–536⟧, which is set out', 'section 2[20(a)]'],
+    ['⟦Pub. L. 91–609⟧, §§ 114[115](c), 118(b), authorized', '§§ 114[115](c), 118(b)'],
   ])('is read beside a link that holds less: %s', (marked, provision) => {
     expect(provisionIn(marked)).toBe(provision);
   });
@@ -130,9 +135,77 @@ describe('provisionSections', () => {
     expect(provisionSections(provision)).toBe(sections);
   });
 
-  it('gives the two ends of a range', () => {
-    expect(provisionSections('\u{a7}\u{a7} 101\u{2013}105')).toBe(',101,105,');
-    expect(provisionSections('\u{a7}\u{a7} 101 to 105, 109')).toBe(',101,105,109,');
+  it.each([
+    ['\u{a7}\u{a7} 101\u{2013}105', ',101,102,103,104,105,'],
+    ['\u{a7}\u{a7} 101 to 105, 109', ',101,102,103,104,105,109,'],
+    ['sections 401 through 404', ',401,402,403,404,'],
+    ['\u{a7}\u{a7} 31\u{2013}32', ',31,32,'],
+    // The end of a range repeats a number of the list.
+    ['\u{a7}\u{a7} 1\u{2013}3, 2, 5', ',1,2,3,5,'],
+    // 7 U.S.C. § 1508: subdivisions stand at either end, and a range of them is no range of sections.
+    [
+      'title XII, \u{a7}\u{a7} 12003(b)\u{2013}12006(a), 12033(c)(2)(B)',
+      ',12003,12004,12005,12006,12033,',
+    ],
+    ['\u{a7}\u{a7} 7201(a)\u{2013}(d), 7205', ',7201,7205,'],
+    ['\u{a7}\u{a7} 7201(a) to (c), 7205', ',7201,7205,'],
+    // A numbering of its own inside one section.
+    ['section 529 [\u{a7}\u{a7} 1\u{2013}4]', ',529,1,2,3,4,'],
+    ['\u{a7} 101(h) [title I, \u{a7}\u{a7} 1\u{2013}3]', ',101,1,2,3,'],
+  ])('gives every whole number of a range: %s', (provision, sections) => {
+    expect(provisionSections(provision)).toBe(sections);
+  });
+
+  it.each([
+    ['sections 402 to 405A', ',402,403,404,405,405a,'],
+    ['\u{a7}\u{a7} 1465\u{2013}1468B', ',1465,1466,1467,1468,1468b,'],
+    ['\u{a7}\u{a7} 271\u{2013}271L', ',271,271l,'],
+    ['sections 206A\u{2013}206C', ',206a,206c,'],
+  ])('gives no number with a letter but the ends of a range: %s', (provision, sections) => {
+    expect(provisionSections(provision)).toBe(sections);
+  });
+
+  it.each([
+    // One section, whose number has a dash.
+    ['\u{a7} 2811\u{2013}1', ',2811\u{2013}1,'],
+    ['\u{a7} 101\u{2013}108', ',101\u{2013}108,'],
+    ['\u{a7}\u{a7} 319F\u{2013}1, 319F\u{2013}2', ',319f\u{2013}1,319f\u{2013}2,'],
+    ['\u{a7}\u{a7} 2A\u{2013}5, 7', ',2a\u{2013}5,7,'],
+    // It falls, and a range does not.
+    ['sections 105 to 101', ',105,101,'],
+  ])('does not make a range of anything else: %s', (provision, sections) => {
+    expect(provisionSections(provision)).toBe(sections);
+  });
+
+  it('keeps the two ends of a range that no law can have', () => {
+    expect(provisionSections('\u{a7}\u{a7} 1\u{2013}1000')?.split(',')).toHaveLength(1002);
+    expect(provisionSections('\u{a7}\u{a7} 5\u{2013}99999999999')).toBe(',5,99999999999,');
+  });
+
+  it.each([
+    // The Federal Deposit Insurance Act and the Small Business Act.
+    ['\u{a7} 2[8]', ',2,8,'],
+    ['\u{a7} 2[11A]', ',2,11a,'],
+    ['section 2 [8]', ',2,8,'],
+    ['\u{a7} 2 [19, 21, 23, 33]', ',2,19,21,23,33,'],
+    ['title I, \u{a7}\u{a7} 103, 114[115](c), 118(b)', ',103,114,115,118,'],
+    ['\u{a7} 101(a) [title I, \u{a7} 121[7(b)(1)]]', ',101,121,7,'],
+    ['title I, \u{a7} 121[2(2)\u{2013}(4)]', ',121,2,'],
+    ['title IV, \u{a7} 4011 [4111]', ',4011,4111,'],
+  ])('takes the number in a bracket behind a number for a section: %s', (provision, sections) => {
+    expect(provisionSections(provision)).toBe(sections);
+  });
+
+  it.each([
+    ['\u{a7} 101[(a)]', ',101,'],
+    ['\u{a7} 1 [[div. A]', ',1,'],
+    ['\u{a7} 101(a) [title IV, \u{a7} 4732]', ',101,4732,'],
+    ['\u{a7} 1233(c)[(1)], 1235', ',1233,1235,'],
+    ['\u{a7} 5 [5 U.S.C. 552], 7', ',5,7,'],
+    ['\u{a7} 5(a) [6], 7', ',5,7,'],
+    ['\u{a7} 5[^1], 7', ',5,7,'],
+  ])('takes no other bracket for one: %s', (provision, sections) => {
+    expect(provisionSections(provision)).toBe(sections);
   });
 
   it.each(['title XIX', 'div. A, title II'])('is undefined without a section: %s', (provision) => {

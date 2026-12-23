@@ -1,39 +1,34 @@
 /**
- * @fileoverview Read-only queries on one index file. Every method is synchronous, so a caller that
- * holds one instance for a whole answer reads one release point.
+ * @fileoverview Read-only access to one index file: its units with their texts and notes, and the
+ * way to its search, its names of laws, and its references. Every read is synchronous, so a caller that holds one
+ * instance for a whole answer reads one release point.
  * @module services/us-code/us-code-index
  */
 
-import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import type {
   CitationLookup,
   CitationUnit,
   PlaceholderTarget,
 } from './citation/citation-lookup.js';
-import { formatLaw, formatPath, formatSection } from './citation/format-citation.js';
+import { formatPath, formatSection, formatStoredLaw } from './citation/format-citation.js';
 import { isSectionNumber, sortKey } from './citation/section-number.js';
 import type { SectionRecord } from './citation/section-table.js';
 import { sourceUrl } from './citation/source-url.js';
 import { childIndices, type OutlineEntry, subdivisionKeys } from './citation/subdivision.js';
-import { LAW_PLACE, REFERENCE_BASIS, SCHEMA_VERSION } from './schema.js';
-import { chooseSnippet, HIT_END, HIT_START } from './search-snippet.js';
+import { CodeReferences } from './code-references.js';
+import { CodeSearch } from './code-search.js';
+import { IndexFormatError, primaryCode } from './index-fault.js';
+import { IndexReader, type OnFault } from './index-reader.js';
+import { NamedLaws } from './named-laws.js';
+import { REFERENCE_BASIS, SCHEMA_VERSION } from './schema.js';
 import type {
   ContextLevel,
   FootnoteInfo,
-  LawReferenceTarget,
   NoteContent,
   NoteInfo,
-  NoteReference,
   PageRequest,
-  ReferenceCounts,
-  ReferenceFilter,
-  ReferencePlace,
-  ReferenceRow,
   ReleaseInfo,
-  SearchCorpus,
-  SearchHit,
-  SearchRequest,
-  SectionTarget,
   SourceCreditInfo,
   StoredCreditEntry,
   SubdivisionInfo,
@@ -41,14 +36,12 @@ import type {
   UnitAncestorSummary,
   UnitScope,
   UnitSummary,
+  UnshownChanges,
 } from './types.js';
 import { lawUrl, statuteUrl } from './uslm/source-credit.js';
-import { type PrefixTerm, StoredWordList, type WordList } from './word-list.js';
+import { PROVISION_KINDS } from './uslm/uslm-node.js';
 
-/** The file is not an index this version can read. */
-export class IndexFormatError extends Error {
-  override readonly name = 'IndexFormatError';
-}
+const SQLITE_ERROR = 1;
 
 interface UnitRow {
   readonly citation: string | null;
@@ -80,58 +73,17 @@ interface NoteRow {
   readonly topic: string | null;
 }
 
+const NOTE_COLUMNS = 'id, number, topic, grp, heading, length(text) AS characters';
 const REVISION_TOPIC = 'historicalAndRevision';
+const CHANGE_TOPIC = 'prospectiveAmendment';
+/** Heading of a note about the table of sections of a chapter, which no section shows. */
+const TABLE_CHANGE = 'Amendment of Analysis';
 /** Notes in which OLRC says where a placeholder's text went. */
 const DISPOSITION_TOPICS = `'codification', 'removalDescription'`;
 const RENUMBERED = /^Renumbered \u{a7}+ (.+)$/u;
 const RENUMBERED_ITEM = /(\d+[A-Za-z]*(?:\u{2013}\d+[A-Za-z]*)?)((?:\([0-9A-Za-z]+\))*)/gu;
 
-/** Longer than any text, so that adding it to a position sorts behind every other. */
-const AFTER_ANY_TEXT = 1e9;
-
-const SNIPPET_BEFORE = 120;
-const SNIPPET_AFTER = 160;
-
-/** Order of places inside one unit: the way they are printed. */
-const placeOrder = (column: string): string =>
-  `CASE ${column} WHEN ${LAW_PLACE.heading} THEN 0 WHEN ${LAW_PLACE.text} THEN 1 WHEN ${LAW_PLACE.sourceCredit} THEN 2 ELSE 3 END`;
-const PLACE_CODES = {
-  heading: LAW_PLACE.heading,
-  note: LAW_PLACE.note,
-  source_credit: LAW_PLACE.sourceCredit,
-  text: LAW_PLACE.text,
-} satisfies Record<ReferencePlace, number>;
-const PLACE_NAMES = new Map<number, ReferencePlace>(
-  Object.entries(PLACE_CODES).map(([name, code]) => [code, name as ReferencePlace]),
-);
-
 const ELLIPSIS = '\u{2026}';
-
-/** A condition and the values it binds. */
-interface Condition {
-  readonly sql: string;
-  readonly values: readonly SQLInputValue[];
-}
-
-const EVERYTHING: Condition = { sql: '', values: [] };
-
-/** `AND (column BETWEEN ? AND ? OR …)`, or nothing when the whole Code is meant. */
-function between(
-  column: string,
-  within: readonly UnitScope[] | undefined,
-  range: (scope: UnitScope) => readonly [number, number],
-): Condition {
-  if (!within?.length) return EVERYTHING;
-  return {
-    sql: ` AND (${within.map(() => `${column} BETWEEN ? AND ?`).join(' OR ')})`,
-    values: within.flatMap(range),
-  };
-}
-
-const unitRange = ({ id, last }: UnitScope): readonly [number, number] => [id, last];
-/** A unit without notes gets a range that holds none. */
-const noteRange = ({ notes }: UnitScope): readonly [number, number] =>
-  notes ? [notes.first, notes.last] : [0, -1];
 
 /** Takes the indentation of the first line off every line. */
 function dedent(text: string): string {
@@ -139,58 +91,33 @@ function dedent(text: string): string {
   return depth === 0 ? text : text.replace(new RegExp(`^ {1,${depth}}`, 'gm'), '');
 }
 
-/** The words around an offset, moved out to word boundaries. */
-function excerpt(text: string, at: number): string {
-  let start = Math.max(0, at - SNIPPET_BEFORE);
-  let end = Math.min(text.length, at + SNIPPET_AFTER);
-  while (start > 0 && !/\s/.test(text[start - 1] ?? '')) start--;
-  while (end < text.length && !/\s/.test(text[end] ?? '')) end++;
-  return text.slice(start, end).trim();
-}
-
-/**
- * Texts of the rows in `hits` with the matches marked. The plus sign makes FTS5 read all rows in
- * one scan, where it would otherwise open the query for each.
- */
-const markedTexts = (table: 'note_fts' | 'text_fts'): string =>
-  `SELECT rowid AS id, highlight(${table}, 1, '${HIT_START}', '${HIT_END}') AS marked FROM ${table} WHERE ${table} MATCH ? AND +rowid IN (SELECT id FROM hits)`;
-
-/** The snippet of a hit. Absent when the text is empty. */
-function snippetOf(marked: string): { snippet?: string } {
-  const snippet = chooseSnippet(marked);
-  return snippet === '' ? {} : { snippet };
-}
-
-function noteReference({
-  heading,
-  number,
-  topic,
-}: Pick<NoteRow, 'heading' | 'number' | 'topic'>): NoteReference {
-  return { number, ...(topic && { topic }), ...(heading && { heading }) };
-}
-
 function nameOf({ heading, label }: UnitAncestorSummary): string {
   return label && label !== heading ? `${label}\u{2014}${heading}` : heading;
 }
 
 /** One index file, open for reading. */
-export class UsCodeIndex implements CitationLookup, WordList {
+export class UsCodeIndex implements CitationLookup {
   readonly builtAt: string;
+  readonly names: NamedLaws;
+  /** Every topic that a note has, in OLRC's spelling, the most frequent first. */
+  readonly noteTopics: readonly string[];
+  readonly references: CodeReferences;
   readonly release: ReleaseInfo;
+  readonly search: CodeSearch;
   /** Ancestors, themselves included, of the units that hold others. There are under 10,000. */
   readonly #chains = new Map<number, readonly UnitAncestorSummary[]>();
-  readonly #db: DatabaseSync;
+  /** Changes that hold for the units inside each of the same units. */
+  readonly #changesInside = new Map<number, UnshownChanges | undefined>();
+  readonly #reader: IndexReader;
   readonly #sectionRecords = new Map<string, readonly SectionRecord[]>();
-  readonly #statements = new Map<string, StatementSync>();
   readonly #titles: ReadonlyMap<string, TitleInfo>;
-  readonly #words: StoredWordList;
 
-  private constructor(db: DatabaseSync) {
-    this.#db = db;
+  private constructor(reader: IndexReader) {
+    this.#reader = reader;
     const meta = new Map(
-      this.#all<{ key: string; value: string }>('SELECT key, value FROM meta').map(
-        ({ key, value }) => [key, value],
-      ),
+      reader
+        .all<{ key: string; value: string }>('SELECT key, value FROM meta')
+        .map(({ key, value }) => [key, value]),
     );
     const required = (key: string): string => {
       const value = meta.get(key);
@@ -204,73 +131,74 @@ export class UsCodeIndex implements CitationLookup, WordList {
       );
     }
     this.builtAt = required('built_at');
+    this.noteTopics = reader.parseList<string>(required('note_topics'));
     this.release = {
       releasePoint: required('release_point'),
       currentThrough: required('current_through'),
     };
     this.#titles = new Map(
-      this.#all<{ name: string; number: string; positive_law: number }>(
-        'SELECT number, name, positive_law FROM titles',
-      ).map(({ name, number, positive_law }) => [
-        number,
-        { number, name, positiveLaw: positive_law === 1 },
-      ]),
+      reader
+        .all<{ name: string; number: string; positive_law: number }>(
+          'SELECT number, name, positive_law FROM titles',
+        )
+        .map(({ name, number, positive_law }) => [
+          number,
+          { number, name, positiveLaw: positive_law === 1 },
+        ]),
     );
-    this.#words = new StoredWordList(db);
+    this.names = new NamedLaws(reader);
+    const summaryOf = (unitId: number) => this.#summaryOf(unitId);
+    this.references = new CodeReferences(reader, summaryOf);
+    this.search = new CodeSearch(reader, summaryOf);
   }
 
   /**
    * Opens a finished index.
    *
-   * @throws {IndexFormatError} when the file was written with another schema version.
+   * @param onFault is told when a later read shows that the file is damaged or gone. The index is
+   *   closed then, and that read and all after it throw what this function returns.
+   * @throws {IndexFormatError} when the file lacks a table or was written with another schema
+   *   version.
    * @throws {Error} from SQLite when the file is missing or not a database.
    */
-  static open(path: string): UsCodeIndex {
-    const db = new DatabaseSync(path, { readOnly: true });
+  static open(path: string, onFault?: OnFault): UsCodeIndex {
+    const reader = new IndexReader(new DatabaseSync(path, { readOnly: true }));
     try {
-      return new UsCodeIndex(db);
+      const index = new UsCodeIndex(reader);
+      if (onFault) reader.watch(onFault);
+      return index;
     } catch (error) {
-      db.close();
+      reader.close();
+      // The statements that open a file are fixed, so one that is wrong misses its table.
+      if (primaryCode(error) === SQLITE_ERROR) {
+        throw new IndexFormatError('The file has no tables of an index.', { cause: error });
+      }
       throw error;
     }
   }
 
+  /** Ends its search, its names, and its references as well. */
   close(): void {
-    this.#statements.clear();
-    this.#db.close();
-  }
-
-  #statement(sql: string): StatementSync {
-    let statement = this.#statements.get(sql);
-    if (!statement) {
-      statement = this.#db.prepare(sql);
-      this.#statements.set(sql, statement);
-    }
-    return statement;
-  }
-
-  /** Rows of a query on tables this package wrote, so their shape is known. */
-  #all<Row>(sql: string, ...values: readonly SQLInputValue[]): Row[] {
-    return this.#statement(sql).all(...values) as unknown as Row[];
-  }
-
-  #get<Row>(sql: string, ...values: readonly SQLInputValue[]): Row | undefined {
-    return this.#statement(sql).get(...values) as unknown as Row | undefined;
-  }
-
-  #count(sql: string, ...values: readonly SQLInputValue[]): number {
-    return this.#get<{ total: number }>(sql, ...values)?.total ?? 0;
+    this.#reader.close();
   }
 
   /* ------------------------------------ Units ------------------------------------ */
 
   #unit(where: string, value: SQLInputValue): UnitRow | undefined {
-    return this.#get<UnitRow>(`SELECT * FROM units WHERE ${where} = ?`, value);
+    return this.#reader.get<UnitRow>(`SELECT * FROM units WHERE ${where} = ?`, value);
   }
 
-  unitById(unitId: number): CitationUnit | undefined {
-    const row = this.#unit('id', unitId);
-    return row && toCitationUnit(row);
+  /** The row of a unit that another row names. */
+  #namedUnit(unitId: number): UnitRow {
+    return (
+      this.#unit('id', unitId) ??
+      this.#reader.fail(`The index refers to unit ${unitId}, which it does not hold.`)
+    );
+  }
+
+  /** @param unitId comes from this index. */
+  unitById(unitId: number): CitationUnit {
+    return toCitationUnit(this.#namedUnit(unitId));
   }
 
   unitByKey(key: string): CitationUnit | undefined {
@@ -284,16 +212,15 @@ export class UsCodeIndex implements CitationLookup, WordList {
   }
 
   unitsByIdentifier(identifier: string): readonly CitationUnit[] {
-    return this.#all<UnitRow>(
-      'SELECT * FROM units WHERE identifier = ? ORDER BY id',
-      identifier,
-    ).map(toCitationUnit);
+    return this.#reader
+      .all<UnitRow>('SELECT * FROM units WHERE identifier = ? ORDER BY id', identifier)
+      .map(toCitationUnit);
   }
 
   children(unitId: number): readonly CitationUnit[] {
-    return this.#all<UnitRow>('SELECT * FROM units WHERE parent = ? ORDER BY id', unitId).map(
-      toCitationUnit,
-    );
+    return this.#reader
+      .all<UnitRow>('SELECT * FROM units WHERE parent = ? ORDER BY id', unitId)
+      .map(toCitationUnit);
   }
 
   /** What a list says about a unit. */
@@ -303,13 +230,13 @@ export class UsCodeIndex implements CitationLookup, WordList {
   }
 
   #summaryOf(unitId: number): UnitSummary {
-    const summary = this.summary(unitId);
-    if (!summary)
-      throw new IndexFormatError(`The index refers to unit ${unitId}, which it does not hold.`);
-    return summary;
+    return this.#summarize(this.#namedUnit(unitId));
   }
 
   #summarize(row: UnitRow): UnitSummary {
+    const { positiveLaw } =
+      this.#titles.get(row.title) ??
+      this.#reader.fail(`Unit ${row.id} is in a title that the index does not hold.`);
     const ancestors = row.parent === null ? [] : this.#chain(row.parent);
     return {
       id: row.id,
@@ -318,7 +245,7 @@ export class UsCodeIndex implements CitationLookup, WordList {
       title: row.title,
       heading: row.heading,
       status: row.status ?? 'current',
-      positiveLaw: this.#titles.get(row.title)?.positiveLaw ?? false,
+      positiveLaw,
       ancestors,
       location: ancestors.map(nameOf).join(' \u{203a} '),
       sectionCount: row.section_count,
@@ -332,9 +259,7 @@ export class UsCodeIndex implements CitationLookup, WordList {
   #chain(unitId: number): readonly UnitAncestorSummary[] {
     const known = this.#chains.get(unitId);
     if (known) return known;
-    const row = this.#unit('id', unitId);
-    if (!row) return [];
-    const { heading, key, label, parent } = row;
+    const { heading, key, label, parent } = this.#namedUnit(unitId);
     const chain = [
       ...(parent === null ? [] : this.#chain(parent)),
       { key, heading, ...(label !== null && { label }) },
@@ -350,23 +275,25 @@ export class UsCodeIndex implements CitationLookup, WordList {
 
   /** Every title and appendix, in order. */
   titles(): readonly UnitSummary[] {
-    return this.#all<{ unit: number }>('SELECT unit FROM titles ORDER BY unit').map(({ unit }) =>
-      this.#summaryOf(unit),
-    );
+    return this.#reader
+      .all<{ unit: number }>('SELECT unit FROM titles ORDER BY unit')
+      .map(({ unit }) => this.#summaryOf(unit));
   }
 
   /** Units directly under a unit, in document order. */
   childPage(unitId: number, { limit, offset }: PageRequest): readonly UnitSummary[] {
-    return this.#all<UnitRow>(
-      'SELECT * FROM units WHERE parent = ? ORDER BY id LIMIT ? OFFSET ?',
-      unitId,
-      limit,
-      offset,
-    ).map((row) => this.#summarize(row));
+    return this.#reader
+      .all<UnitRow>(
+        'SELECT * FROM units WHERE parent = ? ORDER BY id LIMIT ? OFFSET ?',
+        unitId,
+        limit,
+        offset,
+      )
+      .map((row) => this.#summarize(row));
   }
 
   childCount(unitId: number): number {
-    return this.#count('SELECT count(*) AS total FROM units WHERE parent = ?', unitId);
+    return this.#reader.count('SELECT count(*) AS total FROM units WHERE parent = ?', unitId);
   }
 
   /** The part of the Code a unit covers, for limiting a search or a list to it. */
@@ -384,7 +311,7 @@ export class UsCodeIndex implements CitationLookup, WordList {
   sectionRecords(title: string): readonly SectionRecord[] {
     let records = this.#sectionRecords.get(title);
     if (!records) {
-      records = this.#all<SectionRecord>(
+      records = this.#reader.all<SectionRecord>(
         'SELECT lo, hi, tier, unit FROM section_numbers WHERE title = ? ORDER BY lo, unit',
         title,
       );
@@ -397,39 +324,43 @@ export class UsCodeIndex implements CitationLookup, WordList {
 
   /* ------------------------------------ Text ------------------------------------- */
 
+  /** Columns of `texts`. A build writes a row for every provision, whether or not it has text. */
+  #textRow<Row>(columns: string, unitId: number): Row | undefined {
+    const row = this.#reader.get<Row>(`SELECT ${columns} FROM texts WHERE id = ?`, unitId);
+    if (!row && PROVISION_KINDS.has(this.#namedUnit(unitId).kind)) {
+      this.#reader.fail(`The index does not hold the text of unit ${unitId}.`);
+    }
+    return row;
+  }
+
   text(unitId: number): string {
-    return this.#get<{ text: string }>('SELECT text FROM texts WHERE id = ?', unitId)?.text ?? '';
+    return this.#textRow<{ text: string }>('text', unitId)?.text ?? '';
   }
 
   outline(unitId: number): readonly OutlineEntry[] {
-    const row = this.#get<{ outline: string | null }>(
-      'SELECT outline FROM texts WHERE id = ?',
-      unitId,
-    );
-    return parseJson<OutlineEntry>(row?.outline);
+    const row = this.#textRow<{ outline: string | null }>('outline', unitId);
+    return this.#reader.parseList<OutlineEntry>(row?.outline);
   }
 
   footnotes(unitId: number): readonly FootnoteInfo[] {
-    const row = this.#get<{ footnotes: string | null }>(
-      'SELECT footnotes FROM texts WHERE id = ?',
-      unitId,
-    );
-    return parseJson<FootnoteInfo>(row?.footnotes);
+    const row = this.#textRow<{ footnotes: string | null }>('footnotes', unitId);
+    return this.#reader.parseList<FootnoteInfo>(row?.footnotes);
   }
 
   sourceCredit(unitId: number): SourceCreditInfo | undefined {
-    const row = this.#get<{ credit: string | null; credits: string | null }>(
-      'SELECT credit, credits FROM texts WHERE id = ?',
+    const row = this.#textRow<{ credit: string | null; credits: string | null }>(
+      'credit, credits',
       unitId,
     );
     if (!row?.credit) return;
     return {
       text: row.credit,
-      entries: parseJson<StoredCreditEntry>(row.credits).map(
-        ({ date, law, provision, statutes }) => {
+      entries: this.#reader
+        .parseList<StoredCreditEntry>(row.credits)
+        .map(({ date, law, provision, statutes }) => {
           const url = law && lawUrl(law);
           return {
-            ...(law && { law: printedLaw(law) }),
+            ...(law && { law: formatStoredLaw(law) }),
             ...(provision && { provision }),
             ...(date && { date }),
             ...(url && { url }),
@@ -438,8 +369,7 @@ export class UsCodeIndex implements CitationLookup, WordList {
               return { citation, ...(page && { url: page }) };
             }),
           };
-        },
-      ),
+        }),
     };
   }
 
@@ -510,34 +440,83 @@ export class UsCodeIndex implements CitationLookup, WordList {
 
   /** Every note directly under a unit, without its text. */
   notes(unitId: number): readonly NoteInfo[] {
-    return this.#all<NoteRow>(
-      'SELECT id, number, topic, grp, heading, length(text) AS characters FROM notes WHERE unit = ? ORDER BY id',
-      unitId,
-    ).map(({ characters, grp, heading, id, number, topic }) => ({
-      id,
-      number,
-      characters,
-      ...(topic && { topic }),
-      ...(grp && { group: grp }),
-      ...(heading && { heading }),
-    }));
+    return this.#reader
+      .all<NoteRow>(`SELECT ${NOTE_COLUMNS} FROM notes WHERE unit = ? ORDER BY id`, unitId)
+      .map(toNoteInfo);
+  }
+
+  /**
+   * The notes that tell of changes to a unit which its text does not show: its own, or else those of
+   * the nearest unit around it that has some. Undefined when there are none, and for a placeholder,
+   * which has no text.
+   */
+  unshownChanges(unitId: number): UnshownChanges | undefined {
+    const unit = this.#unit('id', unitId);
+    if (!unit || unit.status) return;
+    const notes = this.#changeNotes(unit);
+    if (notes.length > 0) return { unit: toCitationUnit(unit), notes };
+    return unit.parent === null ? undefined : this.#changesFrom(unit.parent);
+  }
+
+  /** What is told of the units inside one, by it or by the nearest one around it. */
+  #changesFrom(unitId: number): UnshownChanges | undefined {
+    if (this.#changesInside.has(unitId)) return this.#changesInside.get(unitId);
+    const unit = this.#unit('id', unitId);
+    if (!unit) return;
+    const notes = this.#changeNotes(unit).filter(({ heading }) => heading !== TABLE_CHANGE);
+    let changes: UnshownChanges | undefined;
+    if (notes.length > 0) changes = { unit: toCitationUnit(unit), notes };
+    else if (unit.parent !== null) changes = this.#changesFrom(unit.parent);
+    this.#changesInside.set(unitId, changes);
+    return changes;
+  }
+
+  #changeNotes({ id, note_count }: UnitRow): NoteInfo[] {
+    if (note_count === 0) return [];
+    return this.#reader
+      .all<NoteRow>(
+        `SELECT ${NOTE_COLUMNS} FROM notes WHERE unit = ? AND topic = ? ORDER BY id`,
+        id,
+        CHANGE_TOPIC,
+      )
+      .map(toNoteInfo);
   }
 
   /** Text of a listed note, by its `id`. */
   noteContent(noteId: number): NoteContent | undefined {
-    const row = this.#get<{ footnotes: string | null; text: string }>(
+    const row = this.#reader.get<{ footnotes: string | null; text: string }>(
       'SELECT text, footnotes FROM notes WHERE id = ?',
       noteId,
     );
-    return row && { text: row.text, footnotes: parseJson<FootnoteInfo>(row.footnotes) };
+    return (
+      row && {
+        text: row.text,
+        footnotes: this.#reader.parseList<FootnoteInfo>(row.footnotes),
+      }
+    );
   }
 
   revisionNoteCount(title: string, sectionNumber: string): number {
-    return this.#count(
+    return this.#reader.count(
       'SELECT count(*) AS total FROM note_fts f CROSS JOIN notes n ON n.id = f.rowid WHERE note_fts MATCH ? AND n.topic = ?',
       `"${title}:${sectionNumber.replaceAll('"', '')}"`,
       REVISION_TOPIC,
     );
+  }
+
+  renumberedSections(title: string, sectionNumber: string): readonly string[] {
+    const words = `renumbered section ${sectionNumber.replaceAll('"', '')} of`;
+    // The search matches stems, and `renumbered section 5 of this title as section 6` is no answer.
+    const said = `${words} this title as this section`.toLowerCase();
+    return this.#reader
+      .all<{ citation: string; text: string }>(
+        `SELECT u.citation, n.text FROM note_fts f CROSS JOIN notes n ON n.id = f.rowid JOIN units u ON u.id = n.unit
+         WHERE note_fts MATCH ? AND n.topic = 'amendments' AND u.title = ? AND u.status IS NULL AND u.citation IS NOT NULL
+         ORDER BY u.id`,
+        `"${words}"`,
+        title,
+      )
+      .flatMap(({ citation, text }) => (text.toLowerCase().includes(said) ? [citation] : []));
   }
 
   /** Where OLRC's heading or disposition notes on a placeholder point, each target once. */
@@ -561,7 +540,7 @@ export class UsCodeIndex implements CitationLookup, WordList {
     for (const [, number = '', path = ''] of renumbered.matchAll(RENUMBERED_ITEM)) {
       add(unit.title, number, path.replace(/^\(|\)$/g, '').replaceAll(')(', '/'), 'heading');
     }
-    const links = this.#all<{ num: string; path: string; title: string }>(
+    const links = this.#reader.all<{ num: string; path: string; title: string }>(
       `SELECT r.title, r.num, r.path FROM notes n
        JOIN refs r INDEXED BY refs_note_links ON r.note = n.id AND r.basis = ${REFERENCE_BASIS.link}
        WHERE n.unit = ? AND n.topic IN (${DISPOSITION_TOPICS}) ORDER BY n.id, r.at`,
@@ -574,7 +553,7 @@ export class UsCodeIndex implements CitationLookup, WordList {
   /** The one unit that carries a section number alone. Undefined when none or several do. */
   #section(title: string, sectionNumber: string): UnitRow | undefined {
     if (!isSectionNumber(sectionNumber)) return;
-    const [first, second] = this.#all<UnitRow>(
+    const [first, second] = this.#reader.all<UnitRow>(
       `SELECT u.* FROM section_numbers s JOIN units u ON u.id = s.unit
        WHERE s.title = ? AND s.lo = ? AND s.tier = 1 ORDER BY u.id LIMIT 2`,
       title,
@@ -582,256 +561,19 @@ export class UsCodeIndex implements CitationLookup, WordList {
     );
     return second ? undefined : first;
   }
-
-  /* ------------------------------------ Search ----------------------------------- */
-
-  termsForPrefix(prefix: string): readonly PrefixTerm[] {
-    return this.#words.termsForPrefix(prefix);
-  }
-
-  /** One page of hits, best first by BM25 and then in document order. */
-  search(corpus: SearchCorpus, request: SearchRequest, page: PageRequest): readonly SearchHit[] {
-    switch (corpus) {
-      case 'text':
-        return this.#searchText(request, page);
-      case 'notes':
-        return this.#searchNotes(request, page);
-      case 'names':
-        return this.#searchNames(request, page);
-    }
-  }
-
-  #searchText(request: SearchRequest, { limit, offset }: PageRequest): SearchHit[] {
-    const source = searchSource('text', request);
-    return this.#all<{ id: number; marked: string }>(
-      `WITH hits AS MATERIALIZED (
-         SELECT rowid AS id, bm25(text_fts, 4.0, 1.0) AS score ${source.sql}
-         ORDER BY score, rowid LIMIT ? OFFSET ?)
-       SELECT id, marked FROM hits JOIN (${markedTexts('text_fts')}) USING (id)
-       ORDER BY hits.score, id`,
-      ...source.values,
-      limit,
-      offset,
-      request.match,
-    ).map(({ id, marked }) => ({ unit: this.#summaryOf(id), ...snippetOf(marked) }));
-  }
-
-  #searchNotes(request: SearchRequest, { limit, offset }: PageRequest): SearchHit[] {
-    const source = searchSource('notes', request);
-    return this.#all<Omit<NoteRow, 'characters' | 'grp'> & { marked: string; unit: number }>(
-      `WITH hits AS MATERIALIZED (
-         SELECT f.rowid AS id, bm25(note_fts, 4.0, 1.0) AS score ${source.sql}
-         ORDER BY score, f.rowid LIMIT ? OFFSET ?)
-       SELECT id, n.unit, n.number, n.topic, n.heading, marked
-       FROM hits JOIN (${markedTexts('note_fts')}) USING (id) JOIN notes n USING (id)
-       ORDER BY hits.score, id`,
-      ...source.values,
-      limit,
-      offset,
-      request.match,
-    ).map(({ marked, unit, ...note }) => ({
-      unit: this.#summaryOf(unit),
-      note: noteReference(note),
-      ...snippetOf(marked),
-    }));
-  }
-
-  #searchNames(request: SearchRequest, { limit, offset }: PageRequest): SearchHit[] {
-    const source = searchSource('names', request);
-    return this.#all<{
-      heading: string | null;
-      law: string | null;
-      name: string;
-      number: number | null;
-      topic: string | null;
-      unit: number;
-    }>(
-      `WITH hits AS MATERIALIZED (
-         SELECT f.rowid AS id, bm25(name_fts) AS score ${source.sql}
-         ORDER BY score, f.rowid LIMIT ? OFFSET ?)
-       SELECT m.name, m.law, m.unit, o.number, o.topic, o.heading
-       FROM hits CROSS JOIN names m ON m.id = hits.id LEFT JOIN notes o ON o.id = m.note
-       ORDER BY hits.score, hits.id`,
-      ...source.values,
-      limit,
-      offset,
-    ).map(({ heading, law, name, number, topic, unit }) => ({
-      unit: this.#summaryOf(unit),
-      name,
-      ...(number !== null && { note: noteReference({ heading, number, topic }) }),
-      ...(law && { law: printedLaw(law) }),
-    }));
-  }
-
-  /** Exact number of hits. */
-  searchCount(corpus: SearchCorpus, request: SearchRequest): number {
-    const { sql, values } = searchSource(corpus, request);
-    return this.#count(`SELECT count(*) AS total ${sql}`, ...values);
-  }
-
-  /* ---------------------------------- References --------------------------------- */
-
-  referenceCount(title: string, sectionNumber: string): number {
-    return this.#count(
-      'SELECT count(*) AS total FROM refs WHERE title = ? AND num = ?',
-      title,
-      sectionNumber.toLowerCase(),
-    );
-  }
-
-  /** Provisions that cite a section, in document order, without the section's own. */
-  sectionReferences(
-    target: SectionTarget,
-    filter: ReferenceFilter,
-    { limit, offset }: PageRequest,
-  ): readonly ReferenceRow[] {
-    if (!citesSections(filter.foundIn)) return [];
-    const { sql, values } = sectionCondition(target, filter);
-    const own = ownUnits(target, 'NOT IN');
-    const readText = this.#textReader();
-    return this.#all<{
-      at: number;
-      basis: number;
-      from_path: string | null;
-      heading: string | null;
-      note: number | null;
-      number: number | null;
-      path: string;
-      topic: string | null;
-      unit: number;
-    }>(
-      `SELECT r.unit, r.note, r.from_path, r.at, r.basis, r.path, n.number, n.topic, n.heading
-       FROM refs r CROSS JOIN units u ON u.id = r.unit LEFT JOIN notes n ON n.id = r.note
-       WHERE ${sql}${own.sql} ORDER BY r.unit, r.note, r.at LIMIT ? OFFSET ?`,
-      ...values,
-      ...own.values,
-      limit,
-      offset,
-    ).map(({ at, basis, from_path, heading, note, number, path, topic, unit }) => ({
-      unit: this.#summaryOf(unit),
-      foundIn: note === null ? 'text' : 'note',
-      basis: basis === REFERENCE_BASIS.link ? 'link' : 'wording',
-      cites: `${formatSection(target.title, target.sectionNumber)}${formatPath(path)}`,
-      snippet: excerpt(readText(note === null ? 'text' : 'note', note ?? unit), at),
-      ...(from_path && { subdivision: formatPath(from_path.replace(/~\d+/g, '')) }),
-      ...(number !== null && { note: noteReference({ heading, number, topic }) }),
-    }));
-  }
-
-  sectionReferenceCounts(target: SectionTarget, filter: ReferenceFilter): ReferenceCounts {
-    if (!citesSections(filter.foundIn)) return { total: 0, citingUnits: 0, selfReferences: 0 };
-    const { sql, values } = sectionCondition(target, filter);
-    const from = `FROM refs r CROSS JOIN units u ON u.id = r.unit WHERE ${sql}`;
-    const others = ownUnits(target, 'NOT IN');
-    const own = ownUnits(target, 'IN');
-    const counts = this.#get<{ total: number; units: number }>(
-      `SELECT count(*) AS total, count(DISTINCT r.unit) AS units ${from}${others.sql}`,
-      ...values,
-      ...others.values,
-    );
-    return {
-      total: counts?.total ?? 0,
-      citingUnits: counts?.units ?? 0,
-      selfReferences: own.sql
-        ? this.#count(`SELECT count(*) AS total ${from}${own.sql}`, ...values, ...own.values)
-        : 0,
-    };
-  }
-
-  /** Citations of a section that name none of its subdivisions, without the section's own. */
-  wholeSectionReferenceCount(target: SectionTarget, filter: ReferenceFilter): number {
-    if (!citesSections(filter.foundIn)) return 0;
-    const { sql, values } = sectionCondition({ ...target, path: '' }, filter);
-    const others = ownUnits(target, 'NOT IN');
-    return this.#count(
-      `SELECT count(*) AS total FROM refs r CROSS JOIN units u ON u.id = r.unit WHERE ${sql} AND r.path = ''${others.sql}`,
-      ...values,
-      ...others.values,
-    );
-  }
-
-  /**
-   * Places that name a law, one row for each, in document order. A row is about the first mention
-   * that names a provision, or the first of all when none does.
-   */
-  lawReferences(
-    target: LawReferenceTarget,
-    filter: ReferenceFilter,
-    { limit, offset }: PageRequest,
-  ): readonly ReferenceRow[] {
-    const { sql, values } = lawCondition(target, filter);
-    const readText = this.#textReader();
-    return this.#all<{
-      at: number;
-      heading: string | null;
-      note: number | null;
-      number: number | null;
-      place: number;
-      provision: string | null;
-      topic: string | null;
-      unit: number;
-    }>(
-      `WITH places AS MATERIALIZED (
-         SELECT l.unit, l.place, l.note, l.provision, l.at,
-           min(iif(l.provision IS NULL, ${AFTER_ANY_TEXT}, 0) + l.at)
-         FROM laws l CROSS JOIN units u ON u.id = l.unit WHERE ${sql}
-         GROUP BY l.unit, l.place, l.note
-         ORDER BY l.unit, ${placeOrder('l.place')}, l.note LIMIT ? OFFSET ?)
-       SELECT p.*, n.number, n.topic, n.heading FROM places p LEFT JOIN notes n ON n.id = p.note
-       ORDER BY p.unit, ${placeOrder('p.place')}, p.note`,
-      ...values,
-      limit,
-      offset,
-    ).map(({ at, heading, note, number, place, provision, topic, unit }) => {
-      const foundIn = PLACE_NAMES.get(place) ?? 'text';
-      const summary = this.#summaryOf(unit);
-      return {
-        unit: summary,
-        foundIn,
-        basis: 'link',
-        snippet:
-          foundIn === 'heading' ? summary.heading : excerpt(readText(foundIn, note ?? unit), at),
-        ...(provision && { cites: provision }),
-        ...(number !== null && { note: noteReference({ heading, number, topic }) }),
-      };
-    });
-  }
-
-  lawReferenceCounts(target: LawReferenceTarget, filter: ReferenceFilter): ReferenceCounts {
-    const { sql, values } = lawCondition(target, filter);
-    const counts = this.#get<{ total: number; units: number }>(
-      `SELECT count(*) AS total, count(DISTINCT unit) AS units FROM (
-         SELECT DISTINCT l.unit, l.place, l.note FROM laws l CROSS JOIN units u ON u.id = l.unit WHERE ${sql})`,
-      ...values,
-    );
-    return { total: counts?.total ?? 0, citingUnits: counts?.units ?? 0, selfReferences: 0 };
-  }
-
-  /** Reads texts by place and id, and keeps the last one: rows of one provision come together. */
-  #textReader(): (place: Exclude<ReferencePlace, 'heading'>, id: number) => string {
-    let last = '';
-    let text = '';
-    const queries = {
-      note: 'SELECT text AS words FROM notes WHERE id = ?',
-      source_credit: 'SELECT credit AS words FROM texts WHERE id = ?',
-      text: 'SELECT text AS words FROM texts WHERE id = ?',
-    } satisfies Record<Exclude<ReferencePlace, 'heading'>, string>;
-    return (place, id) => {
-      const wanted = `${place} ${id}`;
-      if (wanted !== last) {
-        text = this.#get<{ words: string | null }>(queries[place], id)?.words ?? '';
-        last = wanted;
-      }
-      return text;
-    };
-  }
 }
 
 const NO_RECORDS: readonly SectionRecord[] = [];
 
-/** Reads a JSON column that this package wrote. */
-function parseJson<Item>(column: string | null | undefined): readonly Item[] {
-  return column ? (JSON.parse(column) as Item[]) : [];
+function toNoteInfo({ characters, grp, heading, id, number, topic }: NoteRow): NoteInfo {
+  return {
+    id,
+    number,
+    characters,
+    ...(topic && { topic }),
+    ...(grp && { group: grp }),
+    ...(heading && { heading }),
+  };
 }
 
 function toCitationUnit(row: UnitRow): CitationUnit {
@@ -847,94 +589,5 @@ function toCitationUnit(row: UnitRow): CitationUnit {
     ...(identifier !== null && { identifier }),
     ...(num !== null && { num }),
     ...(parent !== null && { parent }),
-  };
-}
-
-/** Printed form of a law's key. A few old acts are linked by their date alone. */
-function printedLaw(law: string): string {
-  return /^\d{4}-\d{2}-\d{2}$/.test(law)
-    ? formatLaw(`${law}/`).replace(/, ch\. $/, '')
-    : formatLaw(law);
-}
-
-function topicCondition(topics: readonly string[] | undefined): Condition {
-  if (!topics?.length) return EVERYTHING;
-  return {
-    // One parameter, so that lists of every length share a statement.
-    sql: ' AND lower(n.topic) IN (SELECT value FROM json_each(?))',
-    values: [JSON.stringify(topics.map((topic) => topic.toLowerCase()))],
-  };
-}
-
-/** The FROM and WHERE clauses of a search, which a page of hits and its count share. */
-function searchSource(
-  corpus: SearchCorpus,
-  { match, noteTopics, within }: SearchRequest,
-): Condition {
-  switch (corpus) {
-    case 'text': {
-      const scope = between('rowid', within, unitRange);
-      return {
-        sql: `FROM text_fts WHERE text_fts MATCH ?${scope.sql}`,
-        values: [match, ...scope.values],
-      };
-    }
-    case 'notes': {
-      const scope = between('f.rowid', within, noteRange);
-      const topics = topicCondition(noteTopics);
-      return {
-        sql: `FROM note_fts f${topics.sql && ' CROSS JOIN notes n ON n.id = f.rowid'} WHERE note_fts MATCH ?${scope.sql}${topics.sql}`,
-        values: [match, ...scope.values, ...topics.values],
-      };
-    }
-    case 'names': {
-      const scope = between('n.unit', within, unitRange);
-      return {
-        sql: `FROM name_fts f${scope.sql && ' CROSS JOIN names n ON n.id = f.rowid'} WHERE name_fts MATCH ?${scope.sql}`,
-        values: [match, ...scope.values],
-      };
-    }
-  }
-}
-
-/** Whether citations of sections are stored for a place. Headings and credits only name laws. */
-function citesSections(place: ReferencePlace | undefined): boolean {
-  return place === undefined || place === 'text' || place === 'note';
-}
-
-/** Conditions on `refs r` and `units u`. A subdivision stands for itself and everything below it. */
-function sectionCondition(target: SectionTarget, filter: ReferenceFilter): Condition {
-  const { path, sectionNumber, title } = target;
-  const scope = between('r.unit', filter.within, unitRange);
-  const place =
-    filter.foundIn && ` AND r.note IS ${filter.foundIn === 'text' ? 'NULL' : 'NOT NULL'}`;
-  return {
-    sql: `r.title = ? AND r.num = ?${path && ' AND (r.path = ? OR (r.path > ? AND r.path < ?))'}${place ?? ''}${filter.currentOnly ? ' AND u.status IS NULL' : ''}${scope.sql}`,
-    values: [
-      title,
-      sectionNumber.toLowerCase(),
-      // `0` follows `/`, so the last two bound every path below this one.
-      ...(path ? [path, `${path}/`, `${path}0`] : []),
-      ...scope.values,
-    ],
-  };
-}
-
-function ownUnits({ ownUnits: units }: SectionTarget, operator: 'IN' | 'NOT IN'): Condition {
-  if (units.length === 0) return EVERYTHING;
-  return { sql: ` AND r.unit ${operator} (${units.map(() => '?').join(', ')})`, values: units };
-}
-
-/** Conditions on `laws l` and `units u`. */
-function lawCondition({ law, section }: LawReferenceTarget, filter: ReferenceFilter): Condition {
-  const scope = between('l.unit', filter.within, unitRange);
-  return {
-    sql: `l.law = ?${section === undefined ? '' : ' AND instr(l.sections, ?) > 0'}${filter.foundIn ? ' AND l.place = ?' : ''}${filter.currentOnly ? ' AND u.status IS NULL' : ''}${scope.sql}`,
-    values: [
-      law,
-      ...(section === undefined ? [] : [`,${section.toLowerCase()},`]),
-      ...(filter.foundIn ? [PLACE_CODES[filter.foundIn]] : []),
-      ...scope.values,
-    ],
   };
 }

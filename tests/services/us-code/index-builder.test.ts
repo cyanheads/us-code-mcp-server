@@ -25,6 +25,7 @@ import {
   RELEASE,
   section,
 } from '../../helpers/uslm-index.js';
+import { note, writeSection } from '../../helpers/written-sections.js';
 import { type EndRecord, type PackedFile, STORED, zip } from '../../helpers/zip.js';
 
 const directory = temporaryDirectory();
@@ -228,6 +229,22 @@ describe('an index of the cut titles', () => {
     }
   });
 
+  it.each([': ', ' - ', '. ', ' '])('are read with their headings behind %j', (joint) => {
+    const cited = rows('SELECT id, citation, heading FROM units WHERE citation IS NOT NULL') as [
+      number,
+      string,
+      string,
+    ][];
+    for (const [id, citation, heading] of cited) {
+      const text = `${citation.replace(/\.$/, '')}${joint}${heading}`;
+      const { results } = resolveCitations([text], code.index, 25);
+      const found = results.flatMap(({ outcome, units }) =>
+        units.map(({ unit }) => [outcome, unit.id]),
+      );
+      expect([text, found]).toEqual([text, [['found', id]]]);
+    }
+  });
+
   it('counts the sections, rules, and plans inside a unit, placeholders with them', () => {
     const counts = new Map(rows('SELECT key, section_count FROM units') as [string, number][]);
     expect(counts.get('/us/usc/t26')).toBe(6);
@@ -259,6 +276,42 @@ describe('an index of the cut titles', () => {
       const numbers = column('SELECT number FROM notes WHERE unit = ? ORDER BY id', Number(unit));
       expect(numbers).toEqual(numbers.map((_, index) => index + 1));
     }
+  });
+
+  it('lists the topics of the notes, the most frequent first and equal ones by name', () => {
+    const [[topics] = []] = rows("SELECT value FROM meta WHERE key = 'note_topics'");
+    expect(JSON.parse(String(topics))).toEqual([
+      'miscellaneous',
+      'removalDescription',
+      'codification',
+      'effectiveDate',
+      'shortTitleOfAmendment',
+      'referencesInText',
+      'amendments',
+      'effectiveDateOfAmendment',
+      'priorProvisions',
+      'enacting',
+      'executiveOrder',
+      'historicalAndRevision',
+      'separability',
+    ]);
+  });
+
+  it('lists no topic when the notes have none', async () => {
+    const { index, path } = await buildFrom(
+      directory,
+      packTitles([
+        {
+          content: section('10', '1', 'One.', {
+            rest: '<notes><note><p>Plain.</p></note></notes>',
+          }),
+        },
+      ]),
+    );
+    expect(rowsOf(path, 'SELECT count(*), count(topic) FROM notes')).toEqual([[1, 0]]);
+    expect(rowsOf(path, "SELECT value FROM meta WHERE key = 'note_topics'")).toEqual([['[]']]);
+    expect(index.noteTopics).toEqual([]);
+    index.close();
   });
 
   it('writes a row of text for each section, rule, and plan, and for units with words of their own', () => {
@@ -301,7 +354,16 @@ describe('an index of the cut titles', () => {
     const reversed = await buildFrom(directory, packFixtures().reverse());
     reversed.index.close();
     expect(reversed.result).toEqual(code.result);
-    for (const table of ['units', 'texts', 'notes', 'refs', 'laws', 'names', 'section_numbers']) {
+    for (const table of [
+      'units',
+      'texts',
+      'notes',
+      'refs',
+      'ref_ranges',
+      'laws',
+      'names',
+      'section_numbers',
+    ]) {
       const sql = `SELECT * FROM ${table} ORDER BY rowid`;
       expect(rowsOf(reversed.path, sql)).toEqual(rows(sql));
     }
@@ -362,6 +424,48 @@ describe('the laws of a unit', () => {
     );
   });
 
+  it('are the Revised Statutes wherever the words name a section or a title of them', async () => {
+    const written = await buildFrom(
+      directory,
+      packTitles([
+        {
+          number: '43',
+          content: [
+            writeSection({
+              title: '43',
+              number: '932',
+              status: 'repealed',
+              heading: 'Repealed. R.S. § 2477',
+              notes: [
+                note('codification', 'Section, R.S. § 2477, and R.S. § 2477 again, and R.S. 2478.'),
+              ],
+            }),
+            writeSection({
+              title: '43',
+              number: '933',
+              heading: 'Saving clause of R.S. § 5595',
+              words:
+                'Sections 1977 to 1980 of the Revised Statutes and title 62 of the Revised Statutes.',
+            }),
+          ].join(''),
+        },
+      ]),
+    );
+    const rows = rowsOf(
+      written.path,
+      `SELECT u.num, l.place, l.note, l.provision, l.sections, l.at FROM laws l JOIN units u ON u.id = l.unit
+       WHERE l.law = 'rs' ORDER BY l.unit, l.place, l.at`,
+    );
+    written.index.close();
+    expect(rows).toEqual([
+      ['932', 2, 1, '§ 2477', ',2477,', 9],
+      ['932', 2, 1, 'R.S. 2478', ',2478,', 49],
+      ['932', 3, null, '§ 2477', ',2477,', 10],
+      ['933', 0, null, 'Sections 1977 to 1980', ',1977,1978,1979,1980,', 0],
+      ['933', 0, null, 'title 62', null, 50],
+    ]);
+  });
+
   it('are keyed by date and chapter when they are acts', () => {
     expect(lawsOf('/us/usc/t50/s858', 1)).toEqual([
       ['1956-08-01/849', '\u{a7} 10', ',10,'],
@@ -395,6 +499,37 @@ describe('the laws of a unit', () => {
       ['Interstate Agreement on Detainers Act', '91-538', '/us/usc/t18a/pl/91/538/s1', null],
       ['Federal Food, Drug, and Cosmetic Act', '1938-06-25/675', '/us/usc/t21/s301', null],
     ]);
+  });
+});
+
+describe('the law of a name in a note', () => {
+  it('is the act of the source credit when the note speaks of it, for a title as well', async () => {
+    const credit =
+      '<sourceCredit>(<ref href="/us/act/1890-07-02/ch647/s1">July 2, 1890, ch. 647, § 1</ref>, <ref href="/us/stat/26/209">26 Stat. 209</ref>; <ref href="/us/pl/93/528/s3">Pub. L. 93–528, § 3</ref>.)</sourceCredit>';
+    const notes =
+      '<notes><note topic="shortTitle"><heading>Short Title</heading><p>Pub. L. 94–435, title III, § 305(a), Sept. 30, 1976, 90 Stat. 1397, added immediately following the enacting clause of act July 2, 1890, the following: “That this Act may be cited as the ‘Sherman Act’.”</p><p>Pub. L. 107–273, § 14101, provided that: “This title may be cited as the ‘Antitrust Technical Corrections Act of 2002’.”</p></note></notes>';
+    const { index, path } = await buildFrom(
+      directory,
+      packTitles([
+        {
+          number: '15',
+          content: section('15', '1', 'Every contract is illegal.', { rest: credit + notes }),
+        },
+        { number: '26', content: credit + notes },
+      ]),
+    );
+    index.close();
+    expect(
+      rowsOf(
+        path,
+        'SELECT u.kind, m.name, m.law FROM names m JOIN units u ON u.id = m.unit ORDER BY m.id',
+      ),
+    ).toEqual(
+      ['section', 'title'].flatMap((kind) => [
+        [kind, 'Sherman Act', '1890-07-02/647'],
+        [kind, 'Antitrust Technical Corrections Act of 2002', '107-273'],
+      ]),
+    );
   });
 });
 
@@ -524,6 +659,110 @@ describe('references read from the wording', () => {
       '10/s1 -> 10:5 wording',
       '10/s1 -> 10:78\u{2013}1 wording',
     ]);
+  });
+
+  describe('of a range', () => {
+    const placeholder = (identifier: string) =>
+      `<section status="repealed" identifier="${identifier}"><num value="x">[\u{a7}\u{a7} x.</num><heading> Repealed]</heading></section>`;
+
+    /** Citing unit with its subdivision, and the range, in document order. */
+    async function rangesIn(titles: Parameters<typeof packTitles>[0]): Promise<string[]> {
+      const { index, path } = await buildFrom(directory, packTitles(titles));
+      index.close();
+      return rowsOf(
+        path,
+        `SELECT replace(u.key, '/us/usc/t', ''), coalesce(r.from_path, ''), r.note IS NOT NULL, r.title, r.first, r.last
+         FROM ref_ranges r JOIN units u ON u.id = r.unit ORDER BY r.unit, r.note, r.at`,
+      ).map(
+        ([unit, from, inNote, title, first, last]) =>
+          `${unit}${from && `(${from})`}${inNote ? ' note' : ''} -> ${title}:${first}..${last}`,
+      );
+    }
+    /** Sections 3 to 9 and 45A to 45D of title 10, after one that cites them. */
+    const citing = (words: string, rest = '') => [
+      {
+        content:
+          section('10', '1', words, { rest }) +
+          ['3', '4', '5', '9', '45A', '45B', '45D']
+            .map((number) => section('10', number, 'Words.'))
+            .join(''),
+      },
+    ];
+
+    it('are kept with their ends, in words, with a dash, and in the spelling of the Code', async () => {
+      const titles = citing(
+        'Sections 3 to 5, sections 5\u{2013}9, and sections 45a\u{2013}45d apply, as sections 45a through 45b do.',
+      );
+      expect(await rangesIn(titles)).toEqual([
+        '10/s1 -> 10:3..5',
+        '10/s1 -> 10:5..9',
+        '10/s1 -> 10:45A..45D',
+        '10/s1 -> 10:45A..45B',
+      ]);
+      expect((await referencesIn(titles)).map((row) => row.slice(9))).toEqual([
+        '10:3 wording',
+        '10:5 wording',
+        '10:5 wording',
+        '10:9 wording',
+        '10:45a wording',
+        '10:45d wording',
+        '10:45a wording',
+        '10:45b wording',
+      ]);
+    });
+
+    it('keep the far end that OLRC did not link, and the subdivision and note they stand in', async () => {
+      const titles = [
+        ...citing(
+          '<ref href="/us/usc/t10/s3">10 U.S.C. 3</ref> to 9 apply.',
+          note(
+            'miscellaneous',
+            'See <ref href="/us/usc/t10/s3\u{2013}5">10 U.S.C. 3\u{2013}5</ref>.',
+          ),
+        ),
+        {
+          number: '11',
+          content: `<section identifier="/us/usc/t11/s1"><num value="1">\u{a7} 1.</num><heading> One</heading><subsection identifier="/us/usc/t11/s1/a"><num>(a)</num><content> As in sections 3 to 5 of title 10.</content></subsection></section>`,
+        },
+      ];
+      expect(await rangesIn(titles)).toEqual([
+        '10/s1 -> 10:3..9',
+        '10/s1 note -> 10:3..5',
+        '11/s1(a) -> 10:3..5',
+      ]);
+      expect((await referencesIn(titles)).slice(0, 4)).toEqual([
+        '10/s1 -> 10:3 link',
+        '10/s1 -> 10:9 wording',
+        '10/s1 note -> 10:3 link',
+        '10/s1 note -> 10:5 link',
+      ]);
+    });
+
+    it('are dropped when the title has no such end, and kept when a placeholder has it', async () => {
+      const [title] = citing(
+        'Sections 3 to 8, sections 4 to 9, sections 2 to 5, and sections 25 to 41 apply.',
+      );
+      const content = `${title?.content}${placeholder('/us/usc/t10/s20...30')}${placeholder('/us/usc/t10/s40 /us/usc/t10/s41')}`;
+      expect(await rangesIn([{ content }])).toEqual(['10/s1 -> 10:4..9', '10/s1 -> 10:25..41']);
+    });
+
+    it('of subdivisions are kept with the section', async () => {
+      const titles = citing(
+        'Section 3(b)(1) to (9) applies, and so does section 7(a) to (c), and section 45a(a)\u{2013}(c).',
+      );
+      expect(await rangesIn(titles)).toEqual([
+        '10/s1 -> 10:3(b)(1)..(b)(9)',
+        '10/s1 -> 10:45A(a)..(c)',
+      ]);
+    });
+
+    it('are left out of revision notes, which cite superseded editions', async () => {
+      expect(
+        await rangesIn(
+          citing('Words.', note('historicalAndRevision', 'Based on 10 U.S.C. 3 to 9.')),
+        ),
+      ).toEqual([]);
+    });
   });
 
   it('ignore the case of a number', async () => {

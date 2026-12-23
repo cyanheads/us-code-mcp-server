@@ -7,7 +7,12 @@
 import { open } from 'node:fs/promises';
 import { logger, requestContextService } from '@cyanheads/mcp-ts-core/utils';
 import type { RunBuild } from './build-in-worker.js';
-import type { IndexDirectory, IndexPointer, IndexProgress } from './index-directory.js';
+import type {
+  DamagedPointer,
+  IndexDirectory,
+  IndexPointer,
+  IndexProgress,
+} from './index-directory.js';
 import { IndexProblem, toIndexProblem } from './index-problem.js';
 import { fetchDownloadPage, type PublishedRelease, parseDownloadPage } from './release-point.js';
 import type { BuildResult } from './types.js';
@@ -22,6 +27,11 @@ const ESTIMATE_AFTER_MS = 10_000;
  * that the release itself is at fault, and 109 MB on every attempt would not mend it.
  */
 const REJECTIONS_BEFORE_REST = 2;
+/**
+ * After this many repairs in a row the disk is at fault, and a build more often than once a day
+ * would not mend it.
+ */
+const REPAIRS_BEFORE_REST = 2;
 const REST_MS = 24 * 60 * 60_000;
 
 const LEAST_SECTIONS = 55_000;
@@ -32,6 +42,8 @@ const LEAST_OF_CURRENT = 0.9;
 interface IndexUpdate {
   /** The published index, when there is one that can be opened. */
   readonly current: IndexPointer | undefined;
+  /** The index that the new one replaces because it is damaged. */
+  readonly damaged?: DamagedPointer | undefined;
   readonly directory: IndexDirectory;
   readonly fetch: typeof globalThis.fetch;
   readonly onProgress: (progress: IndexProgress) => void;
@@ -111,6 +123,24 @@ function checkOpens(path: string): void {
   }
 }
 
+/** Whether a time is less than a day ago. One in the future is a clock set back. */
+function isWithinRest(at: string): boolean {
+  const age = Date.now() - Date.parse(at);
+  return age >= 0 && age < REST_MS;
+}
+
+/** Why a damaged index is not built again now. Nothing when it may be. */
+export function repairProblem({ builtAt, repairs = 0 }: IndexPointer): IndexProblem | undefined {
+  return repairs >= REPAIRS_BEFORE_REST && isWithinRest(builtAt)
+    ? new IndexProblem('damaged_again')
+    : undefined;
+}
+
+/** The number of the repair that replaces a file. */
+function countRepair({ builtAt, damagedAt, repairs = 0 }: DamagedPointer): number {
+  return Date.parse(damagedAt) - Date.parse(builtAt) < REST_MS ? repairs + 1 : 1;
+}
+
 /**
  * Refuses a release point that failed its checks twice within the last day.
  *
@@ -121,8 +151,7 @@ function checkRejection(releasePoint: string, directory: IndexDirectory): void {
   if (rejection?.releasePoint !== releasePoint || rejection.failures < REJECTIONS_BEFORE_REST) {
     return;
   }
-  const age = Date.now() - Date.parse(rejection.at);
-  if (age < 0 || age >= REST_MS) return;
+  if (!isWithinRest(rejection.at)) return;
   throw new IndexProblem(
     'checks_failed',
     `Release point ${releasePoint} failed its checks ${rejection.failures} times. It is tried again a day after the last time.`,
@@ -147,7 +176,7 @@ async function buildAndPublish(
   release: PublishedRelease,
   pageLastModified: string | undefined,
   zipPath: string,
-  { current, directory, onProgress, runBuild }: IndexUpdate,
+  { current, damaged, directory, onProgress, runBuild }: IndexUpdate,
   signal: AbortSignal,
 ): Promise<string | undefined> {
   const { currentThrough, releasePoint, titles } = release;
@@ -177,6 +206,7 @@ async function buildAndPublish(
       pageLastModified,
       sections: result.sections,
       linkedRefs: result.linkedReferences,
+      ...(damaged && { repairs: countRepair(damaged) }),
     });
   } catch (error) {
     directory.removeBuild();
@@ -192,7 +222,8 @@ async function buildAndPublish(
 }
 
 /**
- * Checks for a newer release point and publishes its index. Only for the holder of the build lock.
+ * Checks for a newer release point and publishes its index, or that of any release point when there
+ * is no index or a damaged one. Only for the holder of the build lock.
  *
  * @returns The index file that was replaced, which other processes may still be reading.
  * @throws {Error} an `IndexProblem` or an error of the filesystem. The published index is as it
@@ -203,8 +234,11 @@ export async function updateIndex(
   update: IndexUpdate,
   signal: AbortSignal,
 ): Promise<string | undefined> {
-  const { current, directory, fetch, onProgress, userAgent } = update;
+  const { current, damaged, directory, fetch, onProgress, userAgent } = update;
   const context = requestContextService.createRequestContext({ operation: 'UpdateIndex' });
+
+  const refusal = damaged && repairProblem(damaged);
+  if (refusal) throw refusal;
 
   const page = await fetchDownloadPage({
     fetch,

@@ -5,119 +5,57 @@
  */
 
 import { validationError } from '@cyanheads/mcp-ts-core/errors';
-import { composeText } from './compose-text.js';
+import {
+  type Clause,
+  type Group,
+  type Item,
+  identify,
+  isGroup,
+  isQuotedPhrase,
+  parseQuery,
+  printQuery,
+  simplify,
+  type Term,
+  termsOf,
+  unique,
+} from './query-syntax.js';
 import type { WordList } from './word-list.js';
 
 /** A query ready for `MATCH`. */
 export interface SearchQuery {
   /** The query as it was read, in the syntax callers write. Reading it again gives the same query. */
   readonly effectiveQuery: string;
+  /** Whether a phrase must appear because the caller put it in quotation marks. */
+  readonly hasQuotedPhrase: boolean;
   /** FTS5 expression, parenthesized so that a column filter can go in front of it. */
   readonly match: string;
-  /** Terms that must all appear, where alternatives joined with OR count as one. */
+  /**
+   * Expression to rank and mark the hits by, with each term once. Set when `match` has more than
+   * {@link MAX_TERMS} terms or {@link MAX_WORDS} words, repeats included.
+   */
+  readonly ranking?: string;
+  /**
+   * Most terms that must appear together, in the whole query or in one of its groups. Alternatives
+   * joined with OR count as one.
+   */
   readonly requiredCount: number;
 }
 
-interface Term {
-  readonly isPrefix: boolean;
-  /** Tokens joined by single spaces. More than one makes a phrase. */
-  readonly words: string;
-}
-
-type Piece = { readonly kind: 'exclude' | 'term'; readonly term: Term } | { readonly kind: 'or' };
-
-/** What the `unicode61` tokenizer indexes, with the marks it folds into the letter before them. */
-const TOKEN = /[\p{L}\p{N}\p{Co}][\p{L}\p{N}\p{Co}\p{M}]*/gu;
-const DOUBLE_QUOTES = /[\u{ab}\u{bb}\u{201c}-\u{201f}\u{2033}\u{ff02}]/gu;
-const DASHES = /[\u{2010}-\u{2015}\u{2212}]/gu;
-/** A long dash before a word is punctuation from a sentence, not a minus sign. */
-const LEADING_LONG_DASH = /(?<!\S)[\u{2014}\u{2015}]+/gu;
-
-/** Read as operators in upper case, unless quoted. */
-const OPERATORS: ReadonlySet<string> = new Set(['AND', 'NOT', 'OR']);
-
-/** A quoted phrase or a run without spaces, with an exclusion mark before it. A phrase can have its star inside. */
-const PIECE = /(-?)(?:"([^"]*)"(\*?)|([^\s"]+)|")/gu;
-
-/**
- * Most different terms in a query, and most of them with a `*`. FTS5 weighs every hit against every
- * term, so these and the words below bound what one search costs.
- */
-const MAX_TERMS = 50;
+/** Most different terms in a query. */
+export const MAX_TERMS = 50;
+/** Most different terms with a `*`. */
 const MAX_PREFIXES = 10;
-/** Most words in all terms together. A prefix counts as the words it is written out as. */
+/** Most words in all those terms together. A prefix counts as the words it is written out as. */
 const MAX_WORDS = 100;
+/** Most words with all repeats. */
+const MAX_REPEATED_WORDS = 1_000;
+/**
+ * Deepest groups in a query with more than {@link MAX_TERMS} terms, repeats included. With so many,
+ * each level can take six of the 100 symbols that the parser of FTS5 holds.
+ */
+const MAX_REPEATED_DEPTH = 12;
 /** Fewest characters in front of a `*`. Shorter ones match most of the Code. */
 const MIN_PREFIX_LENGTH = 3;
-
-function toTerm(text: string, isPrefix: boolean): Term | undefined {
-  const words = text.match(TOKEN)?.join(' ');
-  return words === undefined ? undefined : { words, isPrefix };
-}
-
-function readPieces(query: string): Piece[] {
-  const text = composeText(query)
-    .replace(DOUBLE_QUOTES, '"')
-    .replace(LEADING_LONG_DASH, ' ')
-    .replace(DASHES, '-');
-  const pieces: Piece[] = [];
-  let isNegated = false;
-  // A quotation mark without a partner is left out, so its words stay separate terms.
-  const lastQuote = (text.match(/"/g)?.length ?? 0) % 2 === 1 ? text.lastIndexOf('"') : -1;
-  const balanced =
-    lastQuote < 0 ? text : `${text.slice(0, lastQuote)} ${text.slice(lastQuote + 1)}`;
-  for (const [, minus, phrase, phraseStar, word] of balanced.matchAll(PIECE)) {
-    // Terms are joined with AND anyway, so an upper-case AND adds nothing.
-    if (word === 'AND' && !minus) continue;
-    if (word === 'OR' && !minus) {
-      pieces.push({ kind: 'or' });
-      continue;
-    }
-    if (word === 'NOT' && !minus) {
-      isNegated = true;
-      continue;
-    }
-    const term =
-      phrase === undefined
-        ? toTerm(word ?? '', word?.endsWith('*') ?? false)
-        : toTerm(phrase, phraseStar === '*' || phrase.trimEnd().endsWith('*'));
-    if (!term) continue;
-    pieces.push({ kind: minus || isNegated ? 'exclude' : 'term', term });
-    isNegated = false;
-  }
-  return pieces;
-}
-
-function sameTerm(term: Term): string {
-  return `${term.words.toLowerCase()}${term.isPrefix ? '*' : ''}`;
-}
-
-function unique(terms: readonly Term[]): Term[] {
-  return [...new Map(terms.map((term) => [sameTerm(term), term])).values()];
-}
-
-/** Terms that must appear, each a list of alternatives, and terms that must not. */
-function group(pieces: readonly Piece[]): {
-  readonly excluded: Term[];
-  readonly required: Term[][];
-} {
-  const excluded: Term[] = [];
-  const required: Term[][] = [];
-  let followsTerm = false;
-  let joinsPrevious = false;
-  for (const piece of pieces) {
-    if (piece.kind === 'or') {
-      joinsPrevious = followsTerm;
-      continue;
-    }
-    if (piece.kind === 'exclude') excluded.push(piece.term);
-    else if (joinsPrevious) required.at(-1)?.push(piece.term);
-    else required.push([piece.term]);
-    followsTerm = piece.kind === 'term';
-    joinsPrevious = false;
-  }
-  return { excluded: unique(excluded), required: required.map(unique) };
-}
 
 /** The part of a phrase in front of its last word, and that word. */
 function splitLast(words: string): readonly [lead: string, last: string] {
@@ -143,13 +81,7 @@ function toFts({ isPrefix, words }: Term, expanded: readonly string[]): string {
   return expanded.length === 0 ? `("${words}" NOT "${words}")` : `(${expanded.join(' OR ')})`;
 }
 
-/** A phrase and a quoted operator need their quotation marks to be read the same way again. */
-function toText({ isPrefix, words }: Term): string {
-  const isQuoted = words.includes(' ') || OPERATORS.has(words);
-  return `${isQuoted ? `"${words}"` : words}${isPrefix ? '*' : ''}`;
-}
-
-/** Why a query cannot run as it is, in words for the caller. */
+/** Why a query with these different terms cannot run as it is, in words for the caller. */
 function findProblem(terms: readonly Term[], hasRequired: boolean): string | undefined {
   if (!hasRequired) {
     return terms.length > 0
@@ -176,47 +108,96 @@ function findProblem(terms: readonly Term[], hasRequired: boolean): string | und
   return;
 }
 
+/** How many groups stand inside each other in a thing, itself included. */
+function depthOf(item: Item): number {
+  if (!isGroup(item)) return 0;
+  return 1 + depthOfAll([...item.required.flat(), ...item.excluded]);
+}
+const depthOfAll = (items: readonly Item[]): number => Math.max(0, ...items.map(depthOf));
+
 /**
- * Translates a query. Terms are joined with AND, written or not. An upper-case `OR` joins the two
- * terms right beside it, a leading minus or an upper-case `NOT` excludes a term from the whole query,
- * quotation marks make a phrase, and a closing `*` a prefix. A hyphenated word is a phrase:
- * `1395w-4` becomes `"1395w 4"`.
+ * Writes a query for FTS5, whose parser holds 100 open symbols and no more. The deepest group stands
+ * first wherever the order is free, and no parenthesis is written that precedence makes needless,
+ * so each group in a group takes three of them.
+ */
+function writeMatch(query: Group, writeTerm: (term: Term) => string): string {
+  const writeItem = (item: Item): string => (isGroup(item) ? writeGroup(item) : writeTerm(item));
+  const anyOf = (items: Clause): string =>
+    items
+      .toSorted((a, b) => depthOf(b) - depthOf(a))
+      .map(writeItem)
+      .join(' OR ');
+  // NOT binds tighter than AND, and AND tighter than OR.
+  const writeGroup = ({ excluded, required }: Group): string => {
+    const all = required
+      .toSorted((a, b) => depthOfAll(b) - depthOfAll(a))
+      .map((clause) => (clause.length > 1 ? `(${anyOf(clause)})` : anyOf(clause)))
+      .join(' AND ');
+    return excluded.length > 0 ? `(${all}) NOT (${anyOf(excluded)})` : `(${all})`;
+  };
+  return query.excluded.length > 0 ? `(${writeGroup(query)})` : writeGroup(query);
+}
+
+/** Terms that must appear, those that a group only excludes left out. */
+const wantedTerms = ({ required }: Group): Term[] =>
+  required.flat().flatMap((item) => (isGroup(item) ? wantedTerms(item) : [item]));
+
+const mostTogether = ({ required }: Group): number =>
+  Math.max(required.length, ...required.flat().filter(isGroup).map(mostTogether));
+
+/**
+ * Makes the expression for a simplified query.
  *
  * @param words the words of the index the query will run on.
  * @throws {McpError} `invalid_query` when nothing is left to look for, a prefix is too short, or there
  *   are too many terms or words, those that prefixes stand for included.
  */
-export function translateQuery(query: string, words: WordList): SearchQuery {
-  const { excluded, required } = group(readPieces(query));
-  const terms = unique([...required.flat(), ...excluded]);
+export function compileQuery(query: Group, words: WordList): SearchQuery {
+  const written = termsOf(query);
+  const terms = unique(written);
   const refuse = (problem: string) => validationError(problem, { reason: 'invalid_query' });
-  const problem = findProblem(terms, required.length > 0);
+  const problem = findProblem(terms, query.required.length > 0);
   if (problem !== undefined) throw refuse(problem);
 
-  const expanded = new Map(terms.map((term) => [sameTerm(term), expand(term, words)]));
-  const expandedOf = (term: Term) => expanded.get(sameTerm(term)) ?? [];
-  const wordCount = terms.reduce(
-    (total, term) => total + countWords(term) * expandedOf(term).length,
-    0,
-  );
+  const expanded = new Map(terms.map((term) => [identify(term), expand(term, words)]));
+  const expandedOf = (term: Term) => expanded.get(identify(term)) ?? [];
+  const countExpanded = (some: readonly Term[]): number =>
+    some.reduce((total, term) => total + countWords(term) * expandedOf(term).length, 0);
+  const wordCount = countExpanded(terms);
   if (wordCount > MAX_WORDS) {
     throw refuse(
       `The query has ${wordCount} words with those that its prefixes stand for, and one search takes at most ${MAX_WORDS}. Give more letters before the *.`,
     );
   }
+  const repeatedCount = countExpanded(written);
+  if (repeatedCount > MAX_REPEATED_WORDS) {
+    throw refuse(
+      `The query has ${repeatedCount} words with those it repeats, and one search takes at most ${MAX_REPEATED_WORDS}.`,
+    );
+  }
+  const depth = depthOf(query) - 1;
+  if (written.length > MAX_TERMS && depth > MAX_REPEATED_DEPTH) {
+    throw refuse(
+      `The query has ${written.length} terms in groups ${depth} deep. One search takes at most ${MAX_TERMS} terms there, or groups at most ${MAX_REPEATED_DEPTH} deep.`,
+    );
+  }
+  const writeTerm = (term: Term): string => toFts(term, expandedOf(term));
+  const wanted = wantedTerms(query);
+  const isLong = written.length > MAX_TERMS || repeatedCount > MAX_WORDS;
+  return {
+    effectiveQuery: printQuery(query),
+    hasQuotedPhrase: wanted.some(isQuotedPhrase),
+    match: writeMatch(query, writeTerm),
+    ...(isLong && { ranking: `(${unique(wanted).map(writeTerm).join(' OR ')})` }),
+    requiredCount: mostTogether(query),
+  };
+}
 
-  const distinct = [
-    ...new Map(required.map((terms) => [terms.map(sameTerm).join('|'), terms])).values(),
-  ];
-  const anyOf = (alternatives: readonly Term[]): string =>
-    alternatives.map((term) => toFts(term, expandedOf(term))).join(' OR ');
-  const wanted = distinct
-    .map((terms) => (terms.length > 1 ? `(${anyOf(terms)})` : anyOf(terms)))
-    .join(' AND ');
-  const match = excluded.length > 0 ? `((${wanted}) NOT (${anyOf(excluded)}))` : `(${wanted})`;
-  const effectiveQuery = [
-    ...distinct.map((terms) => terms.map(toText).join(' OR ')),
-    ...excluded.map((term) => `-${toText(term)}`),
-  ].join(' ');
-  return { effectiveQuery, match, requiredCount: distinct.length };
+/**
+ * Reads a query and makes its expression.
+ *
+ * @throws {McpError} as {@link compileQuery} does.
+ */
+export function translateQuery(query: string, words: WordList): SearchQuery {
+  return compileQuery(simplify(parseQuery(query).query), words);
 }

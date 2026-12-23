@@ -4,6 +4,8 @@
  * @module services/us-code/search-snippet
  */
 
+import { TOKEN } from './query-syntax.js';
+
 /** What `highlight()` puts around a match: noncharacters, which no text holds. */
 export const HIT_START = '\u{fdd0}';
 export const HIT_END = '\u{fdd1}';
@@ -16,7 +18,6 @@ const REACH = 600;
 const ELLIPSIS = '\u{2026}';
 
 const HIT = /\u{fdd0}([^\u{fdd1}]*)\u{fdd1}/gu;
-const WORD = /[\p{L}\p{N}\p{Co}][\p{L}\p{N}\p{Co}\p{M}]*/gu;
 /** Opens the word after it: `(b)`, `\u{a7} 7`, or the mark of a match. */
 const OPENING = '([\u{201c}\u{2018}\u{a7}$\u{fdd0}';
 /** `title. ` ends a sentence. `Stat. ` and `L. ` do not. */
@@ -29,7 +30,7 @@ interface Range {
 
 /** Ranges of the words in a part of a text. A word cut at an end of the part is left out. */
 function wordsIn(text: string, from: number, to: number): Range[] {
-  const words = [...text.slice(from, to).matchAll(WORD)].map(({ 0: word, index }) => ({
+  const words = [...text.slice(from, to).matchAll(TOKEN)].map(({ 0: word, index }) => ({
     start: from + index,
     end: from + index + word.length,
   }));
@@ -38,37 +39,65 @@ function wordsIn(text: string, from: number, to: number): Range[] {
   return words;
 }
 
-/** The first place where the most different words were found together. */
-function densest(text: string): Range | undefined {
-  const hits = [...text.matchAll(HIT)].map(({ 0: whole, 1: word = '', index }) => ({
-    start: index,
-    end: index + whole.length,
-    word: word.toLowerCase(),
-  }));
+/** What a match is worth to a reader. */
+export interface WordWeight {
+  /** The same for all forms of a word, which count once. */
+  readonly stem: string;
+  /** Zero or more. */
+  readonly weight: number;
+}
+
+/** Weighs the words of one match, which are several for a phrase. */
+export type Weigher = (match: string) => WordWeight;
+
+/** Weights are added up in whole millionths, so that equal stretches of text come out equal. */
+const UNITS = 1_000_000;
+
+/** The first place where the matches found together weigh the most. */
+function heaviest(text: string, weigh: Weigher): Range | undefined {
+  const hits = [...text.matchAll(HIT)].map(({ 0: whole, 1: match = '', index }) => {
+    const { stem, weight } = weigh(match);
+    return { start: index, end: index + whole.length, stem, weight: Math.round(weight * UNITS) };
+  });
   const inside = new Map<string, number>();
   let best = 0;
   let most = 0;
+  let held = 0;
   let next = 0;
-  for (const [position, { start, word }] of hits.entries()) {
+  for (const [position, { start, stem, weight }] of hits.entries()) {
     for (let hit = hits[next]; hit; hit = hits[next]) {
       if (next > position && hit.end - start > SPAN) break;
-      inside.set(hit.word, (inside.get(hit.word) ?? 0) + 1);
+      const before = inside.get(hit.stem) ?? 0;
+      if (before === 0) held += hit.weight;
+      inside.set(hit.stem, before + 1);
       next++;
     }
-    if (inside.size > most) {
-      most = inside.size;
+    if (held > most) {
+      most = held;
       best = position;
     }
-    const left = (inside.get(word) ?? 0) - 1;
-    if (left > 0) inside.set(word, left);
-    else inside.delete(word);
+    const left = (inside.get(stem) ?? 0) - 1;
+    if (left > 0) inside.set(stem, left);
+    else {
+      inside.delete(stem);
+      held -= weight;
+    }
   }
   const first = hits[best];
   if (!first) return;
   // Repeats behind the last of the different words would only take room from the words around.
   const seen = new Set<string>();
-  const last = hits.slice(best).find(({ word }) => seen.add(word).size === most);
-  return { start: first.start, end: last?.end ?? first.end };
+  let shown = 0;
+  let last = first;
+  for (let at = best; shown < most; at++) {
+    const hit = hits[at];
+    if (!hit) break;
+    if (seen.has(hit.stem)) continue;
+    seen.add(hit.stem);
+    shown += hit.weight;
+    last = hit;
+  }
+  return { start: first.start, end: last.end };
 }
 
 function startsSentence(text: string, { start }: Range): boolean {
@@ -85,13 +114,13 @@ function countLead(text: string, before: readonly Range[], after: number, spare:
 }
 
 /**
- * Up to 32 words of a text around the place where the most different words were found, unchanged but
- * for `\u{ab}\u{bb}` around matches and `\u{2026}` where it was cut.
+ * Up to 32 words of a text around the place where the matches weigh the most, unchanged but for
+ * `\u{ab}\u{bb}` around matches and `\u{2026}` where it was cut.
  *
  * @param text marked with {@link HIT_START} and {@link HIT_END}.
  */
-export function chooseSnippet(text: string): string {
-  const hits = densest(text) ?? { start: 0, end: 0 };
+export function chooseSnippet(text: string, weigh: Weigher): string {
+  const hits = heaviest(text, weigh) ?? { start: 0, end: 0 };
   const found = wordsIn(text, hits.start, hits.end).slice(0, MAX_WORDS);
   const spare = MAX_WORDS - found.length;
   const isCut = spare === 0;

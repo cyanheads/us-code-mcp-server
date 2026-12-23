@@ -17,13 +17,13 @@ import type { CitationReading } from './parsed-citation.js';
 import { Scanner } from './scanner.js';
 import { SECTION_NUMBER_SOURCE } from './section-number.js';
 
-/** `5 U.S.C. App.`, which can stand before a plan, or after it in parentheses. */
+/** `5 U.S.C. App.`, which can stand before a plan, or after it behind a comma or in parentheses. */
 const TITLE_5_APPENDIX = `5 ?${CODE},? ?${APPENDIX}`;
 const PLAN = new RegExp(
   String.raw`(?:${TITLE_5_APPENDIX},? ?)?reorg(?:anization|\.)? ?plan (?:no\.? ?)?(${SMALL_NUMBER}) of (\d{4})(?!\d)`,
   'iuy',
 );
-const IN_APPENDIX = new RegExp(String.raw` \(${TITLE_5_APPENDIX}\)`, 'iuy');
+const IN_APPENDIX = new RegExp(String.raw` \(${TITLE_5_APPENDIX}\)|, ?${TITLE_5_APPENDIX}$`, 'iuy');
 const SECTION = new RegExp(`,? ?${MARK} ?(${SECTION_NUMBER_SOURCE})`, 'iuy');
 const OF = / of (?:the )?/iuy;
 

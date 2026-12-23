@@ -91,7 +91,7 @@ export interface FootnoteInfo {
 export interface CreditEntryInfo {
   /** `YYYY-MM-DD` */
   readonly date?: string;
-  /** `Pub. L. 111–203`, `June 6, 1934, ch. 404` */
+  /** `Pub. L. 111–203`, `June 6, 1934, ch. 404`, `R.S.` */
   readonly law?: string;
   readonly provision?: string;
   readonly statutesAtLarge: readonly { readonly citation: string; readonly url?: string }[];
@@ -132,6 +132,13 @@ export interface NoteInfo {
   readonly topic?: string;
 }
 
+/** Notes in which OLRC tells of changes that the text of a provision does not show. */
+export interface UnshownChanges {
+  readonly notes: readonly NoteInfo[];
+  /** Whose notes they are: the provision, or a unit around it. */
+  readonly unit: { readonly citation?: string; readonly id: number; readonly key: string };
+}
+
 /** A note as read. */
 export interface NoteContent {
   readonly footnotes: readonly FootnoteInfo[];
@@ -156,8 +163,10 @@ export type SearchCorpus = 'names' | 'notes' | 'text';
 /** A search, with its query in FTS5 syntax. */
 export interface SearchRequest {
   readonly match: string;
-  /** Only these note topics, in any case. Empty for all. */
+  /** Only these note topics, in OLRC's spelling. Empty for all. */
   readonly noteTopics?: readonly string[];
+  /** Ranks and marks the hits in place of `match`. Each hit must match it too. */
+  readonly ranking?: string;
   /** Empty for the whole Code. */
   readonly within?: readonly UnitScope[];
 }
@@ -185,9 +194,18 @@ export interface ReferenceFilter {
   readonly within?: readonly UnitScope[];
 }
 
+/** Counts of the rows about a section. */
+export interface SectionReferenceCounts extends ReferenceCounts {
+  /** Rows of a range that the target stands inside. */
+  readonly ranges: number;
+}
+
 /** A section, or a subdivision of one, that provisions cite. */
 export interface SectionTarget {
-  /** Units that carry the number. Their citations of it are self-references. */
+  /**
+   * Units that carry the number. Their citations of it are self-references. When there are none,
+   * the number was never used, and stands inside no range.
+   */
   readonly ownUnits: readonly number[];
   /** `c/3`, or empty for the whole section. */
   readonly path: string;
@@ -197,14 +215,17 @@ export interface SectionTarget {
 
 /** A law, or a section of one, that provisions name. */
 export interface LawReferenceTarget {
-  /** `117-228`, `1934-06-06/404` */
+  /** `117-228`, `1934-06-06/404`, `rs` for the Revised Statutes. */
   readonly law: string;
   readonly section?: string;
 }
 
 export interface ReferenceRow {
   readonly basis: 'link' | 'wording';
-  /** What is cited: `26 U.S.C. § 501(c)(3)`, or the provision of the law as printed. */
+  /**
+   * What is cited: `26 U.S.C. § 501(c)(3)`, a range around the target such as `5 U.S.C. §§ 551 to
+   * 559`, or the provision of the law as printed.
+   */
   readonly cites?: string;
   readonly foundIn: ReferencePlace;
   readonly note?: NoteReference;

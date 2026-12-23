@@ -19,7 +19,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BuildLock } from '@/services/us-code/index-directory.js';
 import {
   getIndexManager,
@@ -29,6 +29,13 @@ import {
 } from '@/services/us-code/index-manager.js';
 import type { UsCodeIndex } from '@/services/us-code/us-code-index.js';
 import { FakeBuild, writeIndex } from '../../helpers/index-build.js';
+import {
+  changedCopy,
+  damageHeader,
+  damageRest,
+  damageTable,
+  failReads,
+} from '../../helpers/index-damage.js';
 import {
   buildFile,
   change,
@@ -44,6 +51,7 @@ import {
 import { bytesOf, FakeOlrc, HeldZip, PAGE_DATE, POINT, readPage } from '../../helpers/olrc.js';
 import { startClock, type TestClock, turn, until } from '../../helpers/real-io.js';
 import { temporaryDirectory } from '../../helpers/temporary-directory.js';
+import { buildFrom, packFixtures } from '../../helpers/uslm-index.js';
 
 // How much room a volume has is up to the machine.
 vi.mock('node:fs', async (importOriginal) => {
@@ -857,6 +865,618 @@ describe('an index that cannot be used', () => {
     await idle();
     expect(filesIn(path)).toEqual([LOCK, POINTER, indexFile(NEWER)].sort());
     expect(await pointOf(manager)).toBe(NEWER);
+  });
+});
+
+describe('an index that is found damaged', () => {
+  const SECTION = '/us/usc/t42/s1983';
+  const WORDS = 'Every person who, under color of any statute';
+  const BUILDING = {
+    code: JsonRpcErrorCode.ServiceUnavailable,
+    message:
+      'The US Code index was damaged and is being built again: looking up the current release point.',
+    data: { reason: 'index_building', phase: 'checking' },
+  };
+  const UNREADABLE = {
+    code: JsonRpcErrorCode.ServiceUnavailable,
+    message: 'The US Code index is not available: the index file could not be read.',
+    data: {
+      reason: 'index_unavailable',
+      recovery: {
+        hint: 'Call the same tool again with the same arguments. The next call opens the file anew.',
+      },
+    },
+  };
+  const DAMAGED_AGAIN = {
+    code: JsonRpcErrorCode.ServiceUnavailable,
+    message:
+      'The US Code index was damaged and could not be built again: each of the last two builds was damaged within a day; check the disk, or set USCODE_INDEX_DIR to a directory on another one.',
+    data: {
+      reason: 'index_unavailable',
+      recovery: {
+        hint: 'Report the message to whoever runs the server. The next attempt starts a day after the last build, and no call starts one before that.',
+      },
+    },
+  };
+
+  let sound: string;
+  beforeAll(async () => {
+    const built = await buildFrom(root, packFixtures());
+    built.index.close();
+    sound = built.path;
+  });
+  beforeEach(() => {
+    build.write = (to, { releasePoint }) => {
+      const now = new Date().toISOString();
+      changedCopy(
+        sound,
+        to,
+        `UPDATE meta SET value = '${releasePoint}' WHERE key = 'release_point';
+         UPDATE meta SET value = '${now}' WHERE key = 'built_at';`,
+      );
+    };
+  });
+
+  const file = (releasePoint = POINT) => join(path, indexFile(releasePoint));
+  const read = (index: UsCodeIndex) => index.text(index.unitByKey(SECTION)?.id ?? 0);
+
+  /** A tool call that reads a provision. */
+  async function ask(manager: IndexManager): Promise<{ error?: unknown; words?: string }> {
+    const { error, index } = await answer(manager);
+    if (!index) return { error };
+    try {
+      return { words: read(index).slice(0, WORDS.length) };
+    } catch (failure) {
+      return { error: failure };
+    }
+  }
+
+  /** A process that has an index in use, last checked some time ago. */
+  async function serving(
+    checkedAgoMs = HOUR_MS,
+    options: Partial<IndexManagerOptions> = {},
+  ): Promise<IndexManager> {
+    await seed(checkedAgoMs);
+    const manager = make(options);
+    manager.start();
+    return manager;
+  }
+
+  it('is not used any more by the call that meets the damage, and is built again', async () => {
+    const manager = await serving();
+    damageRest(file());
+    build.hold();
+    const { error } = await ask(manager);
+    expect(error).toBeInstanceOf(McpError);
+    expect(error).toMatchObject(BUILDING);
+
+    // The titles are sound and were read before, but nothing of this file is given out.
+    const waiting = call(manager);
+    await until(() => build.isHolding);
+    expect(waiting.isSettled).toBe(false);
+    expect(readJson(path, POINTER)).toMatchObject({ builtAt: '2026-12-22T11:00:00.000Z' });
+    expect(readJson(path, POINTER).damagedAt).toBe(NOW);
+    expect(existsSync(file())).toBe(false);
+    build.report(22, 58);
+    await clock.advance(25 * SECOND_MS);
+    expect(waiting.error).toMatchObject({
+      message: 'The US Code index was damaged and is being built again: indexing file 23 of 58.',
+      data: { reason: 'index_building', phase: 'indexing', done: 22, total: 58, unit: 'files' },
+    });
+
+    build.finish();
+    expect(await ask(manager)).toEqual({ words: WORDS });
+    await idle();
+    expect(filesIn(path)).toEqual([LOCK, POINTER, indexFile(POINT)].sort());
+    const pointer = readJson(path, POINTER);
+    expect(pointer).toMatchObject({ builtAt: '2026-12-22T12:00:25.000Z', repairs: 1 });
+    expect(pointer).not.toHaveProperty('damagedAt');
+    // What the damaged file knew of the page is not relied on.
+    expect(olrc.requests.map(({ headers }) => headers['if-modified-since'])).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it.each<[what: string, damage: () => void, use: (index: UsCodeIndex) => unknown]>([
+    [
+      'the list of words, which only a prefix reads',
+      () => damageTable(file(), 'words'),
+      (index) => index.search.words.termsForPrefix('regulat'),
+    ],
+    [
+      'the search index',
+      () => damageTable(file(), 'text_fts_data'),
+      (index) => index.search.count('text', { match: 'marriage' }),
+    ],
+    [
+      'an outline that is no list',
+      () => changedCopy(sound, file(), "UPDATE texts SET outline = '[['"),
+      (index) => index.outline(index.unitByKey(SECTION)?.id ?? 0),
+    ],
+    [
+      'credits that are no list',
+      () => changedCopy(sound, file(), "UPDATE texts SET credits = '{'"),
+      (index) => index.sourceCredit(index.unitByKey(SECTION)?.id ?? 0),
+    ],
+    [
+      'a unit that is gone',
+      () => changedCopy(sound, file(), "DELETE FROM units WHERE key = '/us/usc/t42'"),
+      (index) => index.titles(),
+    ],
+  ])('is noticed by %s', async (_, damage, use) => {
+    await seed(HOUR_MS);
+    damage();
+    const manager = make();
+    manager.start();
+    const { index } = await answer(manager);
+    expect(() => index && use(index)).toThrow(expect.objectContaining(BUILDING));
+    expect(use((await answer(manager)).index as UsCodeIndex)).toBeDefined();
+    expect(build.releases).toHaveLength(1);
+  });
+
+  it('is not what a query that cannot be parsed means', async () => {
+    const manager = await serving();
+    const { index } = await answer(manager);
+    expect(() => index?.search.count('text', { match: '"marriage' })).toThrow(
+      expect.objectContaining({ errcode: 1 }),
+    );
+    expect((await answer(manager)).index).toBe(index);
+    expect(olrc.requests).toEqual([]);
+  });
+
+  it('is built again when it is never refreshed, too', async () => {
+    const manager = await serving(HOUR_MS, { refreshHours: 0 });
+    damageRest(file());
+    expect((await ask(manager)).error).toMatchObject(BUILDING);
+    expect(await ask(manager)).toEqual({ words: WORDS });
+    await clock.advance(40 * DAY_MS);
+    expect(olrc.zipRequests).toHaveLength(1);
+  });
+
+  it('leaves its room to the new one', async () => {
+    const manager = await serving();
+    damageRest(file());
+    let wasThere: boolean | undefined;
+    vi.mocked(statfsSync).mockImplementationOnce(() => {
+      wasThere = existsSync(file());
+      return { bavail: 5_000_000, bsize: 4096 } as fs.StatsFs;
+    });
+    await ask(manager);
+    await idle();
+    expect(wasThere).toBe(false);
+  });
+
+  it('is told of together with the cause when it cannot be built again', async () => {
+    const manager = await serving();
+    damageRest(file());
+    olrc.outage = { kind: 'status', status: 403 };
+    expect((await ask(manager)).error).toMatchObject(BUILDING);
+    const { error } = await ask(manager);
+    expect(error).toMatchObject({
+      message:
+        'The US Code index was damaged and could not be built again: could not reach uscode.house.gov.',
+    });
+    expect((error as McpError).data).toEqual({ reason: 'index_unavailable' });
+    // Attempts follow as they do after any other failure without an index.
+    await pass(6 * MINUTE_MS, MINUTE_MS);
+    expect(olrc.pageRequests).toHaveLength(3);
+    olrc.outage = undefined;
+    await clock.advance(61 * SECOND_MS);
+    expect(await ask(manager)).toEqual({ words: WORDS });
+    expect(readJson(path, POINTER)).toMatchObject({ repairs: 1 });
+  });
+
+  it('is built at once although a check has just failed, whose cause is not told', async () => {
+    await seed(2 * DAY_MS);
+    olrc.outage = { kind: 'status', status: 403 };
+    const manager = make();
+    manager.start();
+    await idle();
+    olrc.outage = undefined;
+    damageRest(file());
+    expect((await ask(manager)).error).toMatchObject(BUILDING);
+    expect(await ask(manager)).toEqual({ words: WORDS });
+  });
+
+  it('gives a caller who cancels the reason of that, and goes on being built', async () => {
+    const manager = await serving();
+    damageRest(file());
+    build.hold();
+    await ask(manager);
+    const caller = new AbortController();
+    const cancelled = call(manager, caller.signal);
+    await until(() => build.isHolding);
+    const reason = new DOMException('The operation was aborted.', 'AbortError');
+    caller.abort(reason);
+    await turn();
+    expect(cancelled.error).toBe(reason);
+    build.finish();
+    expect(await ask(manager)).toEqual({ words: WORDS });
+    expect(build.releases).toHaveLength(1);
+  });
+
+  it('ends every call that holds it with its answer or as one that waits', async () => {
+    const manager = await serving();
+    const calls = [call(manager), call(manager), call(manager)];
+    await until(() => calls.every(({ isSettled }) => isSettled));
+    const [first, second] = calls.map(({ index }) => index as UsCodeIndex);
+    damageRest(file());
+    expect(() => first && read(first)).toThrow(expect.objectContaining(BUILDING));
+    expect(() => second?.titles()).toThrow(expect.objectContaining(BUILDING));
+    // The third has nothing to look up, and closes its answer with the state of the index.
+    expect(manager.status()).toEqual({
+      builtAt: '2026-12-22T11:00:00.000Z',
+      lastCheckedAt: '2026-12-22T11:00:00.000Z',
+    });
+    expect(await ask(manager)).toEqual({ words: WORDS });
+  });
+
+  it('does not touch the index that has just taken its place', async () => {
+    const manager = await serving(2 * DAY_MS, { refreshHours: 0 });
+    const { index: old } = await answer(manager);
+    olrc.publish(NEWER);
+    make().start();
+    await idle();
+    damageRest(file());
+    await clock.advance(1001);
+    // This call moves to the new index while the one before still holds the old one.
+    const next = manager.acquire(never);
+    expect(() => old && read(old)).toThrow(expect.objectContaining(UNREADABLE));
+    expect((await next).release.releasePoint).toBe(NEWER);
+    expect(await ask(manager)).toEqual({ words: WORDS });
+    expect(readJson(path, POINTER)).not.toHaveProperty('damagedAt');
+    expect(build.releases).toHaveLength(1);
+  });
+
+  describe('while a check is running', () => {
+    it('is built as soon as that check is given up, and no call hears of a failure', async () => {
+      await seed(2 * DAY_MS);
+      olrc.pageFaults.push({ kind: 'hang' });
+      const manager = make();
+      manager.start();
+      damageRest(file());
+      expect((await ask(manager)).error).toMatchObject(BUILDING);
+      expect(await ask(manager)).toEqual({ words: WORDS });
+      const [check, page] = olrc.pageRequests;
+      expect(check?.headers['if-modified-since']).toBe(PAGE_DATE);
+      expect(check?.signal?.aborted).toBe(true);
+      expect(page?.headers['if-modified-since']).toBeUndefined();
+      expect(manager.status()).toEqual({ builtAt: NOW, lastCheckedAt: NOW });
+      expect(readJson(path, POINTER)).toMatchObject({ builtAt: NOW, repairs: 1 });
+    });
+
+    it.each([0, 1, 2, 3, 4, 5, 6, 8, 10])(
+      'is never put back by it, here when it is met %i turns after the start',
+      async (turns) => {
+        await seed(2 * DAY_MS);
+        const manager = make();
+        manager.start();
+        damageTable(file(), 'texts');
+        for (let count = 0; count < turns; count++) await turn();
+        expect((await ask(manager)).error).toMatchObject(BUILDING);
+        expect(await ask(manager)).toEqual({ words: WORDS });
+        await idle();
+        expect(readJson(path, POINTER)).toMatchObject({ builtAt: NOW, repairs: 1 });
+        expect(readJson(path, POINTER)).not.toHaveProperty('damagedAt');
+        expect(build.releases).toHaveLength(1);
+      },
+    );
+
+    it('keeps what was downloaded of a newer release', async () => {
+      await seed(2 * DAY_MS);
+      olrc.publish(NEWER);
+      const held = new HeldZip();
+      olrc.zipFaults.push(held);
+      const manager = make();
+      manager.start();
+      await held.send(300);
+      damageRest(file());
+      expect((await ask(manager)).error).toMatchObject(BUILDING);
+      expect(await ask(manager)).toEqual({ words: WORDS });
+      expect(await pointOf(manager)).toBe(NEWER);
+      expect(olrc.zipRequests.map(({ headers }) => headers.range)).toEqual([
+        undefined,
+        'bytes=300-',
+      ]);
+      await idle();
+      expect(filesIn(path)).toEqual([LOCK, POINTER, indexFile(NEWER)].sort());
+      expect(readJson(path, POINTER)).toMatchObject({ repairs: 1 });
+    });
+
+    it('is not built when the server stops', async () => {
+      await seed(2 * DAY_MS);
+      olrc.pageFaults.push({ kind: 'hang' });
+      const manager = make();
+      manager.start();
+      damageRest(file());
+      const asked = ask(manager);
+      await asked;
+      await manager.stop();
+      expect(build.releases).toEqual([]);
+      expect((await answer(manager)).error).toMatchObject({ message: 'The server is stopping.' });
+    });
+  });
+
+  describe('again and again', () => {
+    /** Has a call meet damage, and lets the repair end. Gives what the call was told. */
+    async function damageAgain(manager: IndexManager): Promise<unknown> {
+      damageRest(file());
+      const { error } = await ask(manager);
+      await idle();
+      return error;
+    }
+
+    it('is built twice, and not a third time before a day has passed', async () => {
+      const manager = await serving();
+      for (const repairs of [1, 2]) {
+        expect(await damageAgain(manager)).toMatchObject(BUILDING);
+        expect(readJson(path, POINTER)).toMatchObject({ repairs });
+        await clock.advance(HOUR_MS);
+      }
+      olrc.requests.length = 0;
+      // The call that meets it is told the truth at once, and so is each one after it.
+      expect(await damageAgain(manager)).toMatchObject(DAMAGED_AGAIN);
+      expect((await ask(manager)).error).toMatchObject(DAMAGED_AGAIN);
+      expect(existsSync(file())).toBe(false);
+
+      await manager.stop();
+      const restarted = make();
+      restarted.start();
+      expect((await ask(restarted)).error).toMatchObject(DAMAGED_AGAIN);
+      for (let hours = 0; hours < 22; hours++) {
+        await pass(HOUR_MS, 10 * MINUTE_MS);
+        expect((await ask(restarted)).error).toMatchObject(DAMAGED_AGAIN);
+      }
+      expect(olrc.requests).toEqual([]);
+
+      // The last build came an hour before the third damage.
+      await pass(HOUR_MS, 10 * MINUTE_MS);
+      expect(await ask(restarted)).toEqual({ words: WORDS });
+      expect(olrc.zipRequests).toHaveLength(1);
+      expect(readJson(path, POINTER)).toMatchObject({ repairs: 3 });
+    });
+
+    it('is limited in the same way when it cannot even be opened', async () => {
+      await seed(HOUR_MS);
+      const start = async () => {
+        const manager = make();
+        manager.start();
+        const said = await ask(manager);
+        await idle();
+        await manager.stop();
+        await clock.advance(HOUR_MS);
+        return said;
+      };
+      for (const repairs of [1, 2]) {
+        damageHeader(file());
+        expect(await start()).toEqual({ words: WORDS });
+        expect(readJson(path, POINTER)).toMatchObject({ repairs });
+      }
+      olrc.requests.length = 0;
+      damageHeader(file());
+      expect((await start()).error).toMatchObject(DAMAGED_AGAIN);
+      expect(olrc.requests).toEqual([]);
+    });
+
+    it('is built without a limit when each file has held for a day', async () => {
+      const manager = await serving(HOUR_MS, { refreshHours: 8760 });
+      for (let day = 0; day < 4; day++) {
+        expect(await damageAgain(manager)).toMatchObject(BUILDING);
+        expect(readJson(path, POINTER)).toMatchObject({ repairs: 1 });
+        await clock.advance(DAY_MS);
+      }
+      expect(olrc.zipRequests).toHaveLength(4);
+    });
+  });
+
+  describe('in a directory of two processes', () => {
+    it('is left by the other one within a second or so, which waits for the same build', async () => {
+      const finder = await serving();
+      const other = make();
+      other.start();
+      expect(await ask(other)).toEqual({ words: WORDS });
+      damageRest(file());
+      build.hold();
+      expect((await ask(finder)).error).toMatchObject(BUILDING);
+      await until(() => build.isHolding);
+      build.report(22, 58);
+      await clock.advance(2 * SECOND_MS);
+      const waiting = call(other);
+      await clock.advance(25 * SECOND_MS);
+      expect(waiting.error).toMatchObject({
+        message: 'The US Code index was damaged and is being built again: indexing file 23 of 58.',
+        data: { reason: 'index_building' },
+      });
+      build.finish();
+      expect(await ask(finder)).toEqual({ words: WORDS });
+      await clock.advance(SECOND_MS);
+      expect(await ask(other)).toEqual({ words: WORDS });
+      expect(build.releases).toHaveLength(1);
+      expect(olrc.zipRequests).toHaveLength(1);
+    });
+
+    it('is built once when both meet the damage', async () => {
+      const first = await serving();
+      const second = make();
+      second.start();
+      damageRest(file());
+      const told = await Promise.all([ask(first), ask(second)]);
+      expect(told).toMatchObject([{ error: BUILDING }, { error: BUILDING }]);
+      expect(await ask(first)).toEqual({ words: WORDS });
+      await clock.advance(SECOND_MS);
+      expect(await ask(second)).toEqual({ words: WORDS });
+      expect(build.releases).toHaveLength(1);
+      expect(readJson(path, POINTER)).toMatchObject({ repairs: 1 });
+    });
+
+    it('waits for the check of the other one, which knows nothing of it', async () => {
+      await seed(2 * DAY_MS);
+      const held = new HeldZip();
+      olrc.publish(NEWER);
+      olrc.zipFaults.push(held);
+      const checking = make();
+      checking.start();
+      await held.send(300);
+      const finder = make({ refreshHours: 0 });
+      finder.start();
+      damageRest(file());
+      expect((await ask(finder)).error).toMatchObject({ data: { reason: 'index_building' } });
+      // Only the holder of the lock changes the directory.
+      expect(readJson(path, POINTER)).not.toHaveProperty('damagedAt');
+      expect(existsSync(file())).toBe(true);
+      const waiting = call(finder);
+      await held.send(700);
+      held.end();
+      await clock.runUntil(() => waiting.isSettled || existsSync(file(NEWER)));
+      await clock.advance(SECOND_MS);
+      await until(() => waiting.isSettled);
+      expect(waiting.index?.release.releasePoint).toBe(NEWER);
+      expect(build.releases).toHaveLength(1);
+    });
+
+    it('is not opened by one that starts later, which goes on when the first one stops', async () => {
+      const first = await serving();
+      damageRest(file());
+      build.hold();
+      await ask(first);
+      await until(() => build.isHolding);
+      await first.stop();
+      const next = make();
+      next.start();
+      const waiting = call(next);
+      await until(() => build.isHolding);
+      build.report(3, 58);
+      await clock.advance(25 * SECOND_MS);
+      expect((waiting.error as McpError).message).toBe(
+        'The US Code index was damaged and is being built again: indexing file 4 of 58.',
+      );
+      build.finish();
+      expect(await ask(next)).toEqual({ words: WORDS });
+      expect(readJson(path, POINTER)).toMatchObject({ repairs: 1 });
+      // The zip of the first one was complete.
+      expect(olrc.zipRequests).toHaveLength(1);
+    });
+
+    // Permissions do not bind the superuser.
+    it.skipIf(process.getuid?.() === 0)(
+      'is given up by one that cannot write, until another one has built it again',
+      async () => {
+        const reader = await serving(HOUR_MS, { refreshHours: 0 });
+        damageRest(file());
+        chmodSync(path, 0o555);
+        try {
+          await ask(reader);
+          for (let time = 0; time < 2; time++) {
+            expect((await ask(reader)).error).toMatchObject({
+              message:
+                'The US Code index was damaged and could not be built again: the index directory cannot be written; set USCODE_INDEX_DIR to a writable directory.',
+              data: { reason: 'index_unavailable' },
+            });
+          }
+          expect(olrc.requests).toEqual([]);
+        } finally {
+          chmodSync(path, 0o755);
+        }
+        const writer = make();
+        writer.start();
+        expect((await ask(writer)).error).toMatchObject(BUILDING);
+        expect(await ask(writer)).toEqual({ words: WORDS });
+        expect(await ask(reader)).toEqual({ words: WORDS });
+      },
+    );
+  });
+
+  describe('by an error of the disk', () => {
+    /** SQLITE_IOERR_READ */
+    const REFUSED = 266;
+    /** SQLITE_IOERR_VNODE */
+    const DELETED = 6922;
+    /** SQLITE_IOERR_GETTEMPPATH */
+    const NO_TEMPORARY_FILE = 6410;
+
+    it('is opened anew first, and counts as damaged when the same file gives it again', async () => {
+      const manager = await serving();
+      failReads(REFUSED);
+      expect((await ask(manager)).error).toMatchObject(UNREADABLE);
+      expect(await ask(manager)).toEqual({ words: WORDS });
+      expect(olrc.requests).toEqual([]);
+      failReads(REFUSED);
+      expect((await ask(manager)).error).toMatchObject(BUILDING);
+      expect(await ask(manager)).toEqual({ words: WORDS });
+      // Another file starts with a clean record.
+      failReads(REFUSED);
+      expect((await ask(manager)).error).toMatchObject(UNREADABLE);
+      expect(build.releases).toHaveLength(1);
+    });
+
+    it('is only opened anew, however often its connection is lost', async () => {
+      const manager = await serving();
+      for (let time = 0; time < 3; time++) {
+        failReads(DELETED);
+        expect((await ask(manager)).error).toMatchObject(UNREADABLE);
+        expect(await ask(manager)).toEqual({ words: WORDS });
+      }
+      expect(olrc.requests).toEqual([]);
+    });
+
+    it('is left alone when the error is about a temporary file', async () => {
+      const manager = await serving();
+      const { index } = await answer(manager);
+      for (let time = 0; time < 3; time++) {
+        failReads(NO_TEMPORARY_FILE);
+        expect((await ask(manager)).error).toMatchObject({ errcode: NO_TEMPORARY_FILE });
+      }
+      expect((await answer(manager)).index).toBe(index);
+      expect(olrc.requests).toEqual([]);
+    });
+
+    it('does not end a check with a failure', async () => {
+      await seed(2 * DAY_MS);
+      olrc.pageFaults.push({ kind: 'hang' });
+      const manager = make();
+      manager.start();
+      failReads(DELETED);
+      expect((await ask(manager)).error).toMatchObject(UNREADABLE);
+      expect(await ask(manager)).toEqual({ words: WORDS });
+      await idle();
+      expect(manager.status()).toEqual({
+        builtAt: '2026-12-20T12:00:00.000Z',
+        lastCheckedAt: NOW,
+      });
+      expect(build.releases).toEqual([]);
+    });
+
+    // There Bun uses the SQLite of the system, which does not read a deleted file.
+    it.runIf(process.versions.bun !== undefined && process.platform === 'darwin')(
+      'is built again by the call after the first when its file was deleted',
+      async () => {
+        const manager = await serving();
+        const { index } = await answer(manager);
+        rmSync(file());
+        let failure: unknown;
+        // The system tells SQLite of it a moment later.
+        await until(() => {
+          try {
+            if (index) read(index);
+          } catch (error) {
+            failure = error;
+          }
+          return failure !== undefined;
+        });
+        expect(failure).toMatchObject(UNREADABLE);
+        build.hold();
+        const waiting = call(manager);
+        await until(() => build.isHolding);
+        await clock.advance(25 * SECOND_MS);
+        expect((waiting.error as McpError).message).toBe(
+          'The US Code index is being built again: indexing file 1 of 58.',
+        );
+        build.finish();
+        expect(await ask(manager)).toEqual({ words: WORDS });
+        expect(readJson(path, POINTER)).not.toHaveProperty('repairs');
+      },
+    );
   });
 });
 

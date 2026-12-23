@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t5" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 5</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>5</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">yes</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-09-09T11:00:03</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id26da7eca-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5"><num value="5">Title 5—</num><heading>GOVERNMENT ORGANIZATION AND EMPLOYEES</heading>
+<part style="-uslm-lc:I52" id="id274f618a-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/ptIII"><num value="III">PART III—</num><heading>EMPLOYEES</heading>
+<subpart style="-uslm-lc:I52" id="id275b4792-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/ptIII/sptB"><num value="B">Subpart B—</num><heading>Employment and Retention</heading>
+<chapter style="-uslm-lc:I81" id="id2764e4c6-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/ptIII/sptB/ch33"><num value="33">CHAPTER 33—</num><heading>EXAMINATION, SELECTION, AND PLACEMENT</heading>
+<notes type="uscNote" id="id2764e4c8-ac5f-11f1-a76e-9d053fb5b48a">
+<note style="-uslm-lc:I84" topic="prospectiveAmendment" id="id2764e4c9-ac5f-11f1-a76e-9d053fb5b48a"><heading class="centered fontsize8 smallCaps">Amendment of Analysis</heading><p style="-uslm-lc:I88" class="indent1 fontsize8 italic"><ref href="/us/pl/118/159/dF/tLXVI/s6612/e/2">Pub. L. 118–159, div. F, title LXVI, § 6612(e)(2)</ref>, <date date="2024-12-23">Dec. 23, 2024</date>, <ref href="/us/stat/138/2505">138 Stat. 2505</ref>, provided that, on the date that is 5 years after <date date="2024-12-23">Dec. 23, 2024</date>, item 3330d of this analysis is amended to read as it read on the day before <date date="2024-12-23">Dec. 23, 2024</date>. See 2024 Amendment note below.</p>
+<p style="-uslm-lc:I88" class="indent1 fontsize8 italic"><ref href="/us/pl/118/31/dA/tXI/s1119/d">Pub. L. 118–31, div. A, title XI, § 1119(d)</ref>, <date date="2023-12-22">Dec. 22, 2023</date>, <ref href="/us/stat/137/435">137 Stat. 435</ref>, provided that, effective <date date="2028-12-31">Dec. 31, 2028</date>, the amendment made by <ref href="/us/pl/118/31/s1119/b">section 1119(b) of Pub. L. 118–31</ref> would expire. See 2023 Amendment note below.</p>
+<p style="-uslm-lc:I88" class="indent1 fontsize8 italic"><ref href="/us/pl/115/232/dA/tV/s573/e">Pub. L. 115–232, div. A, title V, § 573(e)</ref>, <date date="2018-08-13">Aug. 13, 2018</date>, <ref href="/us/stat/132/1779">132 Stat. 1779</ref>, as amended by <ref href="/us/pl/117/263/dA/tXI/s1111/a">Pub. L. 117–263, div. A, title XI, § 1111(a)</ref>, <date date="2022-12-23">Dec. 23, 2022</date>, <ref href="/us/stat/136/2820">136 Stat. 2820</ref>, provided that, effective <date date="2028-12-31">Dec. 31, 2028</date>, the amendment made by <ref href="/us/pl/115/232/s573/b">section 573(b) of Pub. L. 115–232</ref> would expire. See 2018 Amendment note below.</p>
+</note>
+</notes>
+<subchapter style="-uslm-lc:I81" id="id27672ebc-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/ptIII/sptB/ch33/schI"><num value="I">SUBCHAPTER I—</num><heading>EXAMINATION, CERTIFICATION, AND APPOINTMENT</heading>
+<section style="-uslm-lc:I80" id="id27672ebd-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/s3301">
+<num value="3301">§ 3301.</num>
+<heading> Civil service; generally</heading>
+<subsection style="-uslm-lc:I11" class="indent0" id="id27672ebe-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/s3301/a"><num value="a">(a)</num><heading> <inline class="small-caps">In General</inline>.—</heading><chapeau>The President may—</chapeau><paragraph style="-uslm-lc:I12" class="indent1" id="id27672ebf-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/s3301/a/1"><num value="1">(1)</num><content> prescribe such regulations for the admission of individuals into the civil service in the executive branch as will best promote the efficiency of that service;</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id27672ec0-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/s3301/a/2"><num value="2">(2)</num><content> ascertain the fitness of applicants as to age, health, character, knowledge, and ability for the employment sought; and</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id27672ec1-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/s3301/a/3"><num value="3">(3)</num><content> appoint and prescribe the duties of individuals to make inquiries for the purpose of this section.</content>
+</paragraph>
+</subsection>
+<sourceCredit id="id27672ec3-ac5f-11f1-a76e-9d053fb5b48a">(<ref href="/us/pl/89/554">Pub. L. 89–554</ref>, <date date="1966-09-06">Sept. 6, 1966</date>, <ref href="/us/stat/80/417">80 Stat. 417</ref>; <ref href="/us/pl/119/60/dA/tXI/s1110/a">Pub. L. 119–60, div. A, title XI, § 1110(a)</ref>, <date date="2025-12-18">Dec. 18, 2025</date>, <ref href="/us/stat/139/1075">139 Stat. 1075</ref>.)</sourceCredit>
+<notes type="uscNote" id="id27672ec4-ac5f-11f1-a76e-9d053fb5b48a">
+<note style="-uslm-lc:I74" role="crossHeading" topic="editorialNotes" id="id27672ec7-ac5f-11f1-a76e-9d053fb5b48a"><heading class="centered"><b>Editorial Notes</b></heading></note>
+<note style="-uslm-lc:I74" topic="amendments" id="id27672ec8-ac5f-11f1-a76e-9d053fb5b48a"><heading class="centered smallCaps">Amendments</heading><p style="-uslm-lc:I21" class="indent0">2025—<ref href="/us/pl/119/60">Pub. L. 119–60</ref> designated existing provisions as subsec. (a), inserted heading, and added subsec. (b).</p>
+</note>
+</notes>
+</section>
+</subchapter>
+</chapter>
+</subpart>
+</part>
+</title>
+</main>
+</uscDoc>

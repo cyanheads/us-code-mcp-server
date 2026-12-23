@@ -7,23 +7,45 @@ import type { RuleSet } from './court-rules.js';
 import type { ChapterPart } from './format-citation.js';
 import type { SectionRange } from './section-table.js';
 
-/** One section, or everything between two, in a list of sections. */
-export type SectionItem =
+/** One item of a list of sections, or of rules or articles, which are listed the same way. */
+export type ListItem =
   | {
       readonly kind: 'section';
       /** May hold a range written with a dash (`78a-78qq`), which only the data can tell apart. */
       readonly number: string;
       readonly path: readonly string[];
     }
-  | ({ readonly kind: 'range' } & SectionRange);
+  | ({ readonly kind: 'range' } & SectionRange)
+  | {
+      /**
+       * Another subdivision of the section named last, as written: `(7)(C)` after `552(b)(6) and`.
+       * Labels can leave open which level goes on, and only the data can tell.
+       */
+      readonly kind: 'subdivision';
+      /** Whether it is the end of a range that the item before it opens. */
+      readonly isEnd: boolean;
+      readonly labels: readonly string[];
+    };
+
+/** An advisory committee's note that a citation of a rule points to. */
+export interface CommitteeNote {
+  /** Whether it is the note on the proposed rules, which OLRC prints without a year. */
+  readonly isProposed: boolean;
+  /** Year of the amendment, or of the adoption of the rule. */
+  readonly year?: string;
+}
 
 /** Parts of a citation that are understood and not acted on. */
 export interface SetAside {
+  /** Set on rules alone. */
+  readonly committeeNote?: CommitteeNote;
   /** Parenthetical as written: `(2018 ed.)`. */
   readonly edition?: string;
   readonly etSeq: boolean;
   /** Set when `et seq.` was written `ff.`, which can also be letters of the section number. */
   readonly ff?: true;
+  /** Words in front of the citation: `Clean Air Act`, `See`. */
+  readonly lead?: string;
   readonly note: boolean;
   /** Everything else, as written: `(Title IX)`, `as amended`, `#tab_1` of a link. */
   readonly words?: readonly string[];
@@ -34,7 +56,7 @@ export type Unparsed = { readonly kind: 'unparsed' } & (
   | { readonly reason: 'regulation' | 'unknown_form' }
   | {
       readonly reason: 'law';
-      /** The law as written, when none of its sections is named. */
+      /** The law in its printed form, when none of its sections is named. */
       readonly wholeLaw?: string;
     }
   | {
@@ -43,7 +65,26 @@ export type Unparsed = { readonly kind: 'unparsed' } & (
       readonly citation: string;
       readonly tail: string;
     }
+  | {
+      readonly reason: 'lead';
+      /** The citation that stands behind words that can change what it names. */
+      readonly citation: string;
+      readonly lead: string;
+    }
   | { readonly reason: 'no_title'; readonly number: string }
+  | {
+      /** Set once the heading was looked up: the words behind the citation are not it. */
+      readonly reason: 'other_heading';
+      readonly citation: string;
+      /** What the words can be compared with, one or more. */
+      readonly headings: readonly string[];
+      readonly words: string;
+    }
+  | {
+      readonly reason: 'no_rule_set';
+      /** `12(b)(6)` */
+      readonly rule: string;
+    }
 );
 
 export type HabeasSection = '2254' | '2255';
@@ -62,7 +103,7 @@ export type CitationReading =
     }
   | {
       readonly kind: 'sections';
-      readonly items: readonly SectionItem[];
+      readonly items: readonly ListItem[];
       /** Written with `§§` or `sections`. */
       readonly plural: boolean;
       readonly title: string;
@@ -111,6 +152,23 @@ export type CitationReading =
       readonly path: readonly string[];
       readonly rule: string;
       readonly set: RuleSet;
+    }
+  | {
+      /** Several rules of one set, or several subdivisions of a rule. */
+      readonly kind: 'rules';
+      readonly items: readonly ListItem[];
+      readonly set: RuleSet;
+    }
+  | {
+      /** Articles of the Uniform Code of Military Justice, one or more. */
+      readonly kind: 'articles';
+      readonly items: readonly ListItem[];
+    }
+  | {
+      /** Several citations in one text, each with what is set aside from it alone. */
+      readonly kind: 'several';
+      /** One can be refused for the words behind it, when those can be its heading. */
+      readonly parts: readonly ParsedCitation[];
     }
   | Unparsed;
 

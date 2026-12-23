@@ -11,9 +11,12 @@ import { describe, expect, it } from 'vitest';
 import { findReferencesTool } from '@/mcp-server/tools/definitions/find-references.tool.js';
 import { serveIndex } from '../helpers/served-index.js';
 import { call, type Data, fail } from '../helpers/tool-calls.js';
-import { packTitles } from '../helpers/uslm-index.js';
+import { packTitles, section } from '../helpers/uslm-index.js';
 
-/** Sections that each cite one section, and name one law, in three places. */
+/**
+ * Sections that each cite one section, and name one law, in three places. One of the three cites a
+ * range around the section.
+ */
 const CITING = 504;
 const TOTAL = CITING * 3;
 
@@ -23,7 +26,7 @@ const CITED = '<ref href="/us/usc/t13/s9000">section 9000 of this title</ref>';
 const citing = (number: number): string => {
   const identifier = `/us/usc/t13/s${number}`;
   return `<section identifier="${identifier}"><num value="${number}">\u{a7} ${number}.</num><heading> Citing</heading>
-<subsection identifier="${identifier}/a"><num value="a">(a)</num><content> See ${CITED}.</content></subsection>
+<subsection identifier="${identifier}/a"><num value="a">(a)</num><content> See sections 8999 to 9001 of this title.</content></subsection>
 <subsection identifier="${identifier}/b"><num value="b">(b)</num><content> See section 9000(a) of this title.</content></subsection>
 <sourceCredit>(${LAW}, <date date="1997-01-01">Jan. 1, 1997</date>, <ref href="/us/stat/111/1">111 Stat. 1</ref>.)</sourceCredit>
 <notes><note topic="codification"><heading>Codification</heading><p>As in ${CITED}, by ${LAW}.</p></note><note topic="amendments"><heading>Amendments</heading><p>By ${LAW}.</p></note></notes></section>`;
@@ -33,7 +36,7 @@ serveIndex(() =>
   packTitles([
     {
       number: '13',
-      content: `${Array.from({ length: CITING }, (_, index) => citing(index + 1)).join('')}<section identifier="/us/usc/t13/s9000"><num value="9000">\u{a7} 9000.</num><heading> Cited</heading><content>Words.</content></section>`,
+      content: `${Array.from({ length: CITING }, (_, index) => citing(index + 1)).join('')}${['8999', '9000', '9001'].map((number) => section('13', number, 'Words.')).join('')}`,
     },
   ]),
 );
@@ -41,8 +44,8 @@ serveIndex(() =>
 type Input = z.input<(typeof findReferencesTool)['input']>;
 type Answer = Data<typeof findReferencesTool>;
 
-const ALWAYS =
-  'Covers references inside the Code only. A range of sections is listed under its first and last section.';
+const CODE_ONLY = 'Covers references inside the Code only.';
+const AROUND = ` ${CITING} of them cite a range that includes § 9000.`;
 
 const short = ({ foundIn, key, note, subdivision }: Answer['references'][number]): string =>
   [key, foundIn, subdivision, note?.number].filter((part) => part !== undefined).join(' ');
@@ -73,6 +76,8 @@ async function findMany(input: Input): Promise<{ readonly data: Answer; readonly
 }
 
 describe.each(TARGETS)('the references to $target', ({ places, target }) => {
+  const ALWAYS = target.startsWith('Pub. L.') ? CODE_ONLY : `${CODE_ONLY}${AROUND}`;
+
   const all = allOf(places);
 
   it('come 25 at a time', async () => {

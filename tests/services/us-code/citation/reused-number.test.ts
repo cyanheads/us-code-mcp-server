@@ -1,6 +1,6 @@
 /**
- * @fileoverview Tests for what a citation with an edition is told about a number that has belonged
- * to more than one section.
+ * @fileoverview Tests for what a citation is told about a number that has belonged to more than one
+ * section.
  * @module tests/services/us-code/citation/reused-number.test
  */
 
@@ -151,9 +151,42 @@ describe('a section returned for an edition', () => {
   });
 });
 
+describe('a live section whose number another one had before', () => {
+  const { lookup: renumbered } = buildIndex(TITLES, {
+    renumbered: {
+      '10:332': ['10 U.S.C. § 252'],
+      // Renumbered and back again.
+      '10:252': ['10 U.S.C. § 252'],
+      '10:2247': ['10 U.S.C. § 2249'],
+    },
+  });
+  const saidOf = (input: string) =>
+    resolveCitations([input], renumbered, 25).results.map(({ guidance }) => guidance);
+  const MOVED =
+    'An earlier § 332 was renumbered and is now 10 U.S.C. § 252. An older document that cites § 332 can mean that one.';
+
+  it.each(['10 U.S.C. § 332', '10 U.S.C. § 332(a)'])('leads to that one: %s', (input) => {
+    const [result] = resolveCitations([input], renumbered, 25).results;
+    expect(result).toMatchObject({ outcome: 'found', guidance: MOVED });
+    expect(result?.units[0]?.unit.key).toBe('/us/usc/t10/s332');
+  });
+
+  it('is told apart from its neighbours in a list', () => {
+    expect(saidOf('10 U.S.C. §§ 252, 332')).toEqual([undefined, MOVED]);
+  });
+
+  it('does not add to what a placeholder says of itself', () => {
+    expect(saidOf('10 U.S.C. § 2247').join(' ')).not.toContain('An earlier');
+  });
+
+  it('is not led anywhere by a key, which names the live one only', () => {
+    expect(saidOf('/us/usc/t10/s332')).toEqual([undefined]);
+  });
+});
+
 describe('a section returned without an edition', () => {
   it.each(['10 U.S.C. § 332', '10 U.S.C. § 332(a)', '/us/usc/t10/s332'])(
-    'is not said to have an older namesake: %s',
+    'is not said to have an older namesake for its priorProvisions note alone: %s',
     (input) => {
       expect(said(input)).toEqual([undefined]);
     },

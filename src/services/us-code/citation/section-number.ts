@@ -43,6 +43,16 @@ export function sortKey(sectionNumber: string): string {
   return key;
 }
 
+/**
+ * The two ends of `A–B`, when they rise: `3114–3116`, `77a–77aa`. Each may also be the number of
+ * one section.
+ */
+export function dashedRange(number: string): readonly [string, string] | undefined {
+  const [from = '', to = '', ...more] = number.split('\u{2013}');
+  if (more.length > 0 || !isSectionNumber(from) || !isSectionNumber(to)) return;
+  return sortKey(from) < sortKey(to) ? [from, to] : undefined;
+}
+
 /** Two plain numbers with a dash between them, which can be a range: `101\u{2013}106`. */
 const PLAIN_RANGE = /^(\d+)\u{2013}(\d+)$/u;
 

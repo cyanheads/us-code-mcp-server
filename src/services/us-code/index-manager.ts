@@ -1,7 +1,8 @@
 /**
  * @fileoverview Owns the index: serves the published one, builds the first, and replaces it when
- * OLRC publishes a newer release point. Any number of processes may share the directory. One of
- * them updates at a time, and the others follow the pointer it writes.
+ * OLRC publishes a newer release point or a read shows that it is damaged. Any number of processes
+ * may share the directory. One of them updates at a time, and the others follow the pointer it
+ * writes.
  * @module services/us-code/index-manager
  */
 
@@ -10,19 +11,22 @@ import { logger, requestContextService, withExtra } from '@cyanheads/mcp-ts-core
 import { buildInWorker, type RunBuild } from './build-in-worker.js';
 import {
   type BuildLock,
+  type DamagedPointer,
   IndexDirectory,
   type IndexPointer,
   type IndexProgress,
+  isSameBuild,
 } from './index-directory.js';
+import { faultOf, type IndexFault } from './index-fault.js';
 import { IndexProblem, toIndexProblem } from './index-problem.js';
-import { updateIndex } from './index-update.js';
+import { repairProblem, updateIndex } from './index-update.js';
 import { UsCodeIndex } from './us-code-index.js';
 
 const SECOND_MS = 1000;
 const MINUTE_MS = 60 * SECOND_MS;
 const HOUR_MS = 60 * MINUTE_MS;
 
-/** How long a call waits for the first index. Fits inside the usual 60 s limit of a client. */
+/** How long a call waits for a missing index. Fits inside the usual 60 s limit of a client. */
 const CALL_WAIT_MS = 25 * SECOND_MS;
 /** How often a call looks for an index that another process published. */
 const LOOK_AGAIN_MS = SECOND_MS;
@@ -47,7 +51,8 @@ export interface IndexManagerOptions {
   /** The global one when absent. */
   readonly fetch?: typeof globalThis.fetch;
   /**
-   * Hours between checks for a newer release point. 0 builds a missing index and never checks it.
+   * Hours between checks for a newer release point. 0 builds a missing or damaged index and never
+   * checks it.
    */
   readonly refreshHours: number;
   /** A worker thread when absent. */
@@ -114,16 +119,31 @@ function describeProgress(progress: IndexProgress): string {
   }
 }
 
-function indexBuilding(progress: IndexProgress): McpError {
+/** What became of the index that was there before. */
+type EarlierIndex = 'damaged' | 'lost' | 'none';
+
+const BUILDING: Readonly<Record<EarlierIndex, string>> = {
+  damaged: 'was damaged and is being built again',
+  lost: 'is being built again',
+  none: 'is being built for the first time',
+};
+
+function indexBuilding(progress: IndexProgress, earlier: EarlierIndex): McpError {
   return serviceUnavailable(
-    `The US Code index is being built for the first time: ${describeProgress(progress)}.`,
+    `The US Code index ${BUILDING[earlier]}: ${describeProgress(progress)}.`,
     { reason: 'index_building', ...progress },
   );
 }
 
-function indexUnavailable({ explanation }: IndexProblem): McpError {
-  return serviceUnavailable(`The US Code index is not available: ${explanation}.`, {
+function indexUnavailable(
+  { explanation, recovery }: IndexProblem,
+  earlier?: EarlierIndex,
+): McpError {
+  const state =
+    earlier === 'damaged' ? 'was damaged and could not be built again' : 'is not available';
+  return serviceUnavailable(`The US Code index ${state}: ${explanation}.`, {
     reason: 'index_unavailable',
+    ...(recovery !== undefined && { recovery: { hint: recovery } }),
   });
 }
 
@@ -138,15 +158,23 @@ export class IndexManager {
 
   /** The running attempt. Settles once it has ended either way, and never rejects. */
   #attempt: Promise<void> | undefined;
+  /** The file that this process found damaged, which it never opens again. */
+  #damaged: IndexPointer | undefined;
   /** The last failure since an attempt succeeded. */
   #failure: { readonly at: number; readonly problem: IndexProblem } | undefined;
   #failuresInARow = 0;
+  /** Has the running attempt begin again, since the index it started from is gone. */
+  #interrupt = new AbortController();
+  /** The pointer of the index that a call was last given. */
+  #lastServed: IndexPointer | undefined;
   #lookedAt = 0;
   #pointerStamp: string | undefined;
   #progress: IndexProgress = CHECKING;
   #replacedTimer: NodeJS.Timeout | undefined;
   #served: ServedIndex | undefined;
   #timer: NodeJS.Timeout | undefined;
+  /** The file that the disk last failed to give. A second time, it counts as damaged. */
+  #unreadable: IndexPointer | undefined;
   /** Whether another process holds the lock, so that its progress is the one to report. */
   #waitsForOther = false;
   /** Calls to wake when there is an index or an attempt has ended. */
@@ -179,9 +207,9 @@ export class IndexManager {
   }
 
   /**
-   * The index to answer a call from, waiting up to 25 s for the first one. Read everything the
+   * The index to answer a call from, waiting up to 25 s when there is none. Read everything the
    * answer needs before the next `await`: the index is closed soon after a newer one takes its
-   * place.
+   * place. A read that shows it to be damaged throws the same errors as this method.
    *
    * @throws {McpError} `ServiceUnavailable` with the reason `index_building` or
    *   `index_unavailable`.
@@ -196,20 +224,20 @@ export class IndexManager {
       if (!this.#attempt) {
         const failure = this.#failure;
         if (failure && Date.now() - failure.at < CALL_RETRY_MS) {
-          throw indexUnavailable(failure.problem);
+          throw indexUnavailable(failure.problem, this.#earlierIndex());
         }
         this.#begin();
       }
       const left = giveUpAt - Date.now();
-      if (left <= 0) throw indexBuilding(this.#currentProgress());
+      if (left <= 0) throw indexBuilding(this.#currentProgress(), this.#earlierIndex());
       await this.#nextChange(left, signal);
     }
   }
 
   /** About the index that `acquire()` last returned. Throws when it has returned none. */
   status(): IndexStatus {
-    if (!this.#served) throw new Error('No index is open. Call acquire() first.');
-    const { builtAt, checkedAt, lastProblem } = this.#served.pointer;
+    if (!this.#lastServed) throw new Error('No index is open. Call acquire() first.');
+    const { builtAt, checkedAt, lastProblem } = this.#lastServed;
     const checked = Date.parse(checkedAt);
     // A failure is kept here as well as in the pointer, which may be impossible to write.
     const failure = this.#failure && this.#failure.at > checked ? this.#failure : undefined;
@@ -238,7 +266,7 @@ export class IndexManager {
    * Serves the index that the pointer names.
    *
    * @returns The pointer, or nothing when it names no index that can be opened. An index that is
-   *   already open stays in use then.
+   *   already open stays in use then, unless it is the one that is damaged.
    */
   #followPointer(): IndexPointer | undefined {
     const directory = this.#directory;
@@ -247,26 +275,121 @@ export class IndexManager {
     const pointer = directory.readPointer();
     if (!pointer) return undefined;
     const before = this.#served;
-    // A file that was lost and built again keeps its name.
-    if (before?.pointer.file === pointer.file && before.pointer.builtAt === pointer.builtAt) {
+    const isOpen = before !== undefined && isSameBuild(before.pointer, pointer);
+    if (this.#isDamaged(pointer)) {
+      if (isOpen) {
+        this.#served = undefined;
+        this.#closeSoon(before.index);
+      }
+      return undefined;
+    }
+    if (isOpen) {
       if (!directory.hasIndex(pointer)) return undefined;
-      this.#served = { index: before.index, pointer };
+      this.#serve({ index: before.index, pointer });
       return pointer;
     }
     try {
-      this.#served = { index: UsCodeIndex.open(directory.indexPath(pointer)), pointer };
+      const index: UsCodeIndex = UsCodeIndex.open(directory.indexPath(pointer), (fault, error) =>
+        this.#meetFault(index, fault, error),
+      );
+      this.#serve({ index, pointer });
     } catch (error) {
+      this.#noteFault(pointer, faultOf(error));
       logger.warning(
         'The published US Code index cannot be opened.',
         withExtra(this.#context, { error, file: pointer.file }),
       );
       return undefined;
     }
-    // Calls that were handed the old index just now read it before the next turn of the event loop.
-    if (before) setImmediate(() => before.index.close());
+    if (before) this.#closeSoon(before.index);
     this.#wake();
     return pointer;
   }
+
+  #serve(served: ServedIndex): void {
+    this.#served = served;
+    this.#lastServed = served.pointer;
+  }
+
+  /**
+   * Closes an index that is no longer served. Calls that were handed it just now read it before the
+   * next turn of the event loop.
+   */
+  #closeSoon(index: UsCodeIndex): void {
+    setImmediate(() => index.close());
+  }
+
+  /* ------------------------------------ Damage ------------------------------------ */
+
+  /** Whether a pointer names a file that this process or another one found damaged. */
+  #isDamaged(pointer: IndexPointer): boolean {
+    const { damagedAt } = pointer;
+    return damagedAt !== undefined || (!!this.#damaged && isSameBuild(this.#damaged, pointer));
+  }
+
+  /** Remembers what a fault says about a file. Returns whether it is damaged. */
+  #noteFault(pointer: IndexPointer, fault: IndexFault | undefined): boolean {
+    const isDamaged =
+      fault === 'damaged' ||
+      (fault === 'unreadable' && !!this.#unreadable && isSameBuild(this.#unreadable, pointer));
+    if (isDamaged) this.#damaged = pointer;
+    else if (fault === 'unreadable') this.#unreadable = pointer;
+    return isDamaged;
+  }
+
+  /**
+   * Stops serving an index whose file has failed a read. A damaged one is built again at once. The
+   * next call opens any other anew.
+   *
+   * @returns The error for the call that was reading.
+   */
+  #meetFault(index: UsCodeIndex, fault: IndexFault, error: unknown): McpError {
+    const unreadable = indexUnavailable(new IndexProblem('file_unreadable'));
+    const served = this.#served;
+    if (served?.index !== index) {
+      // The call was handed this index just before another one, or none, took its place.
+      return this.#earlierIndex() === 'damaged'
+        ? indexBuilding(this.#currentProgress(), 'damaged')
+        : unreadable;
+    }
+    const { pointer } = served;
+    this.#served = undefined;
+    if (this.#attempt) {
+      this.#interrupt.abort();
+      this.#progress = CHECKING;
+    }
+    const details = withExtra(this.#context, { error, fault, file: pointer.file });
+    // A file that is gone may be one that another process found damaged and deleted.
+    const isDamaged = this.#noteFault(pointer, fault) || this.#earlierIndex() === 'damaged';
+    if (!isDamaged) {
+      logger.warning('Could not read the US Code index. The next call opens it anew.', details);
+      return unreadable;
+    }
+    logger.error('The US Code index is damaged and is not used any more.', details);
+    // What failed before was a check of an index that was in use.
+    this.#failure = undefined;
+    this.#failuresInARow = 0;
+    this.#begin();
+    const refusal = repairProblem(pointer);
+    return refusal
+      ? indexUnavailable(refusal, 'damaged')
+      : indexBuilding(this.#currentProgress(), 'damaged');
+  }
+
+  /** What became of the last index while there is none to serve. */
+  #earlierIndex(): EarlierIndex {
+    const pointer = this.#directory.readPointer();
+    if (pointer ? this.#isDamaged(pointer) : this.#damaged) return 'damaged';
+    return pointer || this.#lastServed ? 'lost' : 'none';
+  }
+
+  /** Marks the published index for every process when it is damaged. */
+  #markDamaged(): DamagedPointer | undefined {
+    const pointer = this.#directory.readPointer();
+    return pointer && this.#isDamaged(pointer) ? this.#directory.markDamaged(pointer) : undefined;
+  }
+
+  /* ------------------------------------ Waiting ------------------------------------ */
 
   #currentProgress(): IndexProgress {
     return (this.#waitsForOther && this.#directory.readProgress()) || this.#progress;
@@ -308,18 +431,22 @@ export class IndexManager {
   }
 
   async #run(): Promise<void> {
-    const { signal } = this.#stopping;
-    try {
-      await this.#update(signal);
-      this.#failure = undefined;
-      this.#failuresInARow = 0;
-    } catch (error) {
-      if (signal.aborted) logger.info('Stopped updating the US Code index.', this.#context);
-      else this.#recordFailure(toIndexProblem(error));
-    }
+    const { signal: stop } = this.#stopping;
+    do {
+      this.#interrupt = new AbortController();
+      this.#progress = CHECKING;
+      this.#waitsForOther = false;
+      const signal = AbortSignal.any([stop, this.#interrupt.signal]);
+      try {
+        await this.#update(signal);
+        this.#failure = undefined;
+        this.#failuresInARow = 0;
+      } catch (error) {
+        if (signal.aborted) logger.info('Stopped updating the US Code index.', this.#context);
+        else this.#recordFailure(toIndexProblem(error));
+      }
+    } while (this.#interrupt.signal.aborted && !stop.aborted);
     this.#attempt = undefined;
-    this.#progress = CHECKING;
-    this.#waitsForOther = false;
     this.#schedule();
     this.#wake();
   }
@@ -387,10 +514,12 @@ export class IndexManager {
     directory.writeProgress(this.#progress);
     const reporter = setInterval(() => this.#reportProgress(), PROGRESS_WRITE_MS).unref();
     try {
+      const damaged = this.#markDamaged();
       directory.removeLeftovers();
       const replaced = await updateIndex(
         {
           current,
+          damaged,
           directory,
           fetch: this.#fetch,
           onProgress: (progress) => {

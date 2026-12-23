@@ -54,10 +54,55 @@ const TITLE_11 = [
   writeSection({ title: '11', number: '109', words: 'Quoted from far away.' }),
 ].join('');
 
+const act = (law: string, words: string): string => `<ref href="/us/pl/${law}">${words}</ref>`;
+
+/** Sections of older laws, in the words OLRC has for them. */
+const TITLE_43 = [
+  writeSection({
+    title: '43',
+    number: '932',
+    status: 'repealed',
+    heading: 'Repealed',
+    notes: [
+      note(
+        'codification',
+        'Section, R.S. § 2477, authorized rights-of-way for construction of highways.',
+      ),
+      note(
+        'miscellaneous',
+        'pursuant to Revised Statute 2477 ([former] 43 U.S.C. 932) shall take effect',
+      ),
+    ],
+  }),
+  writeSection({
+    title: '43',
+    number: '933',
+    words:
+      'Relief under section 1977, 1979, or 1980 of the Revised Statutes (42 U.S.C. 1981, 1983) or title 62 of the Revised Statutes.',
+    notes: [
+      note(
+        'referencesInText',
+        'The Act consisted of R.S. §§ 1977 to 1980, which are classified to chapter 21.',
+      ),
+      note('amendments', `${act('101/509', 'Pub. L. 101–509')}, §§ 401–405, added subsec. (b).`),
+      note(
+        'priorProvisions',
+        `A prior section, ${act('85/536', 'Pub. L. 85–536')}, § 2[8], July 18, 1958, was repealed.`,
+      ),
+    ],
+  }),
+  writeSection({
+    title: '43',
+    number: '934',
+    words: 'It does not apply to the Hawaii Prepaid Health Care Act (Haw. Rev. Stat. § 1979).',
+  }),
+].join('');
+
 serveIndex(() => [
   ...packFixtures(),
   ...packTitles([
     { number: '11', content: TITLE_11 },
+    { number: '43', content: TITLE_43 },
     {
       number: '12',
       content: writeSection({ title: '12', number: '1', words: 'See section 105 of title 11.' }),
@@ -69,9 +114,13 @@ type Input = z.input<(typeof findReferencesTool)['input']>;
 type Answer = Data<typeof findReferencesTool>;
 type Reference = Answer['references'][number];
 
-const ALWAYS =
-  'Covers references inside the Code only. A range of sections is listed under its first and last section.';
-const GONE = 'No section has this number today. Provisions that still cite it are listed.';
+const CODE_ONLY = 'Covers references inside the Code only.';
+/** For a section without a range around it. */
+const ALWAYS = CODE_ONLY;
+/** For a section of a law, a printed range counts another way. */
+const IN_A_LAW = `${CODE_ONLY} A range such as §§ 101–105 of a law is listed under every whole number in it, and a number with a letter, such as § 103A, only where it is printed.`;
+const NO_SECTION = 'No section has this number today.';
+const GONE = `${NO_SECTION} Provisions that still cite it are listed.`;
 
 async function find(target: string, rest: Omit<Input, 'target'> = {}): Promise<Answer> {
   const { data } = await call(findReferencesTool, { target, ...rest });
@@ -185,10 +234,14 @@ describe('a section', () => {
     expect((await find('11 U.S.C. § 105', { in: 'notes' })).selfReferenceCount).toBe(0);
   });
 
-  it('at an end of a range is cited by it, and one inside the range is not', async () => {
+  it('at an end of a range is cited itself, and inside it with the range', async () => {
     expect(await rowsOf('11 U.S.C. § 107')).toEqual(['11/s102 text -> 11 U.S.C. § 107, wording']);
-    expect(await rowsOf('11 U.S.C. § 106')).toEqual([]);
-    expect((await find('11 U.S.C. § 106')).notice).toBe(ALWAYS);
+    expect(await rowsOf('11 U.S.C. § 106')).toEqual([
+      '11/s102 text -> 11 U.S.C. §§ 105 to 107, wording',
+    ]);
+    expect((await find('11 U.S.C. § 106')).notice).toBe(
+      `${ALWAYS} 1 of them cites a range that includes § 106.`,
+    );
   });
 
   it('is quoted with the words around the citation, cut between words', async () => {
@@ -322,16 +375,37 @@ describe('a number without one live section', () => {
     // OLRC gives no status it documents, and the heading says it was omitted.
     ['10 U.S.C. § 929a', { key: '/us/usc/t10/s929a', heading: 'Art. 129a. Omitted' }],
   ])('%s leads to its placeholder', async (target, info) => {
-    const { notice, target: read } = await find(target);
+    const { notice, target: read, totalCount } = await find(target);
     expect(read).toMatchObject({ kind: 'section', citation: target, exists: false, ...info });
-    expect(notice).toBe(`${ALWAYS} ${GONE}`);
+    expect(totalCount).toBe(0);
+    expect(notice).toBe(`${ALWAYS} ${NO_SECTION}`);
   });
 
   it('that no unit carries has nothing to describe', async () => {
     const { notice, target, totalCount } = await find('42 U.S.C. § 99999');
     expect(target).toEqual({ kind: 'section', citation: '42 U.S.C. § 99999', exists: false });
     expect(totalCount).toBe(0);
-    expect(notice).toBe(`${ALWAYS} ${GONE}`);
+    expect(notice).toBe(`${ALWAYS} ${NO_SECTION}`);
+  });
+
+  it('that is gone has nothing listed when a filter leaves nothing', async () => {
+    expect((await find('15 U.S.C. § 657a', { within: '42' })).notice).toBe(
+      `${ALWAYS} ${NO_SECTION} 2 references without within. Omit it to see them.`,
+    );
+  });
+
+  it('that no unit carries can be a range of old numbers, and one of them is named to ask for', async () => {
+    for (const range of ['41 U.S.C. 351-358', '40 U.S.C. 276a\u{2014}276a\u{2013}5']) {
+      const { notice, target, totalCount } = await find(range);
+      const first = range.startsWith('41') ? '41 U.S.C. § 351' : '40 U.S.C. § 276a';
+      expect(target).toMatchObject({ kind: 'section', exists: false });
+      expect(totalCount).toBe(0);
+      expect(notice).toBe(
+        `${ALWAYS} ${NO_SECTION} If you meant a range, ask for one section of it, such as ${first}.`,
+      );
+    }
+    // A suffix that is lower than the number in front of it opens no range.
+    expect((await find('42 U.S.C. § 2000e-99')).notice).toBe(`${ALWAYS} ${NO_SECTION}`);
   });
 
   it.each(['28 U.S.C. § 1932', '/us/usc/t28/s1932~2', '/us/usc/t28/s1932~1'])(
@@ -384,7 +458,7 @@ describe('a law', () => {
       citingUnitCount: 2,
       totalCount: 5,
     });
-    expect(notice).toBe(ALWAYS);
+    expect(notice).toBe(CODE_ONLY);
   });
 
   it('is found in the text of a provision and in the heading of what it repealed', async () => {
@@ -446,7 +520,7 @@ describe('a law', () => {
     const { notice, references, target: read } = await find(target);
     expect(read).toEqual({ kind: 'law', citation });
     expect(references.map(short)).toEqual([`${unit} source_credit -> ${cites}, link`]);
-    expect(notice).toBe(ALWAYS);
+    expect(notice).toBe(IN_A_LAW);
   });
 
   it('and its section keep the first part that names the section', async () => {
@@ -460,6 +534,123 @@ describe('a law', () => {
   });
 
   it.each([
+    'R.S. § 1979',
+    'R.S. 1979',
+    'R.S., § 1979',
+    'Rev. Stat. § 1979',
+    'Revised Statutes § 1979',
+    'section 1979 of the Revised Statutes',
+  ])('is the Revised Statutes in %j', async (target) => {
+    const { notice, references, target: read, totalCount } = await find(target);
+    expect(read).toEqual({ kind: 'law', citation: 'R.S. § 1979' });
+    expect(references.map(short)).toEqual([
+      '42/s1983 source_credit -> § 1979, wording',
+      '43/s933 text -> section 1977, 1979, or 1980, wording',
+      '43/s933 note 1 -> §§ 1977 to 1980, wording',
+    ]);
+    expect(totalCount).toBe(3);
+    expect(notice).toBe(IN_A_LAW);
+  });
+
+  it('is the Revised Statutes as a whole, without what names no part of them', async () => {
+    for (const target of ['R.S.', 'Revised Statutes']) {
+      const { notice, references, target: read } = await find(target, { within: 'Title 43' });
+      expect(read).toEqual({ kind: 'law', citation: 'R.S.' });
+      expect(references.map(short)).toEqual([
+        '43/s932 note 1 -> § 2477, wording',
+        '43/s932 note 2 -> Revised Statute 2477, wording',
+        '43/s933 text -> section 1977, 1979, or 1980, wording',
+        '43/s933 note 1 -> §§ 1977 to 1980, wording',
+      ]);
+      expect(notice).toBe(
+        `${CODE_ONLY} Places that name the Revised Statutes without a section or a title are not listed.`,
+      );
+    }
+  });
+
+  it('is found in notes when no source credit has the section', async () => {
+    const { notice, references } = await find('R.S. § 2477');
+    expect(references.map(short)).toEqual([
+      '43/s932 note 1 -> § 2477, wording',
+      '43/s932 note 2 -> Revised Statute 2477, wording',
+    ]);
+    expect(notice).toBe(IN_A_LAW);
+  });
+
+  it.each<[target: string, rest: Omit<Input, 'target'>, notice: string]>([
+    [
+      'R.S. § 5555',
+      {},
+      '6 places name a section or a title of the Revised Statutes, none of them § 5555. Drop the section to see them.',
+    ],
+    ['R.S. § 1979', { in: 'heading' }, '3 references without in. Omit it to see them.'],
+    [
+      'section 1977A of title 24 of the Revised Statutes',
+      {},
+      'title 24 was set aside: a law is matched down to its sections, not its titles or subdivisions. 6 places name a section or a title of the Revised Statutes, none of them § 1977A. Drop the section to see them.',
+    ],
+  ])('%s with %j says what the Revised Statutes have instead', async (target, rest, notice) => {
+    const answer = await find(target, rest);
+    expect(answer.references).toEqual([]);
+    expect(answer.notice).toBe(`${IN_A_LAW} ${notice}`);
+  });
+
+  it.each([
+    ['Pub. L. 101-509, § 403', '43/s933 note 2 -> §§ 401–405, link'],
+    ['Pub. L. 85-536, § 8', '43/s933 note 3 -> § 2[8], link'],
+  ])('and its section are found in a range and in a bracket: %s', async (target, row) => {
+    expect((await find(target)).references.map(short)).toEqual([row]);
+  });
+
+  it('reads what a source credit lists, law and provision together', async () => {
+    const { data } = await call(getSectionTool, {
+      citations: ['42 U.S.C. § 1983', '25 U.S.C. § 1'],
+    });
+    const entries = data.results.flatMap(({ units }) =>
+      units.flatMap(({ key, sourceCreditLaws = [] }) =>
+        sourceCreditLaws.slice(0, 1).map(({ law, provision }) => ({ key, law, provision })),
+      ),
+    );
+    expect(entries).toEqual([
+      { key: '/us/usc/t42/s1983', law: 'R.S.', provision: '§ 1979' },
+      { key: '/us/usc/t25/s1', law: 'R.S.', provision: '§ 462' },
+    ]);
+    for (const { key, law, provision } of entries) {
+      for (const joint of [' ', ', ']) {
+        const { references } = await find(`${law}${joint}${provision}`, { in: 'source_credit' });
+        expect(references.map((reference) => reference.key)).toEqual([key]);
+      }
+    }
+  });
+
+  it.each(['Colo. Rev. Stat. § 18-1-101', 'A.R.S. § 13-1105', 'R.S. 14:30', 'R.S. §§ 47, 48'])(
+    'is not read from %s',
+    async (target) => {
+      const { data } = await fail(findReferencesTool, { target });
+      expect(data.reason).toBe('target_unparsed');
+    },
+  );
+
+  it.each([
+    [
+      'R.S. § 1979, 42 U.S.C. § 1983',
+      '"R.S. § 1979" was set aside: only 42 U.S.C. § 1983 is looked up.',
+    ],
+    [
+      '42 U.S.C. § 1983 (R.S. § 1979)',
+      '(R.S. § 1979) was set aside: only 42 U.S.C. § 1983 is looked up.',
+    ],
+    [
+      'Veterans’ Self-Help Act, 42 U.S.C. § 1983',
+      '"Veterans’ Self-Help Act" was set aside: only 42 U.S.C. § 1983 is looked up.',
+    ],
+  ])('gives way to the section of the Code beside it: %s', async (target, notice) => {
+    const answer = await find(target);
+    expect(answer.target).toMatchObject({ kind: 'section', citation: '42 U.S.C. § 1983' });
+    expect(answer.notice).toBe(`${ALWAYS} ${notice}`);
+  });
+
+  it.each([
     ['section 504(a) of Pub. L. 93-112', '(a) was'],
     ['Pub. L. 93-112, title V, § 504(a)(1)', 'title V and (a)(1) were'],
     ['title V of Pub. L. 93-112', 'title V was'],
@@ -467,7 +658,7 @@ describe('a law', () => {
     const { notice, references } = await find(target);
     expect(references.map(short)).toEqual(['29/s794 source_credit -> title V, § 504, link']);
     expect(notice).toBe(
-      `${ALWAYS} ${setAside} set aside: a law is matched down to its sections, not its titles or subdivisions.`,
+      `${/§|section/.test(target) ? IN_A_LAW : CODE_ONLY} ${setAside} set aside: a law is matched down to its sections, not its titles or subdivisions.`,
     );
   });
 
@@ -489,7 +680,9 @@ describe('a law', () => {
   ])('%s is not in this edition, and the notice says why', async (target, why) => {
     const { notice, references } = await find(target);
     expect(references).toEqual([]);
-    expect(notice).toBe(`${ALWAYS} ${why} changes are not here.`);
+    expect(notice).toBe(
+      `${target.includes('§') ? IN_A_LAW : CODE_ONLY} ${why} changes are not here.`,
+    );
   });
 
   it.each(['Pub. L. 119-162', 'Pub. L. 118-163', 'Pub. L. 90-1', 'June 7, 1934, ch. 404'])(
@@ -498,7 +691,7 @@ describe('a law', () => {
       const { notice, references } = await find(target);
       expect(references).toEqual([]);
       expect(notice).toBe(
-        `${ALWAYS} Nothing in the Code names this law. A law that was not codified leaves no trace here.`,
+        `${CODE_ONLY} Nothing in the Code names this law. A law that was not codified leaves no trace here.`,
       );
     },
   );
@@ -522,7 +715,7 @@ describe('a law', () => {
   ])('%s with %j is named without that section', async (target, rest, notice) => {
     const answer = await find(target, rest);
     expect(answer.references).toEqual([]);
-    expect(answer.notice).toBe(`${ALWAYS} ${notice}`);
+    expect(answer.notice).toBe(`${IN_A_LAW} ${notice}`);
   });
 
   it.each([
@@ -588,7 +781,7 @@ describe('the filters', () => {
     const { notice, references, totalCount } = await find('Pub. L. 113-295', { within });
     expect(references).toHaveLength(total);
     expect(totalCount).toBe(total);
-    expect(notice).toBe(ALWAYS);
+    expect(notice).toBe(CODE_ONLY);
   });
 
   it('cover the whole section for a subdivision, and say so', async () => {
@@ -597,7 +790,7 @@ describe('the filters', () => {
     });
     expect(totalCount).toBe(3);
     expect(notice).toBe(
-      `${ALWAYS} within goes down to whole sections, so all of 26 U.S.C. § 1252 (Gain from disposition of farm land) was covered.`,
+      `${CODE_ONLY} within goes down to whole sections, so all of 26 U.S.C. § 1252 (Gain from disposition of farm land) was covered.`,
     );
   });
 
@@ -606,10 +799,10 @@ describe('the filters', () => {
       'within names 2 units, all of them covered: /us/usc/t26/stD/ch38~1 (REPEALED); /us/usc/t26/stD/ch38~2 (ENVIRONMENTAL TAXES).';
     const { notice, references } = await find('Pub. L. 87-456', { within: '26 U.S.C. ch. 38' });
     expect(references).toHaveLength(4);
-    expect(notice).toBe(`${ALWAYS} ${both}`);
+    expect(notice).toBe(`${CODE_ONLY} ${both}`);
     expect(await rowsOf('Pub. L. 87-456', { within: '/us/usc/t26/stD/ch38~1' })).toHaveLength(3);
     expect((await find('Pub. L. 113-295', { within: '26 U.S.C. ch. 38' })).notice).toBe(
-      `${ALWAYS} ${both} 4 references without within. Omit it to see them.`,
+      `${CODE_ONLY} ${both} 4 references without within. Omit it to see them.`,
     );
   });
 
@@ -637,7 +830,8 @@ describe('the filters', () => {
     expect(answer.references).toEqual([]);
     expect(answer.totalCount).toBe(0);
     expect(answer.citingUnitCount).toBe(0);
-    expect(answer.notice).toBe(`${ALWAYS} ${notice}`);
+    const covers = target.startsWith('Pub. L.') ? CODE_ONLY : ALWAYS;
+    expect(answer.notice).toBe(`${target.includes('112, §') ? IN_A_LAW : covers} ${notice}`);
   });
 
   it('say nothing when there is nothing without them either', async () => {
@@ -648,15 +842,11 @@ describe('the filters', () => {
 
 describe('a target that has no references', () => {
   const RECOVERY =
-    'Give a section such as 47 U.S.C. § 230 or a law such as Pub. L. 117-228. For a named act, find its law with uscode_search_sections in: "names", and add the section to that law: "Pub. L. 93-112, § 504".';
+    'Give a section such as 47 U.S.C. § 230, a law such as Pub. L. 117-228, or a section of a law, by the full name of the act or by its law: "Clean Air Act § 111", "Pub. L. 93-112, § 504". To find the name or the law of an act, call uscode_search_sections with in: "names".';
 
   it.each([
     ['hello', '"hello" was not read as a section or a law.'],
     ['   ', '"   " was not read as a section or a law.'],
-    [
-      'Securities Exchange Act of 1934, § 10(b)',
-      '"Securities Exchange Act of 1934, § 10(b)" was not read as a section or a law.',
-    ],
     [
       '§ 1983',
       '"§ 1983" was not read as a section or a law. Add the title number, for example 42 U.S.C. § 1983.',
@@ -671,6 +861,24 @@ describe('a target that has no references', () => {
     ],
     ['42 U.S.C. §§ 1981, 1983', 'target names more than one section. Ask for one at a time.'],
     ['42 U.S.C. §§ 1981 to 1983', 'target names more than one section. Ask for one at a time.'],
+    [
+      '5 U.S.C. § 552(b)(6), (7)(C)',
+      'target names more than one subdivision. Ask for one at a time.',
+    ],
+    [
+      '5 U.S.C. § 552(b)(1) to (9)',
+      'target names more than one subdivision. Ask for one at a time.',
+    ],
+    ['UCMJ arts. 83, 129a', 'target names more than one provision. Ask for one at a time.'],
+    ['UCMJ art. 83(1) and (2)', 'target names more than one subdivision. Ask for one at a time.'],
+    [
+      '42 U.S.C. § 1983 and 28 U.S.C. § 1343',
+      'target names more than one provision. Ask for one at a time.',
+    ],
+    [
+      'UCMJ art. 900',
+      '"UCMJ art. 900" was not read as a section or a law. No heading in 10 U.S.C. ch. 47 prints article 900. Nearest: art. 129a (10 U.S.C. § 929a).',
+    ],
   ])('is not read: %j', async (target, message) => {
     const { code, data, message: said } = await fail(findReferencesTool, { target });
     expect(said).toBe(message);
@@ -699,6 +907,30 @@ describe('a target that has no references', () => {
       },
     });
     expect(data.retryable).toBeUndefined();
+  });
+
+  it.each([
+    ['UCMJ art. 83', '10 U.S.C. § 883', '/us/usc/t10/s883', true],
+    ['Article 83(1), UCMJ', '10 U.S.C. § 883(1)', '/us/usc/t10/s883/1', true],
+    // Not marked, so it is looked up as given.
+    ['UCMJ art. 83(9)', '10 U.S.C. § 883(9)', undefined, true],
+    // Listed as a placeholder of its own, and never as one for several numbers.
+    ['UCMJ art. 129a', '10 U.S.C. § 929a', '/us/usc/t10/s929a', false],
+  ])(
+    'is the section whose heading prints an article: %s',
+    async (target, citation, key, exists) => {
+      const { target: read } = await find(target);
+      expect(read).toMatchObject({ kind: 'section', citation, exists });
+      expect(read.key).toBe(key);
+    },
+  );
+
+  it('names what an article only introduces', async () => {
+    const { notice, target } = await find('Article 83, UCMJ, 10 U.S.C. § 883');
+    expect(target.citation).toBe('10 U.S.C. § 883');
+    expect(notice).toContain(
+      '"Article 83, UCMJ" was set aside: only 10 U.S.C. § 883 is looked up.',
+    );
   });
 
   it.each([
@@ -732,6 +964,14 @@ describe('a within that names no one part of the Code', () => {
     [
       '99',
       'within "99" names no single part of the Code. The Code has titles 1 to 54. Call uscode_browse_titles with no unit to list them.',
+    ],
+    [
+      '11 U.S.C. § 101(1) and (2)',
+      'within "11 U.S.C. § 101(1) and (2)" names no single part of the Code.',
+    ],
+    [
+      '11 U.S.C. § 101 and Title 42',
+      'within "11 U.S.C. § 101 and Title 42" names no single part of the Code.',
     ],
     ['11 U.S.C. §§ 101, 102', 'within "11 U.S.C. §§ 101, 102" names no single part of the Code.'],
     [

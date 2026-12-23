@@ -1,12 +1,18 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.cyanheads/us-code-mcp-server",
-  "description": "Resolve US Code citations, read sections with notes and amendment history, and search statutes.",
+  "description": "Read US Code sections and notes by citation, trace what laws changed, and search statutes.",
   "repository": {
     "url": "https://github.com/cyanheads/us-code-mcp-server",
     "source": "github"
   },
   "version": "0.1.1",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://us-code.caseyjhand.com/mcp"
+    }
+  ],
   "packages": [
     {
       "registryType": "npm",
@@ -24,13 +30,13 @@
         },
         {
           "name": "USCODE_INDEX_DIR",
-          "description": "Directory that holds the index, about 670 MB. Processes may share it. Use a local disk. Defaults to the cache directory of the user.",
+          "description": "Directory that holds the index, about 670 MB. Processes may share it. Use a local disk. Defaults to the user's cache directory.",
           "format": "filepath",
           "isRequired": false
         },
         {
           "name": "USCODE_REFRESH_HOURS",
-          "description": "Whole hours between checks for a new release point of the Code. 0 builds a missing index and never checks again.",
+          "description": "Whole hours between checks for a new release point of the Code. 0 builds a missing or damaged index and never checks again.",
           "format": "number",
           "isRequired": false,
           "default": "24"
@@ -97,13 +103,13 @@
         },
         {
           "name": "USCODE_INDEX_DIR",
-          "description": "Directory that holds the index, about 670 MB. Processes may share it. Use a local disk. Defaults to the cache directory of the user.",
+          "description": "Directory that holds the index, about 670 MB. Processes may share it. Use a local disk. Defaults to the user's cache directory.",
           "format": "filepath",
           "isRequired": false
         },
         {
           "name": "USCODE_REFRESH_HOURS",
-          "description": "Whole hours between checks for a new release point of the Code. 0 builds a missing index and never checks again.",
+          "description": "Whole hours between checks for a new release point of the Code. 0 builds a missing or damaged index and never checks again.",
           "format": "number",
           "isRequired": false,
           "default": "24"

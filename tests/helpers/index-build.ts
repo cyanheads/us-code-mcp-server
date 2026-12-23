@@ -41,6 +41,7 @@ export function writeIndex(path: string, { currentThrough, releasePoint }: Relea
   insert.run('release_point', releasePoint);
   insert.run('current_through', currentThrough);
   insert.run('built_at', new Date().toISOString());
+  insert.run('note_topics', '[]');
 }
 
 /** Builds that a test watches, stops halfway, or lets fail. */

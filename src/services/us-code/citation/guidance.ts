@@ -4,10 +4,12 @@
  * @module services/us-code/citation/guidance
  */
 
+import type { PrintedCommitteeNote } from './committee-note.js';
+
 const SECTION_SIGN = '\u{a7}';
 
 /** `1 reference`, `138 references`. */
-function count(n: number, singular: string): string {
+export function count(n: number, singular: string): string {
   return `${n} ${n === 1 ? singular : `${singular}s`}`;
 }
 
@@ -22,6 +24,13 @@ const REVISION_TOPIC = 'note_topics: ["historicalAndRevision"]';
 function join(items: readonly string[]): string {
   if (items.length < 3) return items.join(' and ');
   return `${items.slice(0, -1).join(', ')}, and ${items.at(-1)}`;
+}
+
+/** `note 1 (1937)`, `notes 2, 3, and 4 (1966)`. */
+function nameNotes({ heading, numbers, year }: PrintedCommitteeNote): string {
+  const [first, ...others] = numbers;
+  const noun = others.length === 0 ? 'note' : 'notes';
+  return `${noun} ${join([first, ...others].map(String))} (${year ?? heading})`;
 }
 
 /** `(Title IX) and "as amended" were set aside`, to begin a sentence with. */
@@ -52,6 +61,11 @@ export const guidance = {
 
   misplaced(first: string, markedAs: string, printed: string, label: string, missing: string) {
     return `OLRC's markup has ${first} in another place, as ${markedAs}. ${printedInside(printed, label, missing)}`;
+  },
+
+  /** For a label that follows the parts of a level instead of standing in one of them. */
+  beside(label: string, part: string, markedAs: string, level: string): string {
+    return `OLRC marks ${label} beside ${part} and not inside it, as ${markedAs}. The text of ${level} is returned and holds both.`;
   },
 
   noSuchLabel(
@@ -95,6 +109,16 @@ export const guidance = {
 
   oldNumber(title: string, number: string, notes: number): string {
     return `Title ${title} has been re-enacted with new numbers. ${revisionNotes(title, number, notes)}`;
+  },
+
+  /** `sections` carry the number's text today, as their amendment notes say. */
+  renumbered(number: string, sections: readonly string[]): string {
+    return `OLRC's notes say that an earlier ${SECTION_SIGN} ${number} was renumbered: it is now ${sections.join(' or ')}. Labels and wording can have changed since; read the amendments note there.`;
+  },
+
+  /** For a live section whose number another one had before. `sections` are where that one is now. */
+  reusedNumber(number: string, sections: readonly string[]): string {
+    return `An earlier ${SECTION_SIGN} ${number} was renumbered and is now ${sections.join(' or ')}. An older document that cites ${SECTION_SIGN} ${number} can mean that one.`;
   },
 
   maybeRange(title: string, from: string, to: string): string {
@@ -165,6 +189,36 @@ export const guidance = {
     return `That appendix item cannot be addressed by number. Call uscode_browse_titles with unit ${appendixKey}.`;
   },
 
+  /**
+   * Names the notes behind it too, since a note of the committee can be a heading without text. They
+   * are read without the rule, which can leave no room for the last of them.
+   */
+  committeeNote({ heading, numbers }: PrintedCommitteeNote): string {
+    const [first, ...behind] = numbers;
+    const points = `The citation points to note ${first}, ${heading}.`;
+    if (behind.length === 0) return `${points} Pass notes: ["${first}"] to read it.`;
+    const [notes, follow, headings] =
+      behind.length === 1
+        ? ['Note', 'follows', 'another heading']
+        : ['Notes', 'follow', 'other headings'];
+    const selected = numbers.map((number) => `"${number}"`).join(', ');
+    return `${points} ${notes} ${join(behind.map(String))} ${follow} it under ${headings}. Pass detail: "outline", notes: [${selected}] to read them.`;
+  },
+
+  /** `asked` is what no note matches: `of 1975`. Absent when the citation leaves the note open. */
+  committeeNotes(
+    rule: string,
+    asked: string | undefined,
+    printed: readonly PrintedCommitteeNote[],
+  ): string {
+    if (printed.length === 0) return `OLRC prints no advisory committee's note under ${rule}.`;
+    const list = printed.map(nameNotes).join('; ');
+    const next = 'Pass the number of one in notes to read it.';
+    return asked === undefined
+      ? `The advisory committee's notes under ${rule}: ${list}. ${next}`
+      : `${rule} has no advisory committee's note ${asked}. The ones it has: ${list}. ${next}`;
+  },
+
   note: 'The citation points to a note under this section. Notes are listed; pass notes with a topic or number to read one.',
 
   etSeq(parentKey: string): string {
@@ -188,8 +242,88 @@ export const guidance = {
       : 'OLRC has a note on what came before this section: pass notes: ["priorProvisions"] to read it.';
   },
 
+  /**
+   * `notes` are those of `unit`. `holds` is the provision that was asked for when `unit` is one around
+   * it. `call` reads the notes, and is absent when the answer has their text.
+   */
+  unshownChanges({
+    call,
+    holds,
+    notes,
+    unit,
+  }: {
+    readonly call: string | undefined;
+    readonly holds: string | undefined;
+    readonly notes: readonly { readonly heading?: string; readonly number: number }[];
+    readonly unit: string;
+  }): string {
+    const [changes, them] = notes.length === 1 ? ['a change', 'it'] : ['changes', 'them'];
+    const around = holds === undefined ? '' : `, which holds ${holds},`;
+    const named = notes.map(
+      ({ heading, number }) => `note ${number}${heading === undefined ? '' : ` (${heading})`}`,
+    );
+    const next = call === undefined ? '' : `: ${call}`;
+    return `OLRC marks ${changes} to ${unit}${around} that the text does not show: ${named.join(', ')}. Read ${them} before quoting${next}.`;
+  },
+
   leftover(tail: string, citation: string): string {
     return `"${tail}" after ${citation} could not be read. Send each provision as its own citation.`;
+  },
+
+  /** For words behind a citation that are not its heading. `isCiting` when they cite something. */
+  otherHeading(
+    words: string,
+    citation: string,
+    headings: readonly string[],
+    isCiting: boolean,
+  ): string {
+    const real = headings.map((heading) => `"${heading}"`).join(' or ');
+    const next = isCiting
+      ? 'and send each provision as its own citation, without words behind it'
+      : 'or send the citation alone to read it as it is now';
+    return `"${words}" after ${citation} is not its heading, which is ${real}. A different heading can mean a wrong number or an older edition. Check the number, ${next}.`;
+  },
+
+  /** For a later item of a list. `choices` are in the Code, or none of them is. */
+  openLevel(
+    labels: string,
+    citation: string,
+    choices: readonly string[],
+    areThere: boolean,
+  ): string {
+    const absent = areThere
+      ? ''
+      : `, ${choices.length > 2 ? 'none' : 'neither'} of which the Code has`;
+    return `"${labels}" after ${citation} can mean ${choices.join(' or ')}${absent}. Send each provision as its own citation, with all of its labels.`;
+  },
+
+  /** For a range of subdivisions that is answered by one of its ends. */
+  unmarkedRange: 'A range is listed only when OLRC marks both of its ends.',
+
+  /** `between` are the sections around that place whose headings name no article. */
+  noSuchArticle(
+    article: string,
+    nearest: readonly { readonly article: string; readonly citation: string }[],
+    between: readonly string[],
+  ): string {
+    const near = nearest.map((each) => `art. ${each.article} (${each.citation})`);
+    const lines = [`No heading in 10 U.S.C. ch. 47 prints article ${article}.`];
+    if (near.length > 0) lines.push(`Nearest: ${near.join(', ')}.`);
+    if (between.length > 0) {
+      const stand = between.length === 1 ? 'stands' : 'stand';
+      lines.push(
+        `${join(between)} ${stand} between them and ${between.length === 1 ? 'names' : 'name'} no article: the heading of a repealed section has none.`,
+      );
+    }
+    return lines.join(' ');
+  },
+
+  lead(lead: string, citation: string): string {
+    return `"${lead}" before ${citation} could not be read, and it can change what is cited. Send the citation alone, or a key or citation for the other provision.`;
+  },
+
+  noRuleSet(rule: string): string {
+    return `Name the set of rules: Fed. R. Civ. P. ${rule}, or the same with Fed. R. Crim. P., Fed. R. Evid., Fed. R. App. P., or Fed. R. Bankr. P.`;
   },
 
   regulation:
@@ -211,7 +345,7 @@ export const guidance = {
   },
 
   unknownForm:
-    'Not read as a citation. To find a law by name, call uscode_search_sections with in: "names"; for a section of that law, then call uscode_find_references with its law value and the section, for example "Pub. L. 93-112, § 504". To search by words, use in: "text".',
+    'Not read as a citation. For a section of an act, call uscode_find_references with the full name of the act and the section, for example "Clean Air Act § 111". To find a law by name, call uscode_search_sections with in: "names"; to search by words, use in: "text".',
 
   /** A chapter, rule, plan, act section, or key that names nothing. */
   noSuchUnit(parentKey: string | undefined): string {

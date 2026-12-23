@@ -5,7 +5,7 @@
  * @module services/us-code/citation/parse-habeas-rule
  */
 
-import { CODE, MARK } from './citation-grammar.js';
+import { CODE, CODE_CITATION, MARK } from './citation-grammar.js';
 import type { CitationReading, HabeasSection } from './parsed-citation.js';
 
 const SECTION = String.raw`(?:${MARK} ?)?(225[45])(?![0-9A-Za-z\u{2013}(])`;
@@ -33,10 +33,16 @@ function sectionOf(text: string): string | undefined {
   return SHORT.test(text) ? '2254' : undefined;
 }
 
-/** Reads a habeas rule, or all of them. Undefined when the text names neither set. */
+/** The section that a set follows, which is no second citation: `28 U.S.C. foll. \u{a7} 2254`. */
+const OWN_SECTION = new RegExp(`28 ?${CODE},? ?(?:${FOLLOWING},? ?)?${SECTION}`, 'giu');
+
+/**
+ * Reads a habeas rule, or all of them. Undefined when the text names neither set, or cites another
+ * provision of the Code beside it.
+ */
 export function readHabeasRule(text: string): CitationReading | undefined {
   const section = sectionOf(text) as HabeasSection | undefined;
-  if (!section) return;
+  if (!section || CODE_CITATION.test(text.replace(OWN_SECTION, ''))) return;
   const rule = RULE.exec(text)?.[1];
   return { kind: 'habeas_rule', section, ...(rule !== undefined && { rule }) };
 }

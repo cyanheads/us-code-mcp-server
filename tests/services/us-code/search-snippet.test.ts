@@ -5,12 +5,23 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { chooseSnippet, HIT_END, HIT_START } from '@/services/us-code/search-snippet.js';
+import {
+  chooseSnippet,
+  HIT_END,
+  HIT_START,
+  type Weigher,
+} from '@/services/us-code/search-snippet.js';
 
 /** Writes `«hit»` the way the index marks it. */
 const marked = (text: string): string =>
   text.replaceAll('\u{ab}', HIT_START).replaceAll('\u{bb}', HIT_END);
-const snippetOf = (text: string): string => chooseSnippet(marked(text));
+/** Every word weighs the same. */
+const evenly: Weigher = (match) => ({ stem: match.toLowerCase(), weight: 1 });
+const snippetOf = (text: string, weigh = evenly): string => chooseSnippet(marked(text), weigh);
+/** Words weigh what the table says, and 1 without an entry. */
+const by =
+  (weights: Readonly<Record<string, number>>): Weigher =>
+  (match) => ({ stem: match, weight: weights[match] ?? 1 });
 const filler = (count: number, word = 'filler'): string => `${word} `.repeat(count).trim();
 const countWords = (text: string): number => text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
 
@@ -61,7 +72,7 @@ describe('a snippet', () => {
     expect(snippet).toContain('filler Pub. L. 94, 90 Stat. 2541, «hit»');
   });
 
-  it('shows the place where most different words were found', () => {
+  it('shows the place where words of equal weight are most in number', () => {
     const text = `«air» «air» «air» ${filler(60)} «air» and «water» ${filler(60)} «water»`;
     expect(snippetOf(text)).toContain('«air» and «water»');
     expect(snippetOf(text)).not.toContain('«air» «air»');
@@ -92,7 +103,7 @@ describe('a snippet', () => {
   });
 
   it('keeps marks that the source prints', () => {
-    expect(chooseSnippet(`a \u{ab}quoted\u{bb} ${HIT_START}hit${HIT_END}`)).toBe(
+    expect(chooseSnippet(`a \u{ab}quoted\u{bb} ${HIT_START}hit${HIT_END}`, evenly)).toBe(
       'a «quoted» «hit»',
     );
   });
@@ -100,5 +111,58 @@ describe('a snippet', () => {
   it('is found in one pass over a text that is all hits', () => {
     const text = `${'«the» «of» '.repeat(200_000)}«end»`;
     expect(countWords(snippetOf(text))).toBe(32);
+  });
+});
+
+describe('the weight of words', () => {
+  const common = '«what» «is» «the» rule «for» it';
+  const far = filler(60);
+
+  it('outdoes their number', () => {
+    const weigh = by({ what: 0.1, is: 0.1, the: 0.01, for: 0.05, penalty: 3, perjury: 6 });
+    const text = `${common} ${far} under «penalty» of «perjury» ${far} «penalty»`;
+    expect(snippetOf(text, weigh)).toContain('under «penalty» of «perjury» filler');
+  });
+
+  it('is counted once for a word that is there again', () => {
+    const text = `«tax» «tax» «tax» ${far} «tax» and «fee»`;
+    expect(snippetOf(text, by({ tax: 5, fee: 1 }))).toContain('«tax» and «fee»');
+  });
+
+  it('is counted once for all forms of a word', () => {
+    const forms: Weigher = (match) => ({ stem: match.slice(0, 3), weight: 1 });
+    const text = `«tax» ${far} «taxes» or «taxed» ${far} «taxing» and «fee»`;
+    expect(snippetOf(text, forms)).toContain('«taxing» and «fee»');
+    // One word to find: the first match is as good as any other.
+    expect(snippetOf(text.replace('«fee»', 'fee'), forms)).toMatch(/^«tax» filler/);
+  });
+
+  it.each([
+    ['the same words', '«air» «sea» «land»', '«land» «air» «sea»'],
+    // Added up as fractions, 0.1 + 0.2 + 0.3 and 0.3 + 0.2 + 0.1 differ in the last place.
+    ['the same words in another order', '«tenth» «fifth» «third»', '«third» «fifth» «tenth»'],
+  ])('leaves the first of two places with %s', (_, first, second) => {
+    const weigh = by({ odd: 0.05, tenth: 0.1, fifth: 0.2, third: 0.3 });
+    for (const [one, other] of [
+      [first, second],
+      [second, first],
+    ]) {
+      // A word before them comes and goes, which adds to the sum and takes from it again.
+      const text = `«odd» ${far} before ${one} ${far} «odd» ${far} later ${other} ${far}`;
+      expect(snippetOf(text, weigh)).toContain(`before ${one}`);
+    }
+  });
+
+  it('keeps the first place after many words that came and went', () => {
+    const weigh = by({ a: 0.1, b: 0.7, c: 1.1, x: 2.3, y: 3.3 });
+    const text = `«x» «y» ${'«a» «b» «c» '.repeat(50_000)}${far} «y» «x» ${far}`;
+    // The whole of the first is worth more: every word of it is within reach of the first two.
+    expect(snippetOf(text, weigh)).toMatch(/^«x» «y» «a» «b» «c» /);
+    const apart = `«x» «y» ${far} ${'«a» «b» «c» '.repeat(50_000)}${far} «y» «x» ${far}`;
+    expect(snippetOf(apart, weigh)).toMatch(/^«x» «y» filler/);
+  });
+
+  it('of nothing leaves the first match', () => {
+    expect(snippetOf(`«the» ${far} «of» «the»`, by({ the: 0, of: 0 }))).toMatch(/^«the» filler/);
   });
 });

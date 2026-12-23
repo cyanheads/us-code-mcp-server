@@ -43,6 +43,13 @@ const SIZES: readonly Omit<WrittenSection, 'title'>[] = [
     words: 'Short.',
     notes: [note('amendments', wordsOf(40_001)), note('codification', 'Brief.')],
   },
+  {
+    number: '9',
+    chapeau:
+      '<subsection identifier="/us/usc/t10/s9/a"><num value="a">(a)</num><content> One.</content></subsection>',
+    parts: { a: 'Two.' },
+    notes: [note('amendments', wordsOf(40_001))],
+  },
 ];
 
 /** A title of 60 sections, the last number of which is used twice. */
@@ -202,6 +209,14 @@ describe('selected notes', () => {
     expect(alone.units[0]?.notes?.[0]?.text).toHaveLength(40_001);
   });
 
+  it('are spoken of once for two parts of one section', async () => {
+    const { guidance, units } = await resultOf('10 U.S.C. § 9(a)', { notes: ['all'] });
+    expect(units.map(({ text }) => text)).toEqual(['(a) One.', '(a) Two.']);
+    expect(guidance).toBe(
+      '2 provisions are labelled (a) in 10 U.S.C. § 9. Use the key to select one. Note 1 on 10 U.S.C. § 9 has 40001 characters. Request it alone, with this citation only and notes: ["1"].',
+    );
+  });
+
   it('keep to 40,000 characters without the text as well', async () => {
     const { guidance, units } = await resultOf('10 U.S.C. § 8', {
       detail: 'outline',
@@ -269,6 +284,54 @@ describe('a call for more than 25 provisions', () => {
     });
     expect(data.results).toHaveLength(25);
     expect(data.deferred).toEqual(['Clean Air Act', '77 USC 1', '/us/usc/t12/s60~2']);
+  });
+
+  it('answers 25 of a longer list of any length and defers the others in order', async () => {
+    const citations = Array.from({ length: 201 }, (_, index) => `12 U.S.C. § ${(index % 59) + 1}`);
+    const { data } = await call(getSectionTool, { citations, detail: 'outline' });
+    expect(data.results.map(({ input }) => input)).toEqual(citations.slice(0, 25));
+    expect(data.deferred).toEqual(citations.slice(25));
+    expect(data.deferred).toHaveLength(176);
+  });
+
+  it('defers an empty citation as it was given, and takes it back', async () => {
+    const citations = ['12 U.S.C. §§ 1 to 25', '', '77 USC 1', ''];
+    const { data, text } = await call(getSectionTool, { citations });
+    expect(data.deferred).toEqual(['', '77 USC 1', '']);
+    expect(text).toContain('- (empty)\n- `77 USC 1`\n- (empty)\n');
+    const { data: rest } = await call(getSectionTool, { citations: data.deferred });
+    expect(rest.results.map(({ input, outcome }) => [input, outcome])).toEqual([
+      ['', 'unparsed'],
+      ['77 USC 1', 'not_found'],
+      ['', 'unparsed'],
+    ]);
+  });
+
+  it('gives every answer to a list of 1,000 once and in order, whatever is in it', async () => {
+    const kinds = [
+      '12 U.S.C. § 7',
+      '',
+      '12 U.S.C. §§ 41 to 44',
+      '12 U.S.C. § 60',
+      '12 U.S.C. § 99',
+      '12 USC 7',
+      '   ',
+      '12 U.S.C. §§ 3, 60, 2',
+      'Clean Air Act',
+      '12 U.S.C. §§ 55 to 60',
+    ];
+    const alone = new Map<string, unknown[]>();
+    const answersOf = (results: readonly Result[]) =>
+      results.map(({ input, outcome, units }) => [input, outcome, units.map(({ key }) => key)]);
+    for (const kind of kinds) {
+      alone.set(kind, answersOf((await walk({ citations: [kind], detail: 'outline' })).results));
+    }
+    const citations = Array.from({ length: 1000 }, (_, index) => kinds[index % kinds.length] ?? '');
+    const { pages, results } = await walk({ citations, detail: 'outline' });
+    expect(Math.max(...pages)).toBe(25);
+    expect(answersOf(results)).toEqual(citations.flatMap((citation) => alone.get(citation)));
+    // The ten kinds lead to 1, 0, 4, 2, 0, 1, 0, 4, 0, and 7 provisions.
+    expect(pages.reduce((sum, page) => sum + page, 0)).toBe(1900);
   });
 
   it('does not count citations that lead to nothing', async () => {

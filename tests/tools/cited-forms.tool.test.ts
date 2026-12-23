@@ -103,6 +103,21 @@ describe('uscode_get_section', () => {
     );
   });
 
+  it('answers each provision of a list on both surfaces, and hands on the rest', async () => {
+    const citations = ['42 U.S.C. § 1983; 10 U.S.C. §§ 252, 332 (2018)'];
+    const { data, markdown, text } = await call(getSectionTool, { citations });
+    expect(data.results.map(({ input, units }) => [input, units[0]?.key])).toEqual([
+      ['42 U.S.C. § 1983', '/us/usc/t42/s1983'],
+      ['10 U.S.C. § 252', '/us/usc/t10/s252'],
+      ['10 U.S.C. § 332', '/us/usc/t10/s332'],
+    ]);
+    expect(markdown.blocks).toContain(data.results[1]?.guidance);
+    expect(text).toContain('Citation: 10 U.S.C. § 252');
+    const one = await call(getSectionTool, { citations, detail: 'full' });
+    expect(one.data.deferred).toEqual(['10 U.S.C. §§ 252, 332 (2018)']);
+    expect(one.text).toContain('10 U.S.C. §§ 252, 332 (2018)');
+  });
+
   it('leads from an edition to the section that had the number', async () => {
     const { guidance, outcome } = await read('10 U.S.C. § 332 (2012)');
     expect(outcome).toBe('found');
@@ -144,6 +159,37 @@ describe('uscode_get_section', () => {
   });
 
   it.each([
+    ['R.S.', 'R.S.'],
+    ['Rev. Stat.', 'R.S.'],
+    ['Act of June 6, 1934, ch. 404', 'June 6, 1934, ch. 404'],
+  ])('hands over a name that the next tool reads for %s', async (law, citation) => {
+    const { guidance } = await read(law);
+    const [, target = ''] = /uscode_find_references with "([^"]+)"/.exec(guidance ?? '') ?? [];
+    expect(target).toBe(citation);
+    const { data } = await call(findReferencesTool, { target });
+    expect(data.target).toMatchObject({ kind: 'law', citation });
+  });
+
+  it('takes the heading it prints, and quotes the real one for another', async () => {
+    const { markdown, text } = await call(getSectionTool, { citations: ['42 U.S.C. § 1983'] });
+    expect(markdown.blocks.length).toBeGreaterThan(0);
+    const [, printed = ''] = /^### (.+)$/m.exec(text) ?? [];
+    expect(printed).toBe('42 U.S.C. § 1983: Heading');
+    const same = await read(printed);
+    expect([same.outcome, same.input, same.units[0]?.key, same.guidance]).toEqual([
+      'found',
+      printed,
+      '/us/usc/t42/s1983',
+      undefined,
+    ]);
+    const other = await read('42 U.S.C. § 1983: Another');
+    expect([other.outcome, other.units]).toEqual(['unparsed', []]);
+    expect(other.guidance).toContain(
+      '"Another" after 42 U.S.C. § 1983 is not its heading, which is "Heading".',
+    );
+  });
+
+  it.each([
     'www.govinfo.gov/link/uscode/42/1983',
     'https://www.law.cornell.edu/uscode/text/42/1983',
   ])('reads the link %s', async (link) => {
@@ -171,6 +217,39 @@ describe('uscode_find_references', () => {
     expect(text).toContain(said);
   });
 
+  it.each(['42 U.S.C. § 1983: Heading', '42 U.S.C. § 1983 - Heading', '42 U.S.C. § 1983 Heading'])(
+    'looks up a section with its heading, and says nothing of it: %s',
+    async (target) => {
+      const alone = await call(findReferencesTool, { target: '42 U.S.C. § 1983' });
+      const { data } = await call(findReferencesTool, { target });
+      expect(data).toEqual(alone.data);
+      expect(data.target.key).toBe('/us/usc/t42/s1983');
+    },
+  );
+
+  it('names what is set aside beside a heading', async () => {
+    const { data } = await call(findReferencesTool, { target: '42 U.S.C. § 1983: Heading (2018)' });
+    expect(data.notice).toContain('(2018) was set aside: only 42 U.S.C. § 1983 is looked up.');
+  });
+
+  it('looks up a number that is gone, whatever its heading was', async () => {
+    const { data } = await call(findReferencesTool, { target: '42 U.S.C. § 9999: Heading' });
+    expect(data.target).toMatchObject({ citation: '42 U.S.C. § 9999', exists: false });
+  });
+
+  it.each([
+    ['42 U.S.C. § 1983: Another', 'is not its heading, which is "Heading".'],
+    ['section 1983 of title 42 - Another', 'is not its heading, which is "Heading".'],
+    [
+      '42 U.S.C. § 1983: Heading; 42 U.S.C. § 300: Heading',
+      'target names more than one provision.',
+    ],
+  ])('refuses another heading, and several citations: %s', async (target, words) => {
+    const { data, message } = await fail(findReferencesTool, { target });
+    expect(data.reason).toBe('target_unparsed');
+    expect(message).toContain(words);
+  });
+
   it('refuses letters that can be a part of the section number', async () => {
     const { data, message } = await fail(findReferencesTool, { target: '42 U.S.C. § 300 ff.' });
     expect(data.reason).toBe('target_unparsed');
@@ -185,6 +264,14 @@ describe('a unit below a chapter', () => {
     const { data } = await call(browseTitlesTool, { unit: SUBCHAPTER });
     expect(data.unit?.key).toBe('/us/usc/t42/ch21/schVI');
     expect(data.children.map(({ key }) => key)).toEqual(['/us/usc/t42/s2000e']);
+  });
+
+  it('can be named with its heading', async () => {
+    const unit = '42 U.S.C. ch. 21: Civil rights';
+    const { data } = await call(browseTitlesTool, { unit });
+    expect(data.unit?.key).toBe('/us/usc/t42/ch21');
+    const inside = await search({ query: 'person', in: 'text', within: unit });
+    expect(inside.hits.length).toBeGreaterThan(1);
   });
 
   it('limits a search', async () => {

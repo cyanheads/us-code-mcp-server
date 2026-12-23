@@ -17,14 +17,17 @@ export const RELEASE: ReleaseInfo = {
   releasePoint: RELEASE_POINT,
 };
 
-/** Names of the cut files: one for each title they are from. */
+/**
+ * Names of the cut files: one for each title they are from. Folders hold other cuts of the same
+ * titles, for tests that name them.
+ */
 export const FIXTURES: readonly string[] = readdirSync(
   new URL('../fixtures/uslm/', import.meta.url),
 ).filter((name) => name.endsWith('.xml'));
 
 /** Name of a title file in OLRC's zip: `usc05A.xml` for `usc05a-acts-without-identifiers.xml`. */
 function publishedName(fixture: string): string {
-  const [, number = '', appendix = ''] = /^usc(\d+)(a?)-/.exec(fixture) ?? [];
+  const [, number = '', appendix = ''] = /(?:^|\/)usc(\d+)(a?)-/.exec(fixture) ?? [];
   return `usc${number}${appendix.toUpperCase()}.xml`;
 }
 

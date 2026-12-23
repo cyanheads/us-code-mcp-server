@@ -3,7 +3,8 @@
  * @module tests/services/us-code/word-list.test
  */
 
-import { describe, expect, it } from 'vitest';
+import { DatabaseSync, StatementSync } from 'node:sqlite';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { indexTexts } from '../../helpers/text-index.js';
 
 const { words } = indexTexts({
@@ -39,6 +40,31 @@ describe('termsForPrefix', () => {
 
   it.each(['xyz', 'regulatoryx', '%', '\u{10ffff}'])('gives nothing for %j', (prefix) => {
     expect(starts(prefix)).toEqual([]);
+  });
+});
+
+describe('a lookup that failed', () => {
+  // SQLITE_NOMEM, which passes.
+  const failure = Object.assign(new Error('out of memory'), { errcode: 7 });
+
+  type Calls = Record<'exec' | 'get', (...values: unknown[]) => unknown>;
+
+  it.each([
+    ['reading', StatementSync.prototype, 'get', 1],
+    ['making its second tokenizer', DatabaseSync.prototype, 'exec', 2],
+  ] as const)('while %s does not hinder the next one', (_, prototype, method, failing) => {
+    const { words: others } = indexTexts({ one: 'regulation', two: 'regular' });
+    const calls = prototype as unknown as Calls;
+    const original = calls[method];
+    let made = 0;
+    const spy = vi.spyOn(calls, method).mockImplementation(function (this: unknown, ...values) {
+      if (++made === failing) throw failure;
+      return Reflect.apply(original, this, values);
+    });
+    onTestFinished(() => spy.mockRestore());
+    expect(() => others.termsForPrefix('regulat')).toThrow(failure);
+    expect(others.termsForPrefix('regulat')).toEqual([{ word: 'regulation', isPrefix: false }]);
+    expect(others.termsForPrefix('REGULAR')).toEqual([{ word: 'regular', isPrefix: false }]);
   });
 });
 
