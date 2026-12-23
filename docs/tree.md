@@ -1,6 +1,6 @@
 # us-code-mcp-server - Directory Structure
 
-Generated on: 2026-12-22 20:10:16
+Generated on: 2026-12-23 01:27:47
 
 ```text
 us-code-mcp-server/
@@ -150,6 +150,8 @@ us-code-mcp-server/
 │   │       │   └── search-sections.tool.ts
 │   │       └── shared/
 │   │           ├── limits.ts
+│   │           ├── named-target.ts
+│   │           ├── note-topics.ts
 │   │           ├── release.ts
 │   │           ├── scope.ts
 │   │           └── unit-summary.ts
@@ -158,21 +160,31 @@ us-code-mcp-server/
 │   │       ├── citation/
 │   │       │   ├── citation-grammar.ts
 │   │       │   ├── citation-lookup.ts
+│   │       │   ├── committee-note.ts
 │   │       │   ├── court-rules.ts
+│   │       │   ├── divide-citation.ts
 │   │       │   ├── format-citation.ts
 │   │       │   ├── guidance.ts
+│   │       │   ├── headed-citation.ts
 │   │       │   ├── label-run.ts
+│   │       │   ├── list-levels.ts
+│   │       │   ├── match-heading.ts
+│   │       │   ├── military-code.ts
 │   │       │   ├── normalize-citation.ts
+│   │       │   ├── parse-article-citation.ts
 │   │       │   ├── parse-chapter.ts
 │   │       │   ├── parse-citation.ts
 │   │       │   ├── parse-code-url.ts
 │   │       │   ├── parse-habeas-rule.ts
 │   │       │   ├── parse-law-citation.ts
+│   │       │   ├── parse-named-law.ts
 │   │       │   ├── parse-plan-citation.ts
 │   │       │   ├── parse-rule-citation.ts
 │   │       │   ├── parsed-citation.ts
 │   │       │   ├── plan-section.ts
 │   │       │   ├── printed-labels.ts
+│   │       │   ├── range-key.ts
+│   │       │   ├── read-list.ts
 │   │       │   ├── resolve-citation.ts
 │   │       │   ├── resolved-citation.ts
 │   │       │   ├── scanner.ts
@@ -180,15 +192,18 @@ us-code-mcp-server/
 │   │       │   ├── section-table.ts
 │   │       │   ├── select-provision.ts
 │   │       │   ├── set-aside.ts
+│   │       │   ├── settle-list.ts
 │   │       │   ├── source-url.ts
 │   │       │   ├── subdivision.ts
-│   │       │   └── unit-address.ts
+│   │       │   ├── unit-address.ts
+│   │       │   └── unit-finder.ts
 │   │       ├── uslm/
 │   │       │   ├── law-links.ts
 │   │       │   ├── law-names.ts
 │   │       │   ├── notes.ts
 │   │       │   ├── render-table.ts
 │   │       │   ├── render-text.ts
+│   │       │   ├── revised-statutes.ts
 │   │       │   ├── source-credit.ts
 │   │       │   ├── text-citations.ts
 │   │       │   ├── text-writer.ts
@@ -196,13 +211,22 @@ us-code-mcp-server/
 │   │       │   ├── uslm-node.ts
 │   │       │   └── uslm-reader.ts
 │   │       ├── build-in-worker.ts
+│   │       ├── code-references.ts
+│   │       ├── code-search.ts
 │   │       ├── compose-text.ts
+│   │       ├── condition.ts
 │   │       ├── index-build.worker.ts
 │   │       ├── index-builder.ts
 │   │       ├── index-directory.ts
+│   │       ├── index-fault.ts
 │   │       ├── index-manager.ts
 │   │       ├── index-problem.ts
+│   │       ├── index-reader.ts
 │   │       ├── index-update.ts
+│   │       ├── name-query.ts
+│   │       ├── named-laws.ts
+│   │       ├── note-reference.ts
+│   │       ├── query-syntax.ts
 │   │       ├── release-point.ts
 │   │       ├── schema.ts
 │   │       ├── search-query.ts
@@ -211,6 +235,7 @@ us-code-mcp-server/
 │   │       ├── us-code-index.ts
 │   │       ├── watchdog.ts
 │   │       ├── word-list.ts
+│   │       ├── word-weight.ts
 │   │       ├── zip-download.ts
 │   │       └── zip-reader.ts
 │   └── index.ts
@@ -225,6 +250,15 @@ us-code-mcp-server/
 │   │   │   ├── download-no-sentence.html
 │   │   │   └── download.html
 │   │   └── uslm/
+│   │       ├── cited-ranges/
+│   │       │   └── usc50-rulemaking.xml
+│   │       ├── committee-notes/
+│   │       │   └── usc28a-civil-rule-19.xml
+│   │       ├── unshown-changes/
+│   │       │   ├── usc05-analysis.xml
+│   │       │   ├── usc21-part.xml
+│   │       │   ├── usc26-amounts.xml
+│   │       │   └── usc50-repeal.xml
 │   │       ├── usc01-title-notes.xml
 │   │       ├── usc02-list-placeholder.xml
 │   │       ├── usc03-signature.xml
@@ -259,6 +293,7 @@ us-code-mcp-server/
 │   │   ├── commonmark.ts
 │   │   ├── framework-require.ts
 │   │   ├── index-build.ts
+│   │   ├── index-damage.ts
 │   │   ├── index-files.ts
 │   │   ├── index-process.ts
 │   │   ├── limited-tools.ts
@@ -290,12 +325,17 @@ us-code-mcp-server/
 │   │       │   ├── citation-batch.test.ts
 │   │       │   ├── citation-guidance.test.ts
 │   │       │   ├── code-url.test.ts
+│   │       │   ├── committee-note.test.ts
 │   │       │   ├── format-citation.test.ts
 │   │       │   ├── former-title-5-appendix.test.ts
 │   │       │   ├── habeas-rules.test.ts
+│   │       │   ├── list-levels.test.ts
+│   │       │   ├── match-heading.test.ts
 │   │       │   ├── parse-citation.test.ts
 │   │       │   ├── parse-law-citation.test.ts
+│   │       │   ├── parse-named-law.test.ts
 │   │       │   ├── printed-labels.test.ts
+│   │       │   ├── range-key.test.ts
 │   │       │   ├── reorganization-plan.test.ts
 │   │       │   ├── resolve-citation.test.ts
 │   │       │   ├── reused-number.test.ts
@@ -308,6 +348,7 @@ us-code-mcp-server/
 │   │       │   ├── notes.test.ts
 │   │       │   ├── render-table.test.ts
 │   │       │   ├── render-text.test.ts
+│   │       │   ├── revised-statutes.test.ts
 │   │       │   ├── source-credit.test.ts
 │   │       │   ├── text-citations.test.ts
 │   │       │   ├── unit-heading.test.ts
@@ -316,8 +357,12 @@ us-code-mcp-server/
 │   │       ├── compose-text.test.ts
 │   │       ├── index-builder.test.ts
 │   │       ├── index-directory.test.ts
+│   │       ├── index-fault.test.ts
 │   │       ├── index-manager.test.ts
+│   │       ├── index-reader.test.ts
 │   │       ├── index-update.test.ts
+│   │       ├── name-query.test.ts
+│   │       ├── named-laws.test.ts
 │   │       ├── release-point.test.ts
 │   │       ├── search-query.test.ts
 │   │       ├── search-snippet.test.ts
@@ -331,16 +376,21 @@ us-code-mcp-server/
 │       ├── browse-titles-pages.test.ts
 │       ├── browse-titles.tool.test.ts
 │       ├── cited-forms.tool.test.ts
+│       ├── committee-notes.tool.test.ts
 │       ├── find-references-complete.test.ts
+│       ├── find-references-names.test.ts
 │       ├── find-references-pages.test.ts
+│       ├── find-references-ranges.test.ts
 │       ├── find-references-tables.test.ts
 │       ├── find-references.tool.test.ts
+│       ├── get-section-changes.test.ts
 │       ├── get-section-size.test.ts
 │       ├── get-section.tool.test.ts
 │       ├── guidance-searches.tool.test.ts
 │       ├── index-state.tool.test.ts
 │       ├── limits-strict.tool.test.ts
 │       ├── limits.tool.test.ts
+│       ├── note-topics.test.ts
 │       ├── rendering.tool.test.ts
 │       ├── search-sections-notices.test.ts
 │       ├── search-sections-paging.test.ts

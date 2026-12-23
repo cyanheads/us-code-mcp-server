@@ -1,6 +1,6 @@
 {
   "name": "us-code-mcp-server",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Read US Code sections by citation with notes and amendment history, trace what a law changed, find citing provisions, and search statutes via MCP. STDIO or Streamable HTTP.",
   "author": {
     "name": "cyanheads",
