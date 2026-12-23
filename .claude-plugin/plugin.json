@@ -2,11 +2,11 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "us-code-mcp-server",
   "version": "0.1.1",
-  "description": "Resolve US Code citations, read sections with their notes and amendment history, search statutes, and find citing provisions via MCP. STDIO or Streamable HTTP.",
+  "description": "Read US Code sections by citation with notes and amendment history, trace what a law changed, find citing provisions, and search statutes via MCP. STDIO or Streamable HTTP.",
   "author": {
-    "name": "Casey Hand",
+    "name": "cyanheads",
     "email": "casey@caseyjhand.com",
-    "url": "https://caseyjhand.com"
+    "url": "https://github.com/cyanheads"
   },
   "homepage": "https://github.com/cyanheads/us-code-mcp-server#readme",
   "repository": "https://github.com/cyanheads/us-code-mcp-server",
@@ -37,13 +37,13 @@
     "index_dir": {
       "type": "string",
       "title": "Index directory",
-      "description": "Directory that holds the index, about 670 MB. Processes may share it. Use a local disk. Leave blank for the cache directory of the user.",
+      "description": "Directory that holds the index, about 670 MB. Processes may share it. Use a local disk. Leave blank for the user's cache directory.",
       "default": ""
     },
     "refresh_hours": {
       "type": "number",
       "title": "Hours between checks",
-      "description": "Whole hours between checks for a new release point of the Code. 0 builds a missing index and never checks again.",
+      "description": "Whole hours between checks for a new release point of the Code. 0 builds a missing or damaged index and never checks again.",
       "default": 24,
       "min": 0,
       "max": 8760

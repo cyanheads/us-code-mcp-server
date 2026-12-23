@@ -1,11 +1,11 @@
 {
   "name": "us-code-mcp-server",
   "version": "0.1.1",
-  "description": "Resolve US Code citations, read sections with their notes and amendment history, search statutes, and find citing provisions via MCP. STDIO or Streamable HTTP.",
+  "description": "Read US Code sections by citation with notes and amendment history, trace what a law changed, find citing provisions, and search statutes via MCP. STDIO or Streamable HTTP.",
   "author": {
-    "name": "Casey Hand",
+    "name": "cyanheads",
     "email": "casey@caseyjhand.com",
-    "url": "https://caseyjhand.com"
+    "url": "https://github.com/cyanheads"
   },
   "homepage": "https://github.com/cyanheads/us-code-mcp-server#readme",
   "repository": "https://github.com/cyanheads/us-code-mcp-server",
@@ -35,8 +35,8 @@
   "mcpServers": "./.codex-plugin/mcp.json",
   "interface": {
     "displayName": "us-code-mcp-server",
-    "shortDescription": "Resolve US Code citations, read sections with their notes and amendment history, search statutes, and find citing provisions via MCP. STDIO or Streamable HTTP.",
-    "longDescription": "Look up federal statutes in the United States Code, as published by the House Office of the Law Revision Counsel. Paste a citation in any common form, down to the subsection, and read the text with its source credits, amendment history, and editorial notes. Search the Code by words, browse titles and chapters, and list the provisions elsewhere in the Code that cite a section. Every answer names the release point it is current through, and sections and search results say whether their title is positive law.",
+    "shortDescription": "Read US Code sections by citation with notes and amendment history, trace what a law changed, find citing provisions, and search statutes via MCP. STDIO or Streamable HTTP.",
+    "longDescription": "Look up federal statutes in the United States Code, as published by the House Office of the Law Revision Counsel. Paste a citation in any common form, down to the subsection, and read the text with its source credit, amendment history, and editorial notes. Search the Code by words, browse titles and chapters, list the provisions that cite a section, and see which sections a law enacted, amended, or repealed. Every answer names the release point it is current through, and sections and search results say whether their title is positive law. The first run downloads 109 MB and builds a local index of about 670 MB.",
     "developerName": "cyanheads",
     "category": "research",
     "capabilities": [
