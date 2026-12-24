@@ -4,7 +4,7 @@ description: Trace United States Code law with the uscode_* tools. Use when goin
 license: Apache-2.0
 metadata:
   author: cyanheads
-  version: "1.1"
+  version: "1.2"
 ---
 
 ## Scope
@@ -28,7 +28,7 @@ The general and permanent statutes of the United States as the Office of the Law
 
 ### Before quoting or citing
 
-- **An act's section number is not a Code section number.** Section 10(b) of the Securities Exchange Act is 15 U.S.C. § 78j(b), and section 504 of the Rehabilitation Act is 29 U.S.C. § 794. Convert it with the act-to-Code workflow; never put the act's number after a title number.
+- **An act's section number is usually not a Code section number.** Section 10(b) of the Securities Exchange Act is 15 U.S.C. § 78j(b), and section 504 of the Rehabilitation Act is 29 U.S.C. § 794. Convert it with the act-to-Code workflow; never put the act's number after a title number. The exception is an act codified directly into a positive-law title, such as the Copyright Act (17 U.S.C. § 107) or the Gun Control Act of 1968 (18 U.S.C. § 922): when the number matches a section in that positive-law title tied to the act, `uscode_find_references` refuses as ambiguous and lists both the Code section and the public-law target so you can choose the one meant.
 - **On `ambiguous`, compare the units before choosing.** Congress enacted 28 U.S.C. § 1932 twice and 8 U.S.C. § 1182(t) twice. Pick by heading and text, then use the key, and say in the citation which one is meant.
 - **Civil Rules and Supplemental Rules share numbers.** `Fed. R. Civ. P. 5` is the general rule on serving papers. The Social Security rule 5 has to be asked for as `Social Security Supplemental Rule 5`, an admiralty rule by its letter.
 - **`status: current` does not rule out a repeal or amendment.** When `guidance` names a `prospectiveAmendment` note, read it before quoting.
@@ -48,7 +48,7 @@ The general and permanent statutes of the United States as the Office of the Law
 
 ## Workflows
 
-**From a section of an act to the Code.** Call `uscode_find_references` with the act's full name and section, `Securities Exchange Act of 1934, § 10(b)`, and `in: "source_credit"`: it returns 15 U.S.C. § 78j. Use the full name, not a short form or acronym; an ambiguous name is refused with targets to copy. The subdivision usually keeps its letter, so § 10(b) is § 78j(b); confirm it in the text. With more than one row, read `cites` before choosing. Either the subsections were codified apart (Pub. L. 111–148, § 1501(a) is 42 U.S.C. § 18091 and § 1501(b) is 26 U.S.C. § 5000A), or the law has divisions that each use the number (Pub. L. 116–260, § 101 returns sections from seven of them). An amending law numbers its own sections, not those of the act it amends.
+**From a section of an act to the Code.** Call `uscode_find_references` with the act's full name and section, `Securities Exchange Act of 1934, § 10(b)`, and `in: "source_credit"`: it returns 15 U.S.C. § 78j. Use the full name, not a short form or acronym; an ambiguous name is refused with targets to copy, and an act in a positive-law title whose section number also matches a Code section it enacted, amended, or belongs to (such as `Copyright Act § 107`) is refused with both the Code section and the public-law target. The subdivision usually keeps its letter, so § 10(b) is § 78j(b); confirm it in the text. With more than one row, read `cites` before choosing. Either the subsections were codified apart (Pub. L. 111–148, § 1501(a) is 42 U.S.C. § 18091 and § 1501(b) is 26 U.S.C. § 5000A), or the law has divisions that each use the number (Pub. L. 116–260, § 101 returns sections from seven of them). An amending law numbers its own sections, not those of the act it amends.
 
 **Everything a law did.** Call `uscode_find_references` with the law and no section, and read rows by `foundIn`:
 
