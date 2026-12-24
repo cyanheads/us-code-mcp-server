@@ -1,6 +1,6 @@
 # us-code-mcp-server - Directory Structure
 
-Generated on: 2026-12-23 01:27:47
+Generated on: 2026-12-24 03:09:03
 
 ```text
 us-code-mcp-server/
@@ -25,6 +25,7 @@ us-code-mcp-server/
 │   └── settings.json
 ├── changelog/
 │   ├── 0.1.x/
+│   ├── 0.2.x/
 │   └── template.md
 ├── docs/
 │   └── design.md
