@@ -8,7 +8,7 @@
  * Version of what a build writes. Raise it for any change to the rows, parser fixes included: an
  * installed server otherwise keeps serving the old ones until the next release point.
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** Where a law is named. The value of `laws.place`. */
 export const LAW_PLACE = { text: 0, sourceCredit: 1, note: 2, heading: 3 } as const;

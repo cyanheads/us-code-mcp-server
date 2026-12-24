@@ -7,8 +7,11 @@
  */
 
 import {
+  closeSync,
   existsSync,
+  fsyncSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -24,6 +27,7 @@ import { logger, requestContextService, withExtra } from '@cyanheads/mcp-ts-core
 import { primaryCode } from './index-fault.js';
 import { IndexProblem } from './index-problem.js';
 import { SCHEMA_VERSION } from './schema.js';
+import { UsCodeIndex } from './us-code-index.js';
 
 const POINTER = `current-s${SCHEMA_VERSION}.json`;
 const LOCK = `build-s${SCHEMA_VERSION}.lock`;
@@ -32,13 +36,14 @@ const REJECTION = `rejected-s${SCHEMA_VERSION}.json`;
 const INDEX_PREFIX = `uscode-s${SCHEMA_VERSION}-`;
 const BUILD_PREFIX = `.build-s${SCHEMA_VERSION}-`;
 const DOWNLOAD_PREFIX = 'download-';
+const INDEX_FILE = /^uscode-[\w.-]+\.db$/;
 
 const NEEDED_BYTES = 1_000_000_000;
 const OLD_SCHEMA_LIMIT_MS = 7 * 24 * 60 * 60_000;
 const SQLITE_BUSY = 5;
 
 const IndexPointerSchema = z.object({
-  file: z.string().regex(/^uscode-[\w.-]+\.db$/),
+  file: z.string().regex(INDEX_FILE),
   releasePoint: z.string(),
   currentThrough: z.string(),
   builtAt: z.iso.datetime(),
@@ -65,11 +70,14 @@ export type IndexPointer = Readonly<z.infer<typeof IndexPointerSchema>>;
 /** The pointer of a file that was found damaged. */
 export type DamagedPointer = IndexPointer & { readonly damagedAt: string };
 
-/**
- * Whether two pointers mean the same file. One that was lost and built again keeps its name.
- */
+/** Whether two pointers mean the same file. One that was lost and built again keeps its name. */
 export function isSameBuild(a: IndexPointer, b: IndexPointer): boolean {
   return a.file === b.file && a.builtAt === b.builtAt;
+}
+
+/** Whether a candidate pointer satisfies the schema written to disk. */
+export function isValidPointer(value: unknown): value is IndexPointer {
+  return IndexPointerSchema.safeParse(value).success;
 }
 
 const IndexProgressSchema = z.discriminatedUnion('phase', [
@@ -167,11 +175,47 @@ export class IndexDirectory {
     }
   }
 
-  /** Writes a file next to the one it will replace, and returns the step that puts it in place. */
-  #prepare(name: string, value: unknown): () => void {
+  /**
+   * Writes a file next to the one it will replace, and returns the step that puts it in place.
+   * Durable writes flush the file descriptor before renaming and best-effort sync the directory.
+   */
+  #prepare(name: string, value: unknown, durable = false): () => void {
     const temporary = join(this.#path, `${name}.${process.pid}`);
-    writeFileSync(temporary, JSON.stringify(value));
-    return () => renameSync(temporary, join(this.#path, name));
+    const data = JSON.stringify(value);
+    if (durable) {
+      const fd = openSync(temporary, 'w');
+      try {
+        writeFileSync(fd, data);
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+    } else {
+      writeFileSync(temporary, data);
+    }
+    return () => {
+      renameSync(temporary, join(this.#path, name));
+      if (durable) this.#syncDirectory();
+    };
+  }
+
+  /** Flushes directory metadata on POSIX; ignored where directory fsync is unsupported. */
+  #syncDirectory(): void {
+    let fd: number | undefined;
+    try {
+      fd = openSync(this.#path, 'r');
+      fsyncSync(fd);
+    } catch {
+      // Directory fsync fails with EINVAL/EPERM/EBADF/EISDIR on some filesystems and Windows.
+    } finally {
+      if (fd !== undefined) {
+        try {
+          closeSync(fd);
+        } catch {
+          // Descriptor could not be closed after failing.
+        }
+      }
+    }
   }
 
   readPointer(): IndexPointer | undefined {
@@ -191,7 +235,7 @@ export class IndexDirectory {
   }
 
   writePointer(pointer: IndexPointer): void {
-    this.#prepare(POINTER, pointer)();
+    this.#prepare(POINTER, pointer, true)();
   }
 
   /**
@@ -226,7 +270,7 @@ export class IndexDirectory {
     const before = this.readRejection();
     const failures = before?.releasePoint === releasePoint ? before.failures + 1 : 1;
     const at = new Date().toISOString();
-    this.#prepare(REJECTION, { releasePoint, failures, at } satisfies Rejection)();
+    this.#prepare(REJECTION, { releasePoint, failures, at } satisfies Rejection, true)();
   }
 
   clearRejection(): void {
@@ -241,6 +285,17 @@ export class IndexDirectory {
 
   hasIndex(pointer: IndexPointer): boolean {
     return existsSync(this.indexPath(pointer));
+  }
+
+  /** Index files of this schema version in the directory. Empty when it cannot be read. */
+  indexFiles(): string[] {
+    try {
+      return readdirSync(this.#path)
+        .filter((name) => name.startsWith(INDEX_PREFIX) && INDEX_FILE.test(name))
+        .sort();
+    } catch {
+      return [];
+    }
   }
 
   /** Where this process builds. */
@@ -270,7 +325,7 @@ export class IndexDirectory {
     const replaced = this.readPointer()?.file;
     const file = `${INDEX_PREFIX}${fileSafe(index.releasePoint)}.db`;
     // Whatever needs disk space comes before the first rename.
-    const replacePointer = this.#prepare(POINTER, { file, ...index } satisfies IndexPointer);
+    const replacePointer = this.#prepare(POINTER, { file, ...index } satisfies IndexPointer, true);
     renameSync(this.buildPath, join(this.#path, file));
     replacePointer();
     return replaced === file ? undefined : replaced;
@@ -298,10 +353,33 @@ export class IndexDirectory {
     this.#removeWhere((name) => name.startsWith(`${BUILD_PREFIX}${process.pid}.db`));
   }
 
+  /** Whether a candidate index file opens cleanly and yields a valid recovered pointer. */
+  #canOpenIndex(name: string): boolean {
+    let index: UsCodeIndex | undefined;
+    try {
+      index = UsCodeIndex.open(join(this.#path, name));
+      const { linkedRefs, sections } = index.counts();
+      return isValidPointer({
+        file: name,
+        releasePoint: index.release.releasePoint,
+        currentThrough: index.release.currentThrough,
+        builtAt: index.builtAt,
+        checkedAt: index.builtAt,
+        sections,
+        linkedRefs,
+      });
+    } catch {
+      return false;
+    } finally {
+      index?.close();
+    }
+  }
+
   /**
    * Deletes what stopped processes left, and a damaged index. Only for the holder of the lock, and
    * only when the pointer was not replaced within the last minute, unless its file is damaged: a
-   * process may still be reading the file it named before.
+   * process may still be reading the file it named before. When no pointer can be read, sound
+   * index files of the current schema stay intact so recovery can adopt them.
    */
   removeLeftovers(): void {
     const pointer = this.readPointer();
@@ -312,7 +390,9 @@ export class IndexDirectory {
         name.startsWith(`${POINTER}.`) ||
         name.startsWith(`${PROGRESS}.`) ||
         name.startsWith(`${REJECTION}.`) ||
-        (name.startsWith(INDEX_PREFIX) && name !== inUse),
+        (name.startsWith(INDEX_PREFIX) &&
+          name !== inUse &&
+          (pointer !== undefined || !INDEX_FILE.test(name) || !this.#canOpenIndex(name))),
     );
     this.#removeOldSchemas();
   }

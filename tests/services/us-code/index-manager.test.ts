@@ -18,6 +18,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BuildLock } from '@/services/us-code/index-directory.js';
@@ -798,13 +799,15 @@ describe('two processes with an index', () => {
 
 describe('an index that cannot be used', () => {
   const index = () => join(path, indexFile(POINT));
+  const setMeta = (filePath: string, key: string, value: string): void => {
+    using db = new DatabaseSync(filePath);
+    db.prepare('UPDATE meta SET value = ? WHERE key = ?').run(value, key);
+  };
 
   it.each([
     ['is not a database', () => writeFileSync(index(), Buffer.alloc(8192, 7))],
     ['is empty', () => truncateSync(index(), 0)],
     ['is missing', () => rmSync(index())],
-    ['has a damaged pointer', () => writeFileSync(join(path, POINTER), '{"file":')],
-    ['has no pointer', () => rmSync(join(path, POINTER))],
   ])('is built again when it %s, although no check is due', async (_, damage) => {
     await seed(HOUR_MS);
     damage();
@@ -820,6 +823,112 @@ describe('an index that cannot be used', () => {
     expect(filesIn(path)).toEqual([LOCK, POINTER, indexFile(POINT)].sort());
   });
 
+  it.each([
+    ['is missing', () => rmSync(join(path, POINTER))],
+    ['is empty', () => truncateSync(join(path, POINTER), 0)],
+    ['is damaged JSON', () => writeFileSync(join(path, POINTER), '{"file":')],
+  ])(
+    'recovers a sound index when the pointer %s, even while OLRC is unreachable',
+    async (_, breakPointer) => {
+      await seed(HOUR_MS);
+      breakPointer();
+      olrc.outage = { kind: 'refuse' };
+      const manager = make();
+      manager.start();
+      expect(await pointOf(manager)).toBe(POINT);
+      await idle();
+      expect(existsSync(index())).toBe(true);
+      expect(readJson(path, POINTER)).toMatchObject({
+        file: indexFile(POINT),
+        releasePoint: POINT,
+      });
+      expect(build.releases).toEqual([]);
+    },
+  );
+
+  it('preserves a stale recovered index and records lastProblem when OLRC is unreachable', async () => {
+    await seed(2 * DAY_MS);
+    setMeta(index(), 'built_at', '2026-12-20T12:00:00.000Z');
+    rmSync(join(path, POINTER));
+    olrc.outage = { kind: 'refuse' };
+    const manager = make();
+    manager.start();
+    // Served immediately without waiting for the background retry loop to finish.
+    expect((await manager.acquire(never)).release.releasePoint).toBe(POINT);
+    await idle();
+    expect(existsSync(index())).toBe(true);
+    expect(readJson(path, POINTER)).toMatchObject({
+      file: indexFile(POINT),
+      releasePoint: POINT,
+      builtAt: '2026-12-20T12:00:00.000Z',
+      checkedAt: '2026-12-20T12:00:00.000Z',
+      lastProblem: 'Could not reach uscode.house.gov.',
+    });
+    expect(manager.status()).toMatchObject({
+      builtAt: '2026-12-20T12:00:00.000Z',
+      lastCheckedAt: '2026-12-20T12:00:00.000Z',
+      lastProblem: 'Could not reach uscode.house.gov.',
+    });
+  });
+
+  it('recovers a sound index and rewrites its pointer without fetching when refreshHours is 0', async () => {
+    await seed(2 * DAY_MS);
+    rmSync(join(path, POINTER));
+    const manager = make({ refreshHours: 0 });
+    manager.start();
+    expect(await pointOf(manager)).toBe(POINT);
+    await idle();
+    expect(olrc.requests).toEqual([]);
+    expect(readJson(path, POINTER)).toMatchObject({
+      file: indexFile(POINT),
+      releasePoint: POINT,
+    });
+  });
+
+  it('picks the newest openable index by built_at when multiple files exist without a pointer, and cleans up the rest', async () => {
+    mkdirSync(path, { recursive: true });
+    writeIndex(join(path, indexFile('119-160')), {
+      releasePoint: '119-160',
+      currentThrough: 'Public Law 119-160',
+    });
+    setMeta(join(path, indexFile('119-160')), 'built_at', '2026-12-20T12:00:00.000Z');
+    writeIndex(join(path, indexFile('119-162')), {
+      releasePoint: '119-162',
+      currentThrough: 'Public Law 119-162',
+    });
+    setMeta(join(path, indexFile('119-162')), 'built_at', '2026-12-22T11:30:00.000Z');
+    writeFileSync(join(path, indexFile('119-163')), Buffer.alloc(8192, 7));
+
+    const manager = make();
+    manager.start();
+    expect(await pointOf(manager)).toBe('119-162');
+    await idle();
+    expect(olrc.requests).toEqual([]);
+    expect(filesIn(path)).toEqual([LOCK, POINTER, indexFile('119-162')].sort());
+    expect(readJson(path, POINTER)).toMatchObject({
+      file: indexFile('119-162'),
+      releasePoint: '119-162',
+      builtAt: '2026-12-22T11:30:00.000Z',
+      checkedAt: '2026-12-22T11:30:00.000Z',
+    });
+  });
+
+  it.each([
+    ['corrupt', () => writeFileSync(index(), Buffer.alloc(8192, 7))],
+    ['empty', () => truncateSync(index(), 0)],
+    ['of another schema version', () => setMeta(index(), 'schema_version', '999')],
+  ])('deletes a %s index and rebuilds when the pointer is missing', async (_, ruin) => {
+    await seed(HOUR_MS);
+    ruin();
+    rmSync(join(path, POINTER));
+    const manager = make();
+    manager.start();
+    expect(await pointOf(manager)).toBe(POINT);
+    await idle();
+    expect(olrc.zipRequests).toHaveLength(1);
+    expect(filesIn(path)).toEqual([LOCK, POINTER, indexFile(POINT)].sort());
+  });
+
   it('is built again even when the index is never refreshed', async () => {
     await seed(HOUR_MS);
     truncateSync(index(), 0);
@@ -829,7 +938,7 @@ describe('an index that cannot be used', () => {
     expect(olrc.zipRequests).toHaveLength(1);
   });
 
-  it('stays in use while it is open, and is built again at the next check', async () => {
+  it('stays in use while it is open when the pointer is deleted, and rewrites the pointer at the next check', async () => {
     await seed(23 * HOUR_MS);
     const [manager, reader] = [make(), make({ refreshHours: 0 })];
     manager.start();
@@ -842,11 +951,38 @@ describe('an index that cannot be used', () => {
 
     await clock.advance(HOUR_MS - 1001);
     await idle();
-    expect(build.releases).toHaveLength(1);
-    // The new file has the name of the old one, and is told apart by the time of its build.
-    const { index: reopened } = await answer(reader);
-    expect(reopened?.builtAt).toBe('2026-12-22T13:00:00.000Z');
-    expect(reader.status().builtAt).toBe('2026-12-22T13:00:00.000Z');
+    expect(build.releases).toEqual([]);
+    expect(readJson(path, POINTER)).toMatchObject({
+      file: indexFile(POINT),
+      releasePoint: POINT,
+    });
+    expect(await pointOf(reader)).toBe(POINT);
+  });
+
+  it('keeps checkedAt and staleSince intact when the pointer disappears while serving an older build', async () => {
+    await seed(HOUR_MS);
+    const oldBuiltAt = '2026-12-01T00:00:00.000Z';
+    const freshCheckedAt = readJson(path, POINTER).checkedAt;
+    setMeta(index(), 'built_at', oldBuiltAt);
+    writeFileSync(
+      join(path, POINTER),
+      JSON.stringify({
+        ...readJson(path, POINTER),
+        builtAt: oldBuiltAt,
+        checkedAt: freshCheckedAt,
+      }),
+    );
+    const manager = make();
+    manager.start();
+    expect(await pointOf(manager)).toBe(POINT);
+    expect(manager.status()).toMatchObject({ lastCheckedAt: freshCheckedAt });
+    expect(manager.status().staleSince).toBeUndefined();
+
+    rmSync(join(path, POINTER));
+    await clock.advance(1001);
+    expect(await pointOf(manager)).toBe(POINT);
+    expect(manager.status()).toMatchObject({ lastCheckedAt: freshCheckedAt });
+    expect(manager.status().staleSince).toBeUndefined();
   });
 
   it('stays in use when its whole directory is deleted, and is built again at the next check', async () => {
@@ -1509,6 +1645,18 @@ describe.skipIf(process.getuid?.() === 0)('a directory that can be read but not 
     manager.start();
     expect(await pointOf(manager)).toBe(POINT);
     expect(manager.status().lastProblem).toBe(problem);
+  });
+
+  it('recovers and serves a sound index when the pointer is missing too, keeping the write failure in memory', async () => {
+    await seed(HOUR_MS);
+    rmSync(join(path, POINTER));
+    chmodSync(path, 0o555);
+    const manager = make();
+    manager.start();
+    expect(await pointOf(manager)).toBe(POINT);
+    await turn();
+    expect(manager.status().lastProblem).toBe(problem);
+    expect(olrc.requests).toEqual([]);
   });
 
   it('is the cause when there is no index in it, and nothing is downloaded', async () => {

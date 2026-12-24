@@ -70,6 +70,18 @@ describe('opening', () => {
     expect(new Date(index.builtAt).toISOString()).toBe(index.builtAt);
   });
 
+  it('reports section and linked-reference counts from meta and falls back to the tables when absent', () => {
+    const expected = { sections: code.result.sections, linkedRefs: code.result.linkedReferences };
+    expect(index.counts()).toEqual(expected);
+    const withoutCounts = changed(
+      'no-counts.db',
+      "DELETE FROM meta WHERE key IN ('sections', 'linked_refs')",
+    );
+    const opened = UsCodeIndex.open(withoutCounts);
+    onTestFinished(() => opened.close());
+    expect(opened.counts()).toEqual(expected);
+  });
+
   it.each(['schema_version', 'release_point', 'current_through', 'built_at', 'note_topics'])(
     'fails without a %s, which a build writes last',
     (key) => {

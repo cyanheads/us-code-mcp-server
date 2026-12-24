@@ -5,8 +5,17 @@
  */
 
 import * as fs from 'node:fs';
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  fsyncSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   IndexDirectory,
@@ -14,6 +23,7 @@ import {
   type IndexProgress,
 } from '@/services/us-code/index-directory.js';
 import { SCHEMA_VERSION } from '@/services/us-code/schema.js';
+import { writeIndex } from '../../helpers/index-build.js';
 import {
   buildFile,
   downloadFile,
@@ -31,7 +41,11 @@ import { temporaryDirectory } from '../../helpers/temporary-directory.js';
 // How much room a volume has is up to the machine.
 vi.mock('node:fs', async (importOriginal) => {
   const original = await importOriginal<typeof fs>();
-  return { ...original, statfsSync: vi.fn(original.statfsSync) };
+  return {
+    ...original,
+    fsyncSync: vi.fn(original.fsyncSync),
+    statfsSync: vi.fn(original.statfsSync),
+  };
 });
 
 const NOW = '2026-12-22T12:00:00.000Z';
@@ -137,6 +151,51 @@ describe('the pointer', () => {
     expect(directory.hasIndex(pointer)).toBe(false);
     put({ [pointer.file]: 'index' });
     expect(directory.hasIndex(pointer)).toBe(true);
+  });
+
+  it('flushes pointer and rejection writes to disk, skips fsync for progress, and tolerates directory fsync failure', () => {
+    const sync = vi.mocked(fsyncSync);
+    sync.mockClear();
+    directory.writePointer(pointer);
+    expect(sync).toHaveBeenCalled();
+
+    sync.mockClear();
+    directory.recordRejection('119-163');
+    expect(sync).toHaveBeenCalled();
+
+    sync.mockClear();
+    directory.writeProgress({ phase: 'checking' });
+    expect(sync).not.toHaveBeenCalled();
+
+    // Directory fsync can return EINVAL/EPERM/EBADF on some filesystems or Windows.
+    sync.mockClear();
+    sync
+      .mockImplementationOnce(() => {})
+      .mockImplementationOnce(() => {
+        throw Object.assign(new Error('unsupported dir sync'), { code: 'EINVAL' });
+      });
+    expect(() => directory.writePointer(pointer)).not.toThrow();
+    expect(directory.readPointer()).toEqual(pointer);
+    expect(sync).toHaveBeenCalledTimes(2);
+
+    // File fsync failures must still propagate.
+    sync.mockImplementationOnce(() => {
+      throw Object.assign(new Error('disk io error'), { code: 'EIO' });
+    });
+    expect(() => directory.writePointer(pointer)).toThrow('disk io error');
+  });
+
+  it('lists only candidate index files of the current schema version', () => {
+    put({
+      [indexFile('119-160')]: 'a',
+      [indexFile('119-162not155')]: 'b',
+      [`${indexFile('119-160')}-journal`]: '',
+      [buildFile(123)]: 'c',
+      [`uscode-s${SCHEMA_VERSION + 1}-119-162.db`]: 'd',
+      [`uscode-s${SCHEMA_VERSION}-bad name.db`]: 'e',
+      'notes.txt': 'f',
+    });
+    expect(directory.indexFiles()).toEqual([indexFile('119-160'), indexFile('119-162not155')]);
   });
 });
 
@@ -272,10 +331,26 @@ describe('leftovers', () => {
     expect(filesIn(path)).toEqual([POINTER, ...Object.keys(kept)].sort());
   });
 
-  it('include every index when no pointer can be read', () => {
-    put({ [POINTER]: '{', [indexFile('119-160')]: 'index', [indexFile('119-161')]: 'index' });
+  it('keeps sound indexes and removes corrupt or unrecoverable ones when no pointer can be read', () => {
+    writeIndex(join(path, indexFile('119-161')), {
+      releasePoint: '119-161',
+      currentThrough: 'Public Law 119-161',
+    });
+    const invalidBuiltAt = join(path, indexFile('119-159'));
+    writeIndex(invalidBuiltAt, {
+      releasePoint: '119-159',
+      currentThrough: 'Public Law 119-159',
+    });
+    const db = new DatabaseSync(invalidBuiltAt);
+    db.prepare("UPDATE meta SET value = 'not-an-iso-date' WHERE key = 'built_at'").run();
+    db.close();
+    put({
+      [POINTER]: '{',
+      [indexFile('119-160')]: 'corrupt',
+      [`${indexFile('119-161')}-journal`]: '',
+    });
     directory.removeLeftovers();
-    expect(filesIn(path)).toEqual([POINTER]);
+    expect(filesIn(path)).toEqual([POINTER, indexFile('119-161')].sort());
   });
 
   it('of this process alone go when its build fails', () => {

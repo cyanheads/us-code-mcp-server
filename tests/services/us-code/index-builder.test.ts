@@ -22,6 +22,7 @@ import {
   buildPaths,
   packFixtures,
   packTitles,
+  placeholder,
   RELEASE,
   section,
 } from '../../helpers/uslm-index.js';
@@ -661,10 +662,28 @@ describe('references read from the wording', () => {
     ]);
   });
 
-  describe('of a range', () => {
-    const placeholder = (identifier: string) =>
-      `<section status="repealed" identifier="${identifier}"><num value="x">[\u{a7}\u{a7} x.</num><heading> Repealed]</heading></section>`;
+  it('keep real hyphenated single sections in tier 1 and tier 2, and drop unlinked ranges with nonexistent ends', async () => {
+    expect(
+      await referencesIn([
+        {
+          content:
+            section(
+              '10',
+              '1',
+              'See section 1a\u{2013}2, section 1445\u{2013}2, <ref href="/us/usc/t10/s73b\u{2013}2">section 73b\u{2013}2</ref>, and sections 781\u{2013}790.',
+            ) +
+            section('10', '1a\u{2013}2', 'Rising single section.') +
+            placeholder('/us/usc/t10/s1445...1446'),
+        },
+      ]),
+    ).toEqual([
+      '10/s1 -> 10:1a\u{2013}2 wording',
+      '10/s1 -> 10:1445\u{2013}2 wording',
+      '10/s1 -> 10:73b\u{2013}2 link',
+    ]);
+  });
 
+  describe('of a range', () => {
     /** Citing unit with its subdivision, and the range, in document order. */
     async function rangesIn(titles: Parameters<typeof packTitles>[0]): Promise<string[]> {
       const { index, path } = await buildFrom(directory, packTitles(titles));
@@ -762,6 +781,70 @@ describe('references read from the wording', () => {
           citing('Words.', note('historicalAndRevision', 'Based on 10 U.S.C. 3 to 9.')),
         ),
       ).toEqual([]);
+    });
+
+    it('split a linked range whose ends do not exist into its ends without adding a range row', async () => {
+      const titles = [
+        {
+          number: '10',
+          content: section(
+            '10',
+            '1',
+            'See <ref href="/us/usc/t46/s781\u{2013}790">46 U.S.C. 781\u{2013}790</ref>, <ref href="/us/usc/t40/s270a\u{2013}270d">40 U.S.C. 270a\u{2013}270d</ref>, and <ref href="/us/usc/t18/s611\u{2013}626">18 U.S.C. 611\u{2013}626</ref>.',
+          ),
+        },
+        {
+          number: '18',
+          content: section('18', '611', 'Exists.') + section('18', '612', 'Between.'),
+        },
+      ];
+      expect(await referencesIn(titles)).toEqual([
+        '10/s1 -> 46:781 link',
+        '10/s1 -> 46:790 link',
+        '10/s1 -> 40:270a link',
+        '10/s1 -> 40:270d link',
+        '10/s1 -> 18:611 link',
+        '10/s1 -> 18:626 link',
+      ]);
+      expect(await rangesIn(titles)).toEqual([]);
+    });
+
+    it('split a dashed range inside a placeholder or spanning into a live section, and drop an unlinked one with a missing end', async () => {
+      const titles = [
+        {
+          number: '15',
+          content:
+            section(
+              '15',
+              '1',
+              'See <ref href="/us/usc/t15/s251\u{2013}256">sections 251\u{2013}256</ref>, sections 252\u{2013}255, and sections 251\u{2013}259.',
+            ) + placeholder('/us/usc/t15/s251...256'),
+        },
+        {
+          number: '44',
+          content:
+            section(
+              '44',
+              '1',
+              'See <ref href="/us/usc/t44/s3306\u{2013}3308">sections 3306\u{2013}3308</ref>.',
+            ) +
+            placeholder('/us/usc/t44/s3306...3307') +
+            section('44', '3308', 'Live upper end.'),
+        },
+      ];
+      expect(await referencesIn(titles)).toEqual([
+        '15/s1 -> 15:251 link',
+        '15/s1 -> 15:256 link',
+        '15/s1 -> 15:252 wording',
+        '15/s1 -> 15:255 wording',
+        '44/s1 -> 44:3306 link',
+        '44/s1 -> 44:3308 link',
+      ]);
+      expect(await rangesIn(titles)).toEqual([
+        '15/s1 -> 15:251..256',
+        '15/s1 -> 15:252..255',
+        '44/s1 -> 44:3306..3308',
+      ]);
     });
   });
 

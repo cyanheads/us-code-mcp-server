@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { findReferencesTool } from '@/mcp-server/tools/definitions/find-references.tool.js';
 import { serveIndex } from '../helpers/served-index.js';
 import { call } from '../helpers/tool-calls.js';
-import { packFixtures, packTitles, section } from '../helpers/uslm-index.js';
+import { packFixtures, packTitles, placeholder, section } from '../helpers/uslm-index.js';
 
 serveIndex(() => [
   ...packFixtures(['cited-ranges/usc50-rulemaking.xml']),
@@ -27,7 +27,28 @@ serveIndex(() => [
       number: '11',
       content:
         section('11', '1', 'See section 552(b)(6), (7)(C) of title 5.') +
-        section('11', '2', 'See section 552(b)(1) to (9) of title 5.'),
+        section('11', '2', 'See section 552(b)(1) to (9) of title 5.') +
+        section(
+          '11',
+          '3',
+          'See <ref href="/us/usc/t46/s781\u{2013}790">46 U.S.C. 781\u{2013}790</ref>, <ref href="/us/usc/t18/s611\u{2013}626">18 U.S.C. 611\u{2013}626</ref>, <ref href="/us/usc/t15/s251\u{2013}256">15 U.S.C. 251\u{2013}256</ref>, <ref href="/us/usc/t44/s3306\u{2013}3308">44 U.S.C. 3306\u{2013}3308</ref>, and <ref href="/us/usc/t16/s1a\u{2013}2">16 U.S.C. 1a\u{2013}2</ref>.',
+        ),
+    },
+    {
+      number: '15',
+      content: placeholder('/us/usc/t15/s251...256'),
+    },
+    {
+      number: '16',
+      content: section('16', '1a\u{2013}2', 'A single hyphenated section.'),
+    },
+    {
+      number: '18',
+      content: section('18', '611', 'Exists.') + section('18', '612', 'Between.'),
+    },
+    {
+      number: '44',
+      content: placeholder('/us/usc/t44/s3306...3307') + section('44', '3308', 'Live upper end.'),
     },
   ]),
 ]);
@@ -121,5 +142,45 @@ describe('a subdivision in a printed list', () => {
       '5 U.S.C. § 552(b)(9)',
     ]);
     expect(totalCount).toBe(4);
+  });
+});
+
+describe('a dashed range of repealed or missing sections', () => {
+  it('lists both ends of a linked range whose ends do not exist, and neither the middle nor the range itself', async () => {
+    for (const end of ['781', '790']) {
+      const answer = await find(`46 U.S.C. § ${end}`);
+      expect(answer.rows).toEqual([`11 U.S.C. § 3 | text | 46 U.S.C. § ${end} | link`]);
+      expect(answer.text).toContain(`cites 46 U.S.C. § ${end} · basis link`);
+    }
+    expect((await find('46 U.S.C. § 785')).rows).toEqual([]);
+    const asRange = await find('46 U.S.C. §§ 781-790');
+    expect(asRange.rows).toEqual([]);
+    expect(asRange.notice).toContain('46 U.S.C. § 781');
+  });
+
+  it('lists both ends of a linked one-end-missing range without inventing a range row for interior sections', async () => {
+    expect((await find('18 U.S.C. § 611')).rows).toEqual([
+      '11 U.S.C. § 3 | text | 18 U.S.C. § 611 | link',
+    ]);
+    expect((await find('18 U.S.C. § 626')).rows).toEqual([
+      '11 U.S.C. § 3 | text | 18 U.S.C. § 626 | link',
+    ]);
+    expect((await find('18 U.S.C. § 612')).rows).toEqual([]);
+  });
+
+  it('lists an interior section inside a tier-2 placeholder and a live upper end spanned from one', async () => {
+    const interior = await find('15 U.S.C. § 253');
+    expect(interior.rows).toEqual(['11 U.S.C. § 3 | text | 15 U.S.C. §§ 251 to 256 | wording']);
+    expect(interior.text).toContain('cites 15 U.S.C. §§ 251 to 256 · basis wording');
+    const liveEnd = await find('44 U.S.C. § 3308');
+    expect(liveEnd.rows).toEqual(['11 U.S.C. § 3 | text | 44 U.S.C. § 3308 | link']);
+  });
+
+  it('keeps a real rising hyphenated single section intact', async () => {
+    expect((await find('16 U.S.C. § 1a-2')).rows).toEqual([
+      '11 U.S.C. § 3 | text | 16 U.S.C. § 1a\u{2013}2 | link',
+    ]);
+    expect((await find('16 U.S.C. § 1a')).rows).toEqual([]);
+    expect((await find('16 U.S.C. § 2')).rows).toEqual([]);
   });
 });

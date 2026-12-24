@@ -38,8 +38,8 @@ const PRINTED_LAW = new RegExp(
  */
 const ITEM = String.raw`(?:${NUMBER}(?![\dA-Za-z]| Stat\b| U\.S\.C\.)(?:\[${NUMBER}(?:${PART})*\])?|${PART})(?:${PART})*`;
 const ITEMS = String.raw`${ITEM}(?:(?:, (?:and |or )?| and | or | to | through |\u{2013})${ITEM})*`;
-/** `title IV`, `div. B`, `pt. III` */
-export const LEVEL = String.raw`(?:[Dd]iv(?:ision|\.)|(?:[Ss]ub)?(?:[Tt]itle|[Pp]art|[Pp]t\.|[Cc]h(?:apter|\.))) [\dA-Z]+\b`;
+/** `title IV`, `div. B`, `subdiv. A`, `pt. III`, `subchap. III` */
+export const LEVEL = String.raw`(?:[Ss]ub)?(?:[Dd]iv(?:ision|\.)|[Tt]itle|[Pp]art|[Pp]t\.|[Cc]h(?:apter|ap\.|\.)) [\dA-Z]+\b`;
 /** What a law's name is followed by: `, title XIII, § 1313` */
 const PROVISION_AFTER = new RegExp(
   String.raw`(?:, ${LEVEL})*(?:, (?:formerly )?\u{a7}+ ?${ITEMS})?`,

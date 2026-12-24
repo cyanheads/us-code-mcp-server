@@ -99,6 +99,30 @@ describe('linkedProvision', () => {
     ['were transferred to section 2[8] of ⟦Pub. L. 85–536⟧, and are', 'section 2[8]'],
     ['means section 2[20(a)] of ⟦Pub. L. 85–536⟧, which is set out', 'section 2[20(a)]'],
     ['⟦Pub. L. 91–609⟧, §§ 114[115](c), 118(b), authorized', '§§ 114[115](c), 118(b)'],
+    [
+      '⟦Pub. L. 117–263⟧, div. B, title II, subch. V, § 504, enacted',
+      'div. B, title II, subch. V, § 504',
+    ],
+    [
+      '⟦Pub. L. 105–277⟧, div. G, subdiv. A, title XIII, § 1314(b), 112 Stat. 2681',
+      'div. G, subdiv. A, title XIII, § 1314(b)',
+    ],
+    [
+      '⟦act Oct. 14, 1940, ch. 876⟧, title I, subchap. III, § 301, 54 Stat. 1140',
+      'title I, subchap. III, § 301',
+    ],
+    [
+      '⟦Pub. L. 105–277⟧, subdivision A, chap. II, § 201, enacted',
+      'subdivision A, chap. II, § 201',
+    ],
+    [
+      'section 1314(b) of title XIII of subdiv. A of div. G of ⟦Pub. L. 105–277⟧, 112 Stat.',
+      'section 1314(b) of title XIII of subdiv. A of div. G',
+    ],
+    [
+      'section 301 of subchap. III of title I of the ⟦act Oct. 14, 1940, ch. 876⟧, 54 Stat.',
+      'section 301 of subchap. III of title I',
+    ],
   ])('is read beside a link that holds less: %s', (marked, provision) => {
     expect(provisionIn(marked)).toBe(provision);
   });

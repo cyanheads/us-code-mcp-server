@@ -108,8 +108,10 @@ export class UsCodeIndex implements CitationLookup {
   readonly #chains = new Map<number, readonly UnitAncestorSummary[]>();
   /** Changes that hold for the units inside each of the same units. */
   readonly #changesInside = new Map<number, UnshownChanges | undefined>();
+  readonly #linkedRefs: number | undefined;
   readonly #reader: IndexReader;
   readonly #sectionRecords = new Map<string, readonly SectionRecord[]>();
+  readonly #sections: number | undefined;
   readonly #titles: ReadonlyMap<string, TitleInfo>;
 
   private constructor(reader: IndexReader) {
@@ -136,6 +138,12 @@ export class UsCodeIndex implements CitationLookup {
       releasePoint: required('release_point'),
       currentThrough: required('current_through'),
     };
+    const optionalCount = (key: string): number | undefined => {
+      const value = meta.get(key);
+      return value !== undefined && /^\d+$/.test(value) ? Number(value) : undefined;
+    };
+    this.#sections = optionalCount('sections');
+    this.#linkedRefs = optionalCount('linked_refs');
     this.#titles = new Map(
       reader
         .all<{ name: string; number: string; positive_law: number }>(
@@ -180,6 +188,20 @@ export class UsCodeIndex implements CitationLookup {
   /** Ends its search, its names, and its references as well. */
   close(): void {
     this.#reader.close();
+  }
+
+  /** Counts of sections and OLRC links, for restoring a lost pointer. */
+  counts(): { readonly linkedRefs: number; readonly sections: number } {
+    return {
+      sections:
+        this.#sections ??
+        this.#reader.count("SELECT count(*) AS total FROM units WHERE kind = 'section'"),
+      linkedRefs:
+        this.#linkedRefs ??
+        this.#reader.count(
+          `SELECT count(*) AS total FROM refs WHERE basis = ${REFERENCE_BASIS.link}`,
+        ),
+    };
   }
 
   /* ------------------------------------ Units ------------------------------------ */

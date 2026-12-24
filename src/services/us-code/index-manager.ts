@@ -16,6 +16,7 @@ import {
   type IndexPointer,
   type IndexProgress,
   isSameBuild,
+  isValidPointer,
 } from './index-directory.js';
 import { faultOf, type IndexFault } from './index-fault.js';
 import { IndexProblem, toIndexProblem } from './index-problem.js';
@@ -160,6 +161,8 @@ export class IndexManager {
   #attempt: Promise<void> | undefined;
   /** The file that this process found damaged, which it never opens again. */
   #damaged: IndexPointer | undefined;
+  /** `meta.built_at` of the damaged file, for rejecting it during pointerless recovery. */
+  #damagedIndexBuiltAt: string | undefined;
   /** The last failure since an attempt succeeded. */
   #failure: { readonly at: number; readonly problem: IndexProblem } | undefined;
   #failuresInARow = 0;
@@ -190,8 +193,8 @@ export class IndexManager {
 
   /** Serves the index on disk and starts what is due. Returns at once and never throws. */
   start(): void {
-    const pointer = this.#followPointer();
-    if (pointer && this.#isFresh(pointer)) this.#schedule();
+    const found = this.#followPointer();
+    if (found && !found.recovered && this.#isFresh(found.pointer)) this.#schedule();
     else this.#begin();
   }
 
@@ -240,7 +243,7 @@ export class IndexManager {
     const { builtAt, checkedAt, lastProblem } = this.#lastServed;
     const checked = Date.parse(checkedAt);
     // A failure is kept here as well as in the pointer, which may be impossible to write.
-    const failure = this.#failure && this.#failure.at > checked ? this.#failure : undefined;
+    const failure = this.#failure && this.#failure.at >= checked ? this.#failure : undefined;
     const problem = failure?.problem.message ?? lastProblem;
     return {
       builtAt,
@@ -263,17 +266,19 @@ export class IndexManager {
   }
 
   /**
-   * Serves the index that the pointer names.
+   * Serves the index that the pointer names, or recovers the newest sound file of the current
+   * schema version when the pointer is missing or unreadable. Never writes or takes a lock.
    *
-   * @returns The pointer, or nothing when it names no index that can be opened. An index that is
-   *   already open stays in use then, unless it is the one that is damaged.
+   * @returns The pointer and whether it was recovered without a pointer file on disk, or nothing
+   *   when no index can be opened. An index that is already open stays in use then, unless it is
+   *   the one that is damaged.
    */
-  #followPointer(): IndexPointer | undefined {
+  #followPointer(): { readonly pointer: IndexPointer; readonly recovered: boolean } | undefined {
     const directory = this.#directory;
     this.#lookedAt = Date.now();
     this.#pointerStamp = directory.pointerStamp();
     const pointer = directory.readPointer();
-    if (!pointer) return undefined;
+    if (!pointer) return this.#recoverIndex();
     const before = this.#served;
     const isOpen = before !== undefined && isSameBuild(before.pointer, pointer);
     if (this.#isDamaged(pointer)) {
@@ -286,7 +291,7 @@ export class IndexManager {
     if (isOpen) {
       if (!directory.hasIndex(pointer)) return undefined;
       this.#serve({ index: before.index, pointer });
-      return pointer;
+      return { pointer, recovered: false };
     }
     try {
       const index: UsCodeIndex = UsCodeIndex.open(directory.indexPath(pointer), (fault, error) =>
@@ -303,7 +308,85 @@ export class IndexManager {
     }
     if (before) this.#closeSoon(before.index);
     this.#wake();
-    return pointer;
+    return { pointer, recovered: false };
+  }
+
+  /**
+   * Scans the directory for openable current-schema `.db` files when the pointer cannot be read,
+   * serves the newest one by `built_at` in memory, and leaves pointer rewriting to the lock holder.
+   */
+  #recoverIndex(): { readonly pointer: IndexPointer; readonly recovered: boolean } | undefined {
+    const directory = this.#directory;
+    const files = directory.indexFiles();
+    if (files.length === 0) return undefined;
+    const candidates: { readonly file: string; readonly index: UsCodeIndex }[] = [];
+    for (const file of files) {
+      try {
+        const opened: UsCodeIndex = UsCodeIndex.open(
+          directory.indexPath({ file }),
+          (fault, error) => this.#meetFault(opened, fault, error),
+        );
+        if (this.#isDamagedBuild(file, opened.builtAt)) {
+          opened.close();
+          continue;
+        }
+        candidates.push({ file, index: opened });
+      } catch (error) {
+        logger.warning(
+          'An unpointed US Code index file cannot be opened.',
+          withExtra(this.#context, { error, file }),
+        );
+      }
+    }
+    candidates.sort(
+      (a, b) =>
+        Date.parse(b.index.builtAt) - Date.parse(a.index.builtAt) || b.file.localeCompare(a.file),
+    );
+    let chosen: ServedIndex | undefined;
+    for (const { file, index } of candidates) {
+      if (chosen) {
+        index.close();
+        continue;
+      }
+      try {
+        const { linkedRefs, sections } = index.counts();
+        const candidate: IndexPointer = {
+          file,
+          releasePoint: index.release.releasePoint,
+          currentThrough: index.release.currentThrough,
+          builtAt: index.builtAt,
+          checkedAt: index.builtAt,
+          sections,
+          linkedRefs,
+        };
+        if (!isValidPointer(candidate)) {
+          index.close();
+          continue;
+        }
+        chosen = { index, pointer: candidate };
+      } catch (error) {
+        index.close();
+        logger.warning(
+          'An unpointed US Code index file cannot be read.',
+          withExtra(this.#context, { error, file }),
+        );
+      }
+    }
+    if (!chosen) return undefined;
+    const before = this.#served;
+    if (
+      before !== undefined &&
+      before.pointer.file === chosen.pointer.file &&
+      before.index.builtAt === chosen.index.builtAt
+    ) {
+      chosen.index.close();
+      this.#serve({ index: before.index, pointer: before.pointer });
+      return { pointer: before.pointer, recovered: true };
+    }
+    this.#serve(chosen);
+    if (before) this.#closeSoon(before.index);
+    this.#wake();
+    return { pointer: chosen.pointer, recovered: true };
   }
 
   #serve(served: ServedIndex): void {
@@ -327,13 +410,23 @@ export class IndexManager {
     return damagedAt !== undefined || (!!this.#damaged && isSameBuild(this.#damaged, pointer));
   }
 
+  /** Whether an unpointed `.db` file is the exact build this process found damaged. */
+  #isDamagedBuild(file: string, builtAt: string): boolean {
+    return (
+      this.#damaged?.file === file &&
+      (this.#damaged.builtAt === builtAt || this.#damagedIndexBuiltAt === builtAt)
+    );
+  }
+
   /** Remembers what a fault says about a file. Returns whether it is damaged. */
-  #noteFault(pointer: IndexPointer, fault: IndexFault | undefined): boolean {
+  #noteFault(pointer: IndexPointer, fault: IndexFault | undefined, indexBuiltAt?: string): boolean {
     const isDamaged =
       fault === 'damaged' ||
       (fault === 'unreadable' && !!this.#unreadable && isSameBuild(this.#unreadable, pointer));
-    if (isDamaged) this.#damaged = pointer;
-    else if (fault === 'unreadable') this.#unreadable = pointer;
+    if (isDamaged) {
+      this.#damaged = pointer;
+      this.#damagedIndexBuiltAt = indexBuiltAt;
+    } else if (fault === 'unreadable') this.#unreadable = pointer;
     return isDamaged;
   }
 
@@ -360,7 +453,8 @@ export class IndexManager {
     }
     const details = withExtra(this.#context, { error, fault, file: pointer.file });
     // A file that is gone may be one that another process found damaged and deleted.
-    const isDamaged = this.#noteFault(pointer, fault) || this.#earlierIndex() === 'damaged';
+    const isDamaged =
+      this.#noteFault(pointer, fault, index.builtAt) || this.#earlierIndex() === 'damaged';
     if (!isDamaged) {
       logger.warning('Could not read the US Code index. The next call opens it anew.', details);
       return unreadable;
@@ -386,7 +480,11 @@ export class IndexManager {
   /** Marks the published index for every process when it is damaged. */
   #markDamaged(): DamagedPointer | undefined {
     const pointer = this.#directory.readPointer();
-    return pointer && this.#isDamaged(pointer) ? this.#directory.markDamaged(pointer) : undefined;
+    if (pointer) return this.#isDamaged(pointer) ? this.#directory.markDamaged(pointer) : undefined;
+    if (this.#damaged && this.#directory.hasIndex(this.#damaged)) {
+      return this.#directory.markDamaged(this.#damaged);
+    }
+    return undefined;
   }
 
   /* ------------------------------------ Waiting ------------------------------------ */
@@ -507,7 +605,14 @@ export class IndexManager {
     directory.create();
     using lock = await this.#takeLock(signal);
     if (!lock) return;
-    const current = this.#followPointer();
+    const found = this.#followPointer();
+    let current = found?.pointer;
+    if (found?.recovered) {
+      directory.writePointer(found.pointer);
+      directory.removeLeftovers();
+      current = this.#followPointer()?.pointer ?? found.pointer;
+      logger.info(`Recovered the US Code index pointer (${current.releasePoint}).`, this.#context);
+    }
     if (current && this.#isFresh(current)) return;
 
     // Shows at once whether the directory can be written, before anything is fetched.

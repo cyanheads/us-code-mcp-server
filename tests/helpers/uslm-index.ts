@@ -83,3 +83,8 @@ export function section(
 ): string {
   return `<section identifier="/us/usc/t${title}/s${number}"><num value="${number}">\u{a7} ${number}.</num><heading> ${heading}</heading><content>${words}</content>${rest}</section>`;
 }
+
+/** A repealed placeholder section, for a title written in a test. */
+export function placeholder(identifier: string): string {
+  return `<section status="repealed" identifier="${identifier}"><num value="x">[\u{a7}\u{a7} x.</num><heading> Repealed]</heading></section>`;
+}

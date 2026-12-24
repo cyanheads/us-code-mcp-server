@@ -487,6 +487,10 @@ class IndexWriter {
   finish(release: ReleaseInfo): void {
     const db = this.#db;
     const topics = db.prepare(NOTE_TOPICS).all();
+    buildWordList(db, SEARCHED_TEXTS);
+    // One at a time, so that a worker told to stop does so between two of them.
+    for (const statement of INDEXES) db.exec(statement);
+    this.#settleReferences();
     db.exec('BEGIN');
     const meta = db.prepare('INSERT INTO meta VALUES(?,?)');
     meta.run('schema_version', String(SCHEMA_VERSION));
@@ -494,11 +498,9 @@ class IndexWriter {
     meta.run('current_through', release.currentThrough);
     meta.run('built_at', new Date().toISOString());
     meta.run('note_topics', JSON.stringify(topics.map(({ topic }) => topic)));
+    meta.run('sections', String(this.counts.sections));
+    meta.run('linked_refs', String(this.counts.linkedReferences));
     db.exec('COMMIT');
-    buildWordList(db, SEARCHED_TEXTS);
-    // One at a time, so that a worker told to stop does so between two of them.
-    for (const statement of INDEXES) db.exec(statement);
-    this.#settleReferences();
     db.exec('ANALYZE');
   }
 
@@ -509,6 +511,11 @@ class IndexWriter {
    */
   #settleReferences(): void {
     const db = this.#db;
+    const exact = db.prepare(
+      'SELECT 1 FROM section_numbers WHERE title = ? AND lo = ? AND tier = 1',
+    );
+    const hasSection = (title: string, number: string): boolean =>
+      exact.get(title, sortKey(number)) !== undefined;
     const exists = db.prepare(
       `SELECT 1 FROM section_numbers WHERE title = ? AND lo = ?
        UNION ALL
@@ -542,15 +549,26 @@ class IndexWriter {
     }[];
     db.exec('BEGIN');
     for (const { basis, num, title } of cited) {
-      if (resolves(title, num)) continue;
+      if (hasSection(title, num)) continue;
       const range = dashedRange(num);
-      if (range?.every((end) => resolves(title, end))) {
-        const [first, last] = range;
-        const ends = [spell(title, first), spell(title, last)];
-        addRange.run(sortKey(first), sortKey(last), ...ends, title, num, basis);
-        addEnd.run(last, title, num, basis);
-        keepStart.run(first, title, num, basis);
-      } else if (basis === REFERENCE_BASIS.wording) drop.run(title, num, basis);
+      if (range) {
+        const bothResolve = range.every((end) => resolves(title, end));
+        if (bothResolve || basis === REFERENCE_BASIS.link) {
+          const [first, last] = range;
+          if (bothResolve) {
+            const ends = [spell(title, first), spell(title, last)];
+            addRange.run(sortKey(first), sortKey(last), ...ends, title, num, basis);
+          }
+          addEnd.run(last, title, num, basis);
+          keepStart.run(first, title, num, basis);
+        } else {
+          drop.run(title, num, basis);
+        }
+        continue;
+      }
+      if (basis === REFERENCE_BASIS.wording && !resolves(title, num)) {
+        drop.run(title, num, basis);
+      }
     }
     this.#settleRanges(resolves, spell);
     db.exec('COMMIT');

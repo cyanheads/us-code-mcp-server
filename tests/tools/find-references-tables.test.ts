@@ -105,9 +105,14 @@ describe('a link to a range', () => {
     }
   });
 
-  it('stays as it is when its ends are no sections', async () => {
-    expect(await rowsFor('16 U.S.C. § 90')).toEqual([]);
-    expect(await rowsFor('16 U.S.C. § 90-99')).toHaveLength(1);
+  it('is listed under both ends even when its ends are no sections', async () => {
+    for (const cites of ['16 U.S.C. § 90', '16 U.S.C. § 99']) {
+      expect(await rowsFor(cites)).toEqual([
+        { basis: 'link', cites, foundIn: 'note', key: '/us/usc/t16/s1', topic: 'miscellaneous' },
+      ]);
+    }
+    expect(await rowsFor('16 U.S.C. § 95')).toEqual([]);
+    expect(await rowsFor('16 U.S.C. § 90-99')).toEqual([]);
   });
 });
 
