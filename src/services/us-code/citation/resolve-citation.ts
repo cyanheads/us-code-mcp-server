@@ -34,7 +34,7 @@ import {
 } from './section-number.js';
 import type { SectionRange, SectionTable } from './section-table.js';
 import { answerUnits, select } from './select-provision.js';
-import { listSetAside, NOTHING_SET_ASIDE } from './set-aside.js';
+import { listSetAside, NOTHING_SET_ASIDE, splitSignal } from './set-aside.js';
 import {
   type Numbering,
   pathsOf,
@@ -201,10 +201,13 @@ class Resolver {
         return guidance.noRuleSet(parsed.rule);
       case 'regulation':
         return guidance.regulation;
-      case 'law':
+      case 'law': {
+        const trimmed = parsed.input.trim();
+        const target = splitSignal(trimmed)?.body ?? trimmed;
         return parsed.wholeLaw === undefined
-          ? guidance.sectionOfAct(parsed.input.trim())
+          ? guidance.sectionOfAct(target)
           : guidance.wholeLaw(parsed.wholeLaw);
+      }
       case 'unknown_form':
         return guidance.unknownForm;
       case 'other_heading': {
@@ -219,9 +222,11 @@ class Resolver {
 
   /** What to do with a citation that gives a law by its name, when `uscode_find_references` knows it. */
   #namedLaw(input: string): string | undefined {
-    const named = parseNamedLaw(input);
+    const trimmed = input.trim();
+    const body = splitSignal(trimmed)?.body ?? trimmed;
+    const named = parseNamedLaw(body);
     if (!named) return;
-    if (citesSectionOfAct(named, this.#lookup.names)) return guidance.sectionOfAct(input.trim());
+    if (citesSectionOfAct(named, this.#lookup.names)) return guidance.sectionOfAct(body);
     return named.kind === 'with_law' ? guidance.wholeLaw(named.law.citation) : undefined;
   }
 
@@ -231,13 +236,14 @@ class Resolver {
     { guidance: own, outcome, units }: Resolution,
     { input: whole, setAside }: Pick<ParsedCitation, 'input' | 'setAside'>,
     last: boolean,
+    hasEtSeq = last && setAside.etSeq,
   ): ResolvedCitation {
-    const { committeeNote, edition, etSeq, note } = setAside;
+    const { committeeNote, edition, note } = setAside;
     const all = [...own];
     const [first] = units;
     if (last && first && note) all.push(guidance.note);
     if (last && first && committeeNote) all.push(this.#committeeNote(first.unit, committeeNote));
-    if (last && first && etSeq) {
+    if (first && hasEtSeq) {
       const parent = this.#finder.parent(first.unit);
       if (parent) all.push(guidance.etSeq(parent.key));
     }
@@ -434,9 +440,13 @@ class Resolver {
 
     for (const [position, item] of items.entries()) {
       const isLast = position === items.length - 1;
+      const itemEtSeq = item.kind === 'section' && item.etSeq === true;
+      const itemFf = item.kind === 'section' && item.ff === true;
+      const hasEtSeq = itemEtSeq || (isLast && setAside.etSeq);
+      const hasFf = itemFf || (isLast && setAside.ff === true);
       const written = items.length === 1 ? input : formatItems(title, [item], plural);
       const single = (resolution: Resolution): Answer => ({
-        result: this.#result(written, resolution, parsed, isLast),
+        result: this.#result(written, resolution, parsed, isLast, hasEtSeq),
         remainder: () => listFrom(position),
       });
 
@@ -444,7 +454,7 @@ class Resolver {
         yield single(this.#finder.noSuchTitle(title));
         continue;
       }
-      if (isLast && setAside.ff && this.#endsInLetters(item, table)) {
+      if (hasFf && this.#endsInLetters(item, table)) {
         const number = lastNumber(item);
         const lines = [guidance.followingOrNumber(formatCode(title), number)];
         yield single({ outcome: 'unparsed', units: [], guidance: lines });
@@ -482,16 +492,26 @@ class Resolver {
         yield single(this.#noSuchRange(title, range, table));
         continue;
       }
+      const rangeSetAside =
+        itemEtSeq && (!isLast || !setAside.etSeq)
+          ? {
+              ...(isLast ? setAside : withoutNotes(setAside)),
+              etSeq: true,
+              ...(itemFf && { ff: true as const }),
+            }
+          : setAside;
       for (const [index, unitId] of members.entries()) {
         const unit = this.#finder.sectionUnit(unitId);
         if (!unit) continue;
         const read = sectionNumbers(unit.unit.identifier ?? '');
+        const rangeEnd = index === members.length - 1;
         yield {
           result: this.#result(
             read ? formatSection(title, read) : unit.unit.key,
             { outcome: 'found', units: [unit], guidance: [] },
             parsed,
-            isLast && index === members.length - 1,
+            isLast && rangeEnd,
+            hasEtSeq && rangeEnd,
           ),
           remainder: () =>
             index === 0
@@ -499,8 +519,8 @@ class Resolver {
               : [
                   ...close(
                     this.#rangeFrom(title, range, members.slice(index), table),
-                    setAside,
-                    isLast,
+                    rangeSetAside,
+                    isLast || itemEtSeq,
                   ),
                   ...listFrom(position + 1),
                 ],
@@ -524,7 +544,15 @@ class Resolver {
         ...(instead ?? items.slice(position, position + 1)),
         ...items.slice(position + 1),
       ];
-      return left.length === 0 ? [] : close(write(left), setAside, true);
+      if (left.length === 0) return [];
+      const last = left.at(-1);
+      if (last?.kind === 'section' && last.etSeq) {
+        const next =
+          setAside.ff && !last.ff ? [...left.slice(0, -1), { ...last, ff: true as const }] : left;
+        const { ff: _, ...rest } = setAside;
+        return close(write(next), { ...rest, etSeq: false }, true);
+      }
+      return close(write(left), setAside, true);
     };
   }
 
@@ -682,8 +710,10 @@ function listItems(items: readonly SettledItem[]): string {
   return items
     .map((item) => {
       switch (item.kind) {
-        case 'section':
-          return item.number + formatPath(item.path);
+        case 'section': {
+          const sequel = item.etSeq ? (item.ff ? ' ff.' : ' et seq.') : '';
+          return item.number + formatPath(item.path) + sequel;
+        }
         case 'subdivisions':
           return `${item.number}${formatPath(item.from)} to ${formatPath(item.to)}`;
         case 'range':
@@ -718,7 +748,7 @@ function formatItems(title: string, items: readonly SettledItem[], plural: boole
  */
 function close(
   citations: readonly string[],
-  { lead: _, ...setAside }: ParsedCitation['setAside'],
+  { lead: _, signal: _signal, ...setAside }: ParsedCitation['setAside'],
   endsCitation: boolean,
 ): string[] {
   return citations.map((citation, position) => {

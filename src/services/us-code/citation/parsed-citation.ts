@@ -11,6 +11,10 @@ import type { SectionRange } from './section-table.js';
 export type ListItem =
   | {
       readonly kind: 'section';
+      /** Whether `et seq.` or `ff.` follows this item inside a list. */
+      readonly etSeq?: true;
+      /** Set when the item's `et seq.` was written `ff.`, which can also be letters of the number. */
+      readonly ff?: true;
       /** May hold a range written with a dash (`78a-78qq`), which only the data can tell apart. */
       readonly number: string;
       readonly path: readonly string[];
@@ -47,6 +51,8 @@ export interface SetAside {
   /** Words in front of the citation: `Clean Air Act`, `See`. */
   readonly lead?: string;
   readonly note: boolean;
+  /** Leading signal standing in front of a law-name `lead`: `See` in `See Clean Air Act, 42 U.S.C. § 7401`. */
+  readonly signal?: string;
   /** Everything else, as written: `(Title IX)`, `as amended`, `#tab_1` of a link. */
   readonly words?: readonly string[];
 }

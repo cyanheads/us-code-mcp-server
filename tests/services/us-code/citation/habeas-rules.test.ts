@@ -123,6 +123,31 @@ describe('a habeas rule', () => {
     expect(answer(input)).toMatchObject({ outcome: 'not_found', units: [], guidance });
   });
 
+  it.each([
+    [
+      'See Rule 11 of the Rules Governing Section 2255 Proceedings',
+      `${PROCEEDINGS} Rule 11 is in note 2: ${call('2255', '2')} "See" was set aside. The text is current through the release point.`,
+    ],
+    [
+      'See Rules Governing Section 2254 Cases, Rule 4',
+      `${CASES} Rule 4 is in note 3: ${call('2254', '3')} "See" was set aside. The text is current through the release point.`,
+    ],
+    [
+      'See 28 U.S.C. § 2254 Rule 9',
+      `${CASES} Rule 9 is in note 4: ${call('2254', '4')} "See" was set aside. The text is current through the release point.`,
+    ],
+    [
+      'See 28 U.S.C. foll. § 2254',
+      `${CASES} To read them, ${call('2254', '3', '4')} "See" was set aside. The text is current through the release point.`,
+    ],
+  ])('reports a leading signal as set aside in %s', (input, guidance) => {
+    expect(parseCitation(input)).toMatchObject({
+      kind: 'habeas_rule',
+      setAside: { etSeq: false, note: false, lead: 'See' },
+    });
+    expect(answer(input)).toMatchObject({ outcome: 'not_found', units: [], guidance });
+  });
+
   it('gets a call that reads every note when none prints a rule', () => {
     const bare = buildIndex([
       {
@@ -149,6 +174,12 @@ describe('what only looks like a habeas rule', () => {
     ['Rule 4', 'unparsed'],
     ['Rules Governing Section 2241 Cases', 'unparsed'],
     ['28 U.S.C. § 2254a Rule 9', 'unparsed'],
+    ['former Rule 11 of the Rules Governing Section 2255 Proceedings', 'unparsed'],
+    ['under Rules Governing Section 2254 Cases, Rule 4', 'unparsed'],
+    ['not Rules Governing Section 2254 Cases', 'unparsed'],
+    ['former Rules Governing Section 2254 Cases', 'unparsed'],
+    ['former 28 U.S.C. § 2254 Rule 9', 'unparsed'],
+    ['former 28 U.S.C. § 2254 (Rules Governing Section 2254 Cases)', 'unparsed'],
   ])('is read as before: %s', (input, outcome) => {
     expect(parseCitation(input).kind).not.toBe('habeas_rule');
     expect(resolveCitations([input], lookup, 25).results[0]?.outcome).toBe(outcome);

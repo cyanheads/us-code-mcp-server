@@ -196,6 +196,64 @@ describe('uscode_get_section', () => {
     const { guidance, outcome, units } = await read(link);
     expect([outcome, units[0]?.key, guidance]).toEqual(['found', '/us/usc/t42/s1983', undefined]);
   });
+
+  it('reads per-item et seq. and ff. lists on both surfaces, including paged and with signals', async () => {
+    const { data, markdown } = await call(getSectionTool, {
+      citations: ['42 U.S.C. 300 et seq., 1983 et seq. (2018)'],
+    });
+    expect(data.results.map(({ outcome, units }) => [outcome, units[0]?.key])).toEqual([
+      ['found', '/us/usc/t42/s300'],
+      ['found', '/us/usc/t42/s1983'],
+    ]);
+    const expected =
+      'Only the first section is returned. Call uscode_browse_titles with unit /us/usc/t42/ch21/schI for what follows. (2018) was set aside. The text is current through the release point.';
+    expect(data.results.map(({ guidance }) => guidance)).toEqual([expected, expected]);
+    expect(markdown.blocks).toContain(expected);
+
+    const paged = await call(getSectionTool, {
+      citations: ['42 U.S.C. 300 et seq., 1983 et seq. (2018)'],
+      detail: 'full',
+    });
+    expect(paged.data.deferred).toEqual(['42 U.S.C. § 1983 (2018) et seq.']);
+    const next = await call(getSectionTool, { citations: paged.data.deferred, detail: 'full' });
+    expect(next.data.results[0]?.guidance).toBe(expected);
+
+    const ff = await call(getSectionTool, { citations: ['42 U.S.C. 300 ff., 1983 ff.'] });
+    expect(ff.data.results.map(({ outcome, units }) => [outcome, units[0]?.key])).toEqual([
+      ['unparsed', undefined],
+      ['found', '/us/usc/t42/s1983'],
+    ]);
+    expect(ff.data.results[0]?.guidance).toContain('42 U.S.C. § 300 et seq. or 42 U.S.C. § 300ff.');
+    expect(ff.data.results[1]?.guidance).toContain('/us/usc/t42/ch21/schI');
+    expect(ff.markdown.blocks).toContain(ff.data.results[0]?.guidance);
+    expect(ff.markdown.blocks).toContain(ff.data.results[1]?.guidance);
+
+    const combined = await call(getSectionTool, {
+      citations: ['See 42 U.S.C. 1983 et seq. and 2000e et seq.'],
+    });
+    expect(combined.data.results.map(({ outcome, units }) => [outcome, units[0]?.key])).toEqual([
+      ['found', '/us/usc/t42/s1983'],
+      ['found', '/us/usc/t42/s2000e'],
+    ]);
+    expect(combined.data.results[0]?.guidance).toContain('"See" was set aside.');
+    expect(combined.data.results[0]?.guidance).toContain('/us/usc/t42/ch21/schI');
+    expect(combined.data.results[1]?.guidance).toContain('/us/usc/t42/ch21/schVI');
+  });
+
+  it.each([
+    ['See section 1983 of title 42', '/us/usc/t42/s1983'],
+    ['See section 1983 of title 42: Heading', '/us/usc/t42/s1983'],
+    ['See https://uscode.house.gov/us/usc/t42/s1983/', '/us/usc/t42/s1983'],
+    ['See /us/usc/t42/s1983', '/us/usc/t42/s1983'],
+    ['See 42 U.S.C. ch. 21', '/us/usc/t42/ch21'],
+  ])('reads %s with the signal set aside on both surfaces', async (citation, key) => {
+    const result = await read(citation);
+    expect(result.outcome).toBe('found');
+    expect(result.units[0]?.key).toBe(key);
+    expect(result.guidance).toContain(
+      '"See" was set aside. The text is current through the release point.',
+    );
+  });
 });
 
 describe('uscode_find_references', () => {
@@ -205,8 +263,14 @@ describe('uscode_find_references', () => {
       '(Civil Rights Act of 1871) and (2018) were',
     ],
     ['42 U.S.C. § 1983 et seq.', '"et seq." was'],
+    ['section 1983 et seq. of title 42', '"et seq." was'],
     ['42 U.S.C. § 1983 ff.', '"ff." was'],
     ['42 U.S.C. § 1983 note', '"note" was'],
+    ['See 42 U.S.C. § 1983', '"See" was'],
+    ['See section 1983 of title 42', '"See" was'],
+    ['See Title 42 section 1983', '"See" was'],
+    ['See https://uscode.house.gov/us/usc/t42/s1983/', '"See" was'],
+    ['See /us/usc/t42/s1983', '"See" was'],
     ['https://www.govinfo.gov/link/uscode/42/1983?year=2018', '(2018) was'],
     ['/us/usc/t42/s1983 (2018)', '(2018) was'],
   ])('looks up the section in %s, and says what it left out', async (target, parts) => {
@@ -254,6 +318,14 @@ describe('uscode_find_references', () => {
     const { data, message } = await fail(findReferencesTool, { target: '42 U.S.C. § 300 ff.' });
     expect(data.reason).toBe('target_unparsed');
     expect(message).toContain('42 U.S.C. § 300 et seq. or 42 U.S.C. § 300ff.');
+  });
+
+  it('refuses a multi-item et seq. list as naming more than one section', async () => {
+    const { data, message } = await fail(findReferencesTool, {
+      target: '42 U.S.C. 300 et seq., 1983 et seq.',
+    });
+    expect(data.reason).toBe('target_unparsed');
+    expect(message).toBe('target names more than one section. Ask for one at a time.');
   });
 });
 

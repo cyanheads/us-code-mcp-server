@@ -7,14 +7,25 @@
 
 import { CODE, CODE_CITATION, MARK } from './citation-grammar.js';
 import type { CitationReading, HabeasSection } from './parsed-citation.js';
+import { Scanner } from './scanner.js';
 
 const SECTION = String.raw`(?:${MARK} ?)?(225[45])(?![0-9A-Za-z\u{2013}(])`;
 const FOLLOWING = String.raw`foll?(?:owing|\.)?(?![a-z])`;
 
 /** `Rules Governing Section 2254 Cases`, and the longer names of the same rules. */
 const NAMED = new RegExp(
-  String.raw`(?<![a-z])rules? governing [^0-9\u{a7}]{0,60}(?:28 ?${CODE} ?)?${SECTION}`,
+  String.raw`^(?:the )?rules? governing [^0-9\u{a7}]{0,60}(?:28 ?${CODE} ?)?${SECTION}`,
   'iu',
+);
+/** `Rule 11 of the `, `Rules 4 and 9 of the `, `Rule 4, ` before `Rules Governing ...`. */
+const RULE_START = /^r(?:ules?|\.) ?\d{1,2}(?:\([0-9a-z]{1,7}\))*/iuy;
+const RULE_MORE =
+  /(?:[,;] ?(?:(?:and|or) |& ?)?| (?:and|or) | ?& ?|\u{2013})(?:r(?:ules?|\.) ?)?\d{1,2}(?:\([0-9a-z]{1,7}\))*/iuy;
+const RULE_OF = /(?:,? ?of (?:the )?|, ?)/iuy;
+/** `28 U.S.C. § 2254 (` before `Rules Governing ...`. */
+const PLACED_OPEN = new RegExp(
+  String.raw`^(?:28 ?${CODE},? ?|title 28,? )?(?:${FOLLOWING},? ?)?${SECTION} ?\(`,
+  'iuy',
 );
 /** `28 U.S.C. foll. \u{a7} 2254`, `28 U.S.C. \u{a7} 2254, Rule 9`, `\u{a7} 2254 Rule 9`. */
 const PLACED = new RegExp(
@@ -25,8 +36,22 @@ const SHORT = /^habeas(?: corpus)? rules? \d/i;
 /** One rule. After `Rules` there are several. */
 const RULE = /(?<![a-z])r(?:ule|\.) ?(\d{1,2})(?![0-9A-Za-z.])/i;
 
+function namedSection(text: string): string | undefined {
+  const direct = NAMED.exec(text)?.[1];
+  if (direct) return direct;
+  const scanner = new Scanner(text);
+  if (scanner.take(PLACED_OPEN)) return NAMED.exec(scanner.rest)?.[1];
+  if (scanner.take(RULE_START)) {
+    while (scanner.take(RULE_MORE)) {
+      // Sticky matches advance strictly.
+    }
+    if (scanner.take(RULE_OF)) return NAMED.exec(scanner.rest)?.[1];
+  }
+  return;
+}
+
 function sectionOf(text: string): string | undefined {
-  const named = NAMED.exec(text)?.[1];
+  const named = namedSection(text);
   if (named) return named;
   const placed = PLACED.exec(text);
   if (placed?.groups?.before || placed?.groups?.after) return placed[2];

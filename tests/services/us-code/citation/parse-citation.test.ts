@@ -109,6 +109,188 @@ describe('lists and ranges', () => {
   });
 
   it.each([
+    [
+      '42 U.S.C. 1395 et seq., 1396 et seq.',
+      false,
+      [
+        { kind: 'section', number: '1395', path: [], etSeq: true },
+        { kind: 'section', number: '1396', path: [] },
+      ],
+      { etSeq: true, note: false },
+    ],
+    [
+      '42 U.S.C. 1395 et seq. and 1396 et seq.',
+      false,
+      [
+        { kind: 'section', number: '1395', path: [], etSeq: true },
+        { kind: 'section', number: '1396', path: [] },
+      ],
+      { etSeq: true, note: false },
+    ],
+    [
+      '42 U.S.C. 401 et seq.; 1381 et seq.',
+      false,
+      [
+        { kind: 'section', number: '401', path: [], etSeq: true },
+        { kind: 'section', number: '1381', path: [] },
+      ],
+      { etSeq: true, note: false },
+    ],
+    [
+      '42 U.S.C. 401 et seq. or 1381 et seq.',
+      false,
+      [
+        { kind: 'section', number: '401', path: [], etSeq: true },
+        { kind: 'section', number: '1381', path: [] },
+      ],
+      { etSeq: true, note: false },
+    ],
+    [
+      '42 U.S.C. 401 et seq. & 1381 et seq.',
+      false,
+      [
+        { kind: 'section', number: '401', path: [], etSeq: true },
+        { kind: 'section', number: '1381', path: [] },
+      ],
+      { etSeq: true, note: false },
+    ],
+    [
+      '42 U.S.C. § 401 et seq., § 1381 et seq.',
+      false,
+      [
+        { kind: 'section', number: '401', path: [], etSeq: true },
+        { kind: 'section', number: '1381', path: [] },
+      ],
+      { etSeq: true, note: false },
+    ],
+    [
+      '42 U.S.C. 401, et seq., sec. 1381, et seq.',
+      false,
+      [
+        { kind: 'section', number: '401', path: [], etSeq: true },
+        { kind: 'section', number: '1381', path: [] },
+      ],
+      { etSeq: true, note: false },
+    ],
+    [
+      '42 U.S.C. 401 et seq., 1381',
+      false,
+      [
+        { kind: 'section', number: '401', path: [], etSeq: true },
+        { kind: 'section', number: '1381', path: [] },
+      ],
+      NOTHING,
+    ],
+    [
+      '42 U.S.C. 301 et seq., 401 et seq., 1201 et seq., 1351 et seq., 1381 et seq.',
+      false,
+      [
+        { kind: 'section', number: '301', path: [], etSeq: true },
+        { kind: 'section', number: '401', path: [], etSeq: true },
+        { kind: 'section', number: '1201', path: [], etSeq: true },
+        { kind: 'section', number: '1351', path: [], etSeq: true },
+        { kind: 'section', number: '1381', path: [] },
+      ],
+      { etSeq: true, note: false },
+    ],
+    [
+      '42 U.S.C. 401 et. seq., 1381 et seqq.',
+      false,
+      [
+        { kind: 'section', number: '401', path: [], etSeq: true },
+        { kind: 'section', number: '1381', path: [] },
+      ],
+      { etSeq: true, note: false },
+    ],
+    [
+      '42 U.S.C. 401 ff., 1381 ff.',
+      false,
+      [
+        { kind: 'section', number: '401', path: [], etSeq: true, ff: true },
+        { kind: 'section', number: '1381', path: [] },
+      ],
+      { etSeq: true, ff: true, note: false },
+    ],
+    [
+      'sections 4401 et seq. and 5121 et seq. of title 42',
+      true,
+      [
+        { kind: 'section', number: '4401', path: [], etSeq: true },
+        { kind: 'section', number: '5121', path: [], etSeq: true },
+      ],
+      NOTHING,
+    ],
+    [
+      'section 4401 et seq. of title 42',
+      false,
+      [{ kind: 'section', number: '4401', path: [], etSeq: true }],
+      NOTHING,
+    ],
+    [
+      '42 U.S.C. 1395 et seq., 1396 et seq. (2018)',
+      false,
+      [
+        { kind: 'section', number: '1395', path: [], etSeq: true },
+        { kind: 'section', number: '1396', path: [] },
+      ],
+      { etSeq: true, note: false, edition: '(2018)' },
+    ],
+  ])('reads per-item et seq. in %j', (input, plural, items, setAside) => {
+    expect(parseCitation(input)).toEqual({
+      kind: 'sections',
+      title: '42',
+      plural,
+      items,
+      input,
+      setAside,
+    });
+  });
+
+  it('reads per-item et seq. combined with a subdivision and with a leading signal', () => {
+    expect(parseCitation('5 U.S.C. 1101 et seq., 3301, 7501(c), and 7533')).toMatchObject({
+      kind: 'sections',
+      title: '5',
+      items: [
+        { kind: 'section', number: '1101', path: [], etSeq: true },
+        { kind: 'section', number: '3301', path: [] },
+        { kind: 'section', number: '7501', path: ['c'] },
+        { kind: 'section', number: '7533', path: [] },
+      ],
+      setAside: NOTHING,
+    });
+    expect(parseCitation('See 5 U.S.C. 551 et seq. and 701 et seq.')).toMatchObject({
+      kind: 'sections',
+      title: '5',
+      items: [
+        { kind: 'section', number: '551', path: [], etSeq: true },
+        { kind: 'section', number: '701', path: [] },
+      ],
+      setAside: { etSeq: true, note: false, lead: 'See' },
+    });
+    expect(parseCitation('See sections 5101 et seq. and 5301 et seq. of title 5')).toMatchObject({
+      kind: 'sections',
+      title: '5',
+      items: [
+        { kind: 'section', number: '5101', path: [], etSeq: true },
+        { kind: 'section', number: '5301', path: [], etSeq: true },
+      ],
+      setAside: { etSeq: false, note: false, lead: 'See' },
+    });
+  });
+
+  it.each([
+    '42 U.S.C. 1395 et seq. to 1396',
+    '42 U.S.C. 1395 et seq., (a)',
+    '42 U.S.C. 1395(a) et seq., (b)',
+    '42 U.S.C. 1395(a) et seq.–(b)',
+    '42 U.S.C. 1395 et seq. (2018), 1396 et seq.',
+    '42 U.S.C. 1395 et seq. et seq., 1396',
+    '42 U.S.C. 1395 ffa, 1396',
+  ])('refuses invalid continuation after et seq. in %j', (input) => {
+    expect(parseCitation(input).kind).toBe('unparsed');
+  });
+
+  it.each([
     '42 U.S.C. §§ 1981 to 1983',
     '42 U.S.C. §§ 1981 through 1983',
     'sections 1981 to 1983 of title 42',
@@ -248,6 +430,22 @@ describe('several citations in one text', () => {
       '42 U.S.C. § 1983; Rules Governing Section 2254 Cases, Rule 4',
       ['42 U.S.C. § 1983', 'Rules Governing Section 2254 Cases, Rule 4'],
     ],
+    [
+      'See Fed. R. Civ. P. 12(b)(6); 28 U.S.C. § 1331',
+      ['See Fed. R. Civ. P. 12(b)(6)', '28 U.S.C. § 1331'],
+    ],
+    [
+      '42 U.S.C. § 1983; see also Fed. R. Civ. P. 12(b)(6)',
+      ['42 U.S.C. § 1983', 'see also Fed. R. Civ. P. 12(b)(6)'],
+    ],
+    [
+      '42 U.S.C. § 1983; cf. section 552 of title 5',
+      ['42 U.S.C. § 1983', 'cf. section 552 of title 5'],
+    ],
+    [
+      'See section 552 of title 5 and 28 U.S.C. § 1331',
+      ['See section 552 of title 5', '28 U.S.C. § 1331'],
+    ],
   ])('are read one by one: %s', (input, expected) => {
     expect(parts(input)).toEqual(expected);
   });
@@ -367,6 +565,11 @@ describe('a heading behind a citation', () => {
     ],
     ['Title 5 section 552: Public information', ['Title 5 section 552 | Public information']],
     ['section 2 of title 18 - Principals', ['section 2 of title 18 | Principals']],
+    [
+      'See Fed. R. Evid. 702 - Testimony by Expert Witnesses',
+      ['See Fed. R. Evid. 702 | Testimony by Expert Witnesses'],
+    ],
+    ['See section 2 of title 18: Principals', ['See section 2 of title 18 | Principals']],
     [
       'Fed. R. Civ. P. Supp. Rule G (Admiralty) - In Rem',
       [
@@ -732,5 +935,88 @@ describe('court rules', () => {
   it('takes a numbered civil rule for a civil rule and never a supplemental one', () => {
     expect(reading('Fed. R. Civ. P. 5')).toEqual(rule('Civil', '5'));
     expect(reading('FRCP 6')).toEqual(rule('Civil', '6'));
+  });
+
+  it.each([
+    'former Supp. R. Soc. Sec. 6',
+    'former Supplemental Rule E(4)(f)',
+    'not Supp. R. Soc. Sec. 6',
+    'under Supp. R. Soc. Sec. 6',
+    'former Rule 6 of the Supplemental Rules for Social Security Actions',
+    'and Supp. R. 6',
+    'Supp. former R. 6',
+  ])('refuses non-prefix words before supplemental rules: %j', (input) => {
+    expect(parseCitation(input).kind).toBe('unparsed');
+  });
+});
+
+describe('leading signals before every form', () => {
+  it.each([
+    ['See section 552 of title 5', 'sections', 'See'],
+    ['See Title 5 section 552', 'sections', 'See'],
+    ['See I.R.C. § 501(c)(3)', 'sections', 'See'],
+    ['See Bankruptcy Code § 362(a)', 'sections', 'See'],
+    ['See Fed. R. Civ. P. 12(b)(6)', 'rule', 'See'],
+    ['Cf. Fed. R. Evid. 702', 'rule', 'Cf.'],
+    ['See FRCP 12(b)(6)', 'rule', 'See'],
+    ['See Rule 12(b)(6) of the Federal Rules of Civil Procedure', 'rule', 'See'],
+    ['See Fed. R. Civ. P. 12(b)(6), 12(c)', 'rules', 'See'],
+    ["See Fed. R. Evid. 702 advisory committee's note to 2000 amendment", 'rule', 'See'],
+    ['See Supp. R. Soc. Sec. 6', 'rule', 'See'],
+    ['See Supplemental Rule E(4)(f)', 'rule', 'See'],
+    ['See Rule 6 of the Supplemental Rules for Social Security Actions', 'rule', 'See'],
+    ['See UCMJ art. 120', 'articles', 'See'],
+    ['See Articles 133 and 134, UCMJ', 'articles', 'See'],
+    ['See Reorg. Plan No. 2 of 1970', 'plan', 'See'],
+    ['See 18 U.S.C. App. 3 § 4', 'appendix', 'See'],
+    ['See Pub. L. 96-456, § 4 (18 U.S.C. App.)', 'appendix_act', 'See'],
+    ['See 42 U.S.C. ch. 21', 'chapter', 'See'],
+    ['See chapter 21 of title 42', 'chapter', 'See'],
+    ['See Title 42', 'title', 'See'],
+    ['See 42 U.S.C.', 'title', 'See'],
+    ['See /us/usc/t42/s1983', 'key', 'See'],
+    ['See https://uscode.house.gov/us/usc/t42/s1983/', 'url', 'See'],
+    ['See 28 U.S.C. foll. § 2254', 'habeas_rule', 'See'],
+    ['See Rule 11 of the Rules Governing Section 2255 Proceedings', 'habeas_rule', 'See'],
+    ['see also Fed. R. Civ. P. 12(b)(6)', 'rule', 'see also'],
+    ['see generally section 552 of title 5', 'sections', 'see generally'],
+    ['See, e.g., Fed. R. Evid. 702', 'rule', 'See, e.g.'],
+    ['but see Fed. R. Civ. P. 12(b)(6)', 'rule', 'but see'],
+    ['but see also Title 5 section 552', 'sections', 'but see also'],
+    ['but see generally I.R.C. § 501(c)(3)', 'sections', 'but see generally'],
+    ['but see, e.g., UCMJ art. 120', 'articles', 'but see, e.g.'],
+    ['accord section 552 of title 5', 'sections', 'accord'],
+  ])('sets aside the signal in %j', (input, kind, lead) => {
+    const parsed = parseCitation(input);
+    expect(parsed.kind).toBe(kind);
+    expect(parsed.setAside.lead).toBe(lead);
+  });
+
+  it('sets aside both signal and law name in See Clean Air Act, 42 U.S.C. § 7401', () => {
+    const parsed = parseCitation('See Clean Air Act, 42 U.S.C. § 7401');
+    expect(parsed).toMatchObject({
+      kind: 'sections',
+      title: '42',
+      items: [{ kind: 'section', number: '7401', path: [] }],
+      setAside: { etSeq: false, note: false, signal: 'See', lead: 'Clean Air Act' },
+    });
+  });
+
+  it.each([
+    ['Social Security Act, section 402 of title 42', 'unknown_form'],
+    ['former 42 U.S.C. § 1973', 'lead'],
+    ['former Fed. R. Civ. P. 12(b)(6)', 'unknown_form'],
+    ['former section 552 of title 5', 'unknown_form'],
+    ['under Fed. R. Evid. 702, 28 U.S.C. § 1331', 'lead'],
+    ['as defined in section 1292 of title 33', 'unknown_form'],
+    ['See 40 C.F.R. § 122.26', 'regulation'],
+    ['See', 'unknown_form'],
+    ['Cf.', 'unknown_form'],
+    ['Accord', 'unknown_form'],
+    ['See See 42 U.S.C. § 1983', 'lead'],
+    ['See (42 U.S.C. § 1983)', 'lead'],
+    ['See former 42 U.S.C. § 1973', 'lead'],
+  ])('keeps refusing %j as %s', (input, reason) => {
+    expect(parseCitation(input)).toMatchObject({ kind: 'unparsed', reason, setAside: NOTHING });
   });
 });

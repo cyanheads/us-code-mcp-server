@@ -97,6 +97,15 @@ describe('words before a citation', () => {
     const { lookup } = buildIndex(CODE);
     const { deferred } = resolveCitations(['Civil Rights Act, 42 U.S.C. §§ 1981-1983'], lookup, 1);
     expect(deferred).toEqual(['42 U.S.C. §§ 1981a to 1983']);
+    const withSignal = resolveCitations(
+      ['See Civil Rights Act, 42 U.S.C. §§ 1981-1983'],
+      lookup,
+      1,
+    );
+    expect(withSignal.deferred).toEqual(['42 U.S.C. §§ 1981a to 1983']);
+    expect(withSignal.results[0]?.guidance).toBe(
+      '"See" and "Civil Rights Act" were set aside. The text is current through the release point.',
+    );
   });
 });
 
@@ -384,6 +393,7 @@ describe('what the answer says', () => {
     title('21', 'FOOD AND DRUGS', [
       ['360', 'Registration of producers of drugs or devices'],
       ['360ff', 'Priority review to encourage treatments for rare pediatric diseases'],
+      ['371', 'Regulations and hearings'],
     ]),
   ]);
   const said = (input: string) => {
@@ -435,6 +445,14 @@ describe('what the answer says', () => {
     expect(said('21 U.S.C. § 360(a) ff.')[0]?.[0]).toBe('subdivision_not_found');
     expect(said('21 U.S.C. § 360ff')).toEqual([['found', '/us/usc/t21/s360ff', undefined]]);
     expect(said('20 U.S.C. § 1681 ff.')[0]?.[0]).toBe('found');
+    expect(said('21 U.S.C. 360 ff., 371 ff.')).toEqual([
+      ['unparsed', '', TWO_READINGS],
+      [
+        'found',
+        '/us/usc/t21/s371',
+        'Only the first section is returned. Call uscode_browse_titles with unit /us/usc/t21 for what follows.',
+      ],
+    ]);
   });
 
   it('says the same when a list is read one provision at a time', () => {
@@ -458,6 +476,19 @@ describe('what the answer says', () => {
     const letters = '21 U.S.C. §§ 360ff, 360 ff.';
     expect(read(letters, 25).map(([outcome]) => outcome)).toEqual(['found', 'unparsed']);
     expect(read(letters, 1)).toEqual(read(letters, 25));
+    // Per-item ff. preserves refusal and et seq. guidance across pages.
+    const perItemFf = '21 U.S.C. 371 ff., 360 ff., 360ff';
+    expect(read(perItemFf, 25).map(([outcome]) => outcome)).toEqual(['found', 'unparsed', 'found']);
+    expect(read(perItemFf, 1)).toEqual(read(perItemFf, 25));
+  });
+
+  it('reports signals before rules and supplemental rules', () => {
+    expect(said('See Fed. R. Civ. P. 12(b)(6)')).toEqual([
+      ['found', '/us/usc/t28a/courtRules/Civil/rule12/b/6', `"See" was set aside. ${CURRENT}`],
+    ]);
+    expect(said('Cf. Supp. R. Soc. Sec. 6')).toEqual([
+      ['found', '/us/usc/t28a/courtRules/Civil/rule6~2', `"Cf." was set aside. ${CURRENT}`],
+    ]);
   });
 
   it('repeats no long text with each provision of a list', () => {

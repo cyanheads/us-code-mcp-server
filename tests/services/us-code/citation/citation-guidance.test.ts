@@ -210,6 +210,12 @@ describe('a note of an advisory committee', () => {
       `${last} (2018) was set aside. The text is current through the release point.`,
     ]);
   });
+
+  it('reports a leading signal beside the committee note guidance', () => {
+    expect(said("See Fed. R. Civ. P. 19 advisory committee's note (1937)")).toEqual([
+      'The citation points to note 1, Notes of Advisory Committee on Rules—1937. Pass notes: ["1"] to read it. "See" was set aside. The text is current through the release point.',
+    ]);
+  });
 });
 
 describe('a citation that names more than one provision', () => {
@@ -443,9 +449,54 @@ describe('what was set aside', () => {
     );
   });
 
-  it('is a matter of the last provision of a list when it is a note', () => {
+  it('is a matter of the last provision of a list when it is a note or trailing et seq.', () => {
     const { results } = resolveCitations(['42 U.S.C. §§ 1981, 1983 note'], lookup, 25);
     expect(results.map(({ guidance }) => guidance)).toEqual([undefined, NOTE]);
+    const trailingEtSeq = resolveCitations(['42 U.S.C. §§ 1981, 1983 et seq.'], lookup, 25);
+    expect(trailingEtSeq.results.map(({ guidance }) => guidance)).toEqual([
+      undefined,
+      'Only the first section is returned. Call uscode_browse_titles with unit /us/usc/t42/ch21/schI for what follows.',
+    ]);
+    const repeatedCode = resolveCitations(
+      ['42 U.S.C. § 1981 et seq.; 42 U.S.C. § 1983 et seq.'],
+      lookup,
+      25,
+    );
+    expect(repeatedCode.results.map(({ guidance }) => guidance)).toEqual([
+      'Only the first section is returned. Call uscode_browse_titles with unit /us/usc/t42/ch21/schI for what follows.',
+      'Only the first section is returned. Call uscode_browse_titles with unit /us/usc/t42/ch21/schI for what follows.',
+    ]);
+    expect(guidanceFor('See 42 U.S.C. § 1983')).toBe(
+      '"See" was set aside. The text is current through the release point.',
+    );
+  });
+
+  it('gives et seq. guidance to each item carrying et seq. and none to others', () => {
+    const ET_SEQ =
+      'Only the first section is returned. Call uscode_browse_titles with unit /us/usc/t42/ch21/schI for what follows.';
+    const EDITION = '(2018) was set aside. The text is current through the release point.';
+    expect(
+      resolveCitations(['42 U.S.C. 1981 et seq., 1983 et seq.'], lookup, 25).results.map(
+        ({ guidance }) => guidance,
+      ),
+    ).toEqual([ET_SEQ, ET_SEQ]);
+    expect(
+      resolveCitations(['42 U.S.C. 1981 et seq., 1983'], lookup, 25).results.map(
+        ({ guidance }) => guidance,
+      ),
+    ).toEqual([ET_SEQ, undefined]);
+    expect(
+      resolveCitations(
+        ['sections 1981 et seq. and 1983 et seq. of title 42'],
+        lookup,
+        25,
+      ).results.map(({ guidance }) => guidance),
+    ).toEqual([ET_SEQ, ET_SEQ]);
+    expect(
+      resolveCitations(['42 U.S.C. 1981 et seq., 1983 et seq. (2018)'], lookup, 25).results.map(
+        ({ guidance }) => guidance,
+      ),
+    ).toEqual([`${ET_SEQ} ${EDITION}`, `${ET_SEQ} ${EDITION}`]);
   });
 });
 
@@ -547,9 +598,21 @@ describe('a section of an act by the name of the act', () => {
 
   it('leaves the other explanations as they are', () => {
     expect(guidanceFor('40 C.F.R. § 60.1')).toMatch(/^That is a regulation/);
+    expect(guidanceFor('See 40 C.F.R. § 122.26')).toBe(
+      'That is a regulation or Federal Register citation. This server covers the United States Code only.',
+    );
     expect(guidanceFor('section 504')).toMatch(/^Add the title number/);
     expect(guidanceFor('Clean Air Act, 42 U.S.C. § 1983')).toMatch(
       /^"Clean Air Act" was set aside/,
+    );
+    expect(guidanceFor('See Clean Air Act § 111')).toBe(
+      'That cites a section of an act. Call uscode_find_references with "Clean Air Act § 111" to find where it is codified.',
+    );
+    expect(guidanceFor('See Pub. L. 111-203')).toBe(
+      'That is a law, not a provision of the Code. Call uscode_find_references with "Pub. L. 111–203" to list the sections it enacted, amended, or repealed.',
+    );
+    expect(guidanceFor('See Pub. L. 93-112, § 504')).toBe(
+      'That cites a section of an act. Call uscode_find_references with "Pub. L. 93-112, § 504" to find where it is codified.',
     );
   });
 });

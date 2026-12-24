@@ -91,33 +91,54 @@ export function namesLaw(words: string): boolean {
 }
 
 /** `See`, `see also`, `See, e.g.,`: a signal of a brief, which says nothing about the provision. */
-const SIGNAL = /^(?:(?:but )?see(?: also| generally)?(?:, e\.g\.)?,?|cf\.|accord)$/i;
+const LEADING_SIGNAL =
+  /^((?:but[\s\u{200b}]{1,4})?see(?:[\s\u{200b}]{1,4}(?:also|generally))?(?:,[\s\u{200b}]{0,4}e\.g\.)?|cf\.|accord),?[\s\u{200b}]+/iu;
+
+/** A leading signal of a brief, and the citation behind it. */
+export interface SignalSplit {
+  readonly body: string;
+  readonly signal: string;
+}
+
+/**
+ * Splits a leading signal from what follows it: `See`, `see also`, `see generally`, `See, e.g.,`,
+ * `but see`, `cf.`, `accord`. Undefined when no signal opens the text or nothing follows it.
+ */
+export function splitSignal(text: string): SignalSplit | undefined {
+  const match = LEADING_SIGNAL.exec(text);
+  if (!match) return;
+  const body = text.slice(match[0].length);
+  if (body === '') return;
+  const signal = (match[1] ?? '').replace(/[\s\u{200b}]+/gu, ' ');
+  return { signal, body };
+}
 
 /** A citation of the Code, and the words in front of it. */
 export interface LeadSplit {
   readonly body: string;
-  /** Whether the words only name the law or introduce the citation, so that they can be left out. */
+  /** Whether the words only name the law, so that they can be left out. */
   readonly isName: boolean;
   readonly lead: string;
 }
 
 /**
  * Splits a normalized citation from what stands before its title number: `Clean Air Act, 42 U.S.C.
- * \u{a7} 7401`, `section 504 of the Rehabilitation Act of 1973 (29 U.S.C. 794)`, `See 28 U.S.C.
- * \u{a7} 1331`. Undefined when the text holds no citation of the Code, or opens with one.
+ * \u{a7} 7401`, `section 504 of the Rehabilitation Act of 1973 (29 U.S.C. 794)`. Undefined when the
+ * text holds no citation of the Code, or opens with one.
  */
 export function splitLead(text: string): LeadSplit | undefined {
   const at = CODE_CITATION.exec(text)?.index;
   if (!at) return;
   const joint = / ?\($|,? ?$/.exec(text.slice(Math.max(0, at - 3), at))?.[0] ?? '';
   const lead = text.slice(0, at - joint.length).trimEnd();
+  if (!lead) return;
   const isEnclosed = joint.endsWith('(');
   const isClosed = isEnclosed && openingOfLast(text) === at - 1;
   const isJoined = isClosed || joint.startsWith(',');
   return {
     lead,
     body: isClosed ? trimClosing(text.slice(at, -1)) : text.slice(at),
-    isName: (!isEnclosed && SIGNAL.test(lead)) || (isJoined && namesLaw(lead)),
+    isName: isJoined && namesLaw(lead),
   };
 }
 
@@ -129,9 +150,11 @@ export function listSetAside({
   ff,
   lead,
   note,
+  signal,
   words = [],
 }: SetAside): string[] {
   const parts = [
+    signal,
     lead,
     ...words,
     edition,

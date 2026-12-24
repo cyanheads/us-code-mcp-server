@@ -37,7 +37,7 @@ import type { CitationReading, ParsedCitation } from './parsed-citation.js';
 import { type CitedList, readList } from './read-list.js';
 import { Scanner } from './scanner.js';
 import { SECTION_NUMBER_SOURCE } from './section-number.js';
-import { NOTHING_SET_ASIDE, splitLead, splitSetAside } from './set-aside.js';
+import { NOTHING_SET_ASIDE, splitLead, splitSetAside, splitSignal } from './set-aside.js';
 
 /** `, United States Code` or ` of the United States Code` after a title number. */
 const OF_THE_CODE = `,? ?(?:of (?:the )?)?${CODE}`;
@@ -90,6 +90,7 @@ function readSections(scanner: Scanner, title: string): SectionList {
       formatSection(title, to === undefined ? from : { numbers: [from, to], range: true }),
     joint: AND,
     number: NUMBER,
+    takesEtSeq: true,
     takesRanges: true,
   });
   return { ...list, plural: /\u{a7} ?\u{a7}|s\.? ?$/iu.test(mark) };
@@ -227,8 +228,8 @@ function namesSection(reading: CitationReading): boolean {
 }
 
 /**
- * Reads a citation of a section behind the name of its law or a signal such as `See`. Undefined when
- * there is none, or more than its own words follow it.
+ * Reads a citation of a section behind the name of its law. Undefined when there is none, or more
+ * than its own words follow it.
  */
 function readBehindLead(
   text: string,
@@ -236,7 +237,7 @@ function readBehindLead(
   const split = splitLead(text);
   if (!split) return;
   const { body, isName, lead } = split;
-  const { input: _, setAside, ...reading } = readWhole(body);
+  const { input: _, setAside, ...reading } = readWholeBody(body);
   if (reading.kind !== 'sections') return;
   return isName
     ? { ...reading, setAside: { ...setAside, lead } }
@@ -258,9 +259,8 @@ function readNotedRule(input: string): ParsedCitation | undefined {
   return isRule ? { ...reading, input, setAside } : undefined;
 }
 
-/** Reads a normalized text as one citation, or as one list. */
-function readWhole(text: string): ParsedCitation {
-  const input = normalizeCitation(text);
+/** Reads one normalized citation or list, without stripping a leading signal. */
+function readWholeBody(input: string): ParsedCitation {
   const noted = readNotedRule(input);
   if (noted) return noted;
   const named = splitSetAside(input, 'names');
@@ -273,6 +273,35 @@ function readWhole(text: string): ParsedCitation {
   const isUnknown = reading.kind === 'unparsed' && reading.reason === 'unknown_form';
   const behind = isUnknown ? readBehindLead(input) : undefined;
   return behind ? { ...behind, input } : { ...reading, input, setAside };
+}
+
+/** Reads a normalized text as one citation, or as one list. */
+function readWhole(text: string): ParsedCitation {
+  const input = normalizeCitation(text);
+  const signaled = splitSignal(input);
+  if (signaled) {
+    const { input: _, setAside, ...reading } = readWholeBody(signaled.body);
+    if (reading.kind !== 'unparsed') {
+      const merged =
+        setAside.lead === undefined
+          ? { ...setAside, lead: signaled.signal }
+          : { ...setAside, signal: signaled.signal };
+      return { ...reading, input, setAside: merged };
+    }
+    if (reading.reason !== 'unknown_form') return { ...reading, input, setAside };
+    const behind = readBehindLead(input);
+    return behind ? { ...behind, input } : { ...reading, input, setAside };
+  }
+  return readWholeBody(input);
+}
+
+/** Unwraps angle brackets and trailing punctuation before trying a text as a statute link. */
+function readLink(text: string) {
+  return readCodeUrl(
+    trimClosing(text)
+      .replace(/^\s*<([^<>]*)>$/, '$1')
+      .trim(),
+  );
 }
 
 /**
@@ -295,12 +324,19 @@ const PART_READER: PartReader = {
  * can compare the words. Never throws, and takes time in proportion to the length of the input.
  */
 export function parseCitation(input: string): ParsedCitation {
-  const link = readCodeUrl(
-    trimClosing(input)
-      .replace(/^\s*<([^<>]*)>$/, '$1')
-      .trim(),
-  );
+  const link = readLink(input);
   if (link) return { ...link.reading, input, setAside: link.setAside };
+  const signaled = splitSignal(input.trimStart());
+  if (signaled) {
+    const signaledLink = readLink(signaled.body);
+    if (signaledLink) {
+      const setAside =
+        signaledLink.reading.kind === 'unparsed'
+          ? signaledLink.setAside
+          : { ...signaledLink.setAside, lead: signaled.signal };
+      return { ...signaledLink.reading, input, setAside };
+    }
+  }
   const { input: text, ...whole } = readWhole(input);
   if (whole.kind === 'unparsed') {
     const isCut = isCutShort(leaveOffSite(input));

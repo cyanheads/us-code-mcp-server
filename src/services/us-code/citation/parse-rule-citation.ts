@@ -72,6 +72,19 @@ const AFTER_NUMBER =
   /,? ?(?:of )?(?:the )?(?:fed[a-z.]* ?r[a-z.]* ?(?:of )?civ[a-z.]* ?p[a-z.]* ?)?(?:supp|social security|soc\.|admiralty)/iuy;
 /** The name of the Social Security set ends in a citation of its own. */
 const SET_CITATION = new RegExp(String.raw`under 42 ?${CODE} ?(?:\u{a7} ?)?405 ?\(g\)`, 'iu');
+/** Civil-rules prefix that may open a supplemental-rule citation. */
+const CIVIL_PREFIX =
+  /(?:fed(?:eral|\.)? ?r(?:ules?|\.)? ?(?:of )?civ(?:il|\.)? ?p(?:rocedure|roc\.?|\.)?|f\.? ?r\.? ?c\.? ?p\.?|civil),? /iuy;
+/** First word of a supplemental rule set name. */
+const SUPP_OPENER =
+  /(?:supp(?:lemental|\.)?|social security|soc\.? ?sec\.?|admiralty|adm\.?)(?![a-z])/iuy;
+/** Remaining recognized words inside a supplemental rule set name before the first rule number. */
+const SUPP_WORD = new RegExp(
+  String.raw`(?:, | )(?:${SET_CITATION.source}|(?:supp(?:lemental|\.)?|rules?|r\.|for|of|or|and|certain|social|security|soc\.?|sec\.?|actions?|admiralty|adm\.?|maritime|claims?|asset|forfeiture)(?![a-z]))`,
+  'iuy',
+);
+const SUPP_END = /,? $/uy;
+const RULE_TOKEN = /^(?:rules?|r\.),? $/i;
 
 interface RuleList {
   readonly items: readonly ListItem[];
@@ -116,6 +129,19 @@ function citesMore(words: string): boolean {
   return /\d/.test(words.replace(SET_CITATION, '')) || FIRST_RULE.test(words);
 }
 
+/** Whether words before `FIRST_RULE` consist only of recognized supplemental rule-set names. */
+function isSupplementalLead(lead: string, isRuleWord: boolean): boolean {
+  if (lead === '') return true;
+  const scanner = new Scanner(lead);
+  const hasCivil = scanner.take(CIVIL_PREFIX) !== undefined;
+  if (!scanner.take(SUPP_OPENER)) return hasCivil && !isRuleWord && scanner.done;
+  while (scanner.take(SUPP_WORD)) {
+    // Sticky matches advance strictly.
+  }
+  scanner.take(SUPP_END);
+  return scanner.done;
+}
+
 /**
  * Reads the supplemental rules. The first one stands right after `Rule` at the start (`Rule 6 of
  * the Supplemental Rules for Social Security Actions`) or after the name of the set (`Supp. R. Soc.
@@ -126,6 +152,7 @@ function readSupplementalRules(text: string): CitationReading | undefined {
   const scanner = new Scanner(text.replace(SET_IN_PARENTHESES, ''));
   const first = FIRST_RULE.exec(scanner.text);
   if (!first) return;
+  if (!isSupplementalLead(scanner.text.slice(0, first.index), RULE_TOKEN.test(first[0]))) return;
   scanner.position = first.index + first[0].length;
   if (citesMore(scanner.text.slice(0, scanner.position))) return;
   const list = readRules(scanner, 'SocialSecurity');

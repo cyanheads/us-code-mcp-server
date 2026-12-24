@@ -230,6 +230,8 @@ describe('passing deferred back until nothing is left', () => {
   const EDITION = '(2018) was set aside. The text is current through the release point.';
   const NOTE =
     'The citation points to a note under this section. Notes are listed; pass notes with a topic or number to read one.';
+  const ET_SEQ =
+    'Only the first section is returned. Call uscode_browse_titles with unit /us/usc/t42/ch21/schI for what follows.';
 
   it.each([
     ['42 U.S.C. §§ 1981, 1982, 1983 (2018)', [EDITION, EDITION, EDITION]],
@@ -237,6 +239,18 @@ describe('passing deferred back until nothing is left', () => {
     ['42 U.S.C. §§ 1981 to 1983 (2018)', [EDITION, EDITION, EDITION, EDITION]],
     ['42 U.S.C. §§ 1981 to 1983 note', [undefined, undefined, undefined, NOTE]],
     ['42 U.S.C. §§ 1981 to 1981a, 1983 note', [undefined, undefined, NOTE]],
+    ['42 U.S.C. 1981 et seq., 1982 et seq., 1983 et seq.', [ET_SEQ, ET_SEQ, ET_SEQ]],
+    [
+      '42 U.S.C. 1981 et seq., 1982, 1983 et seq. (2018)',
+      [`${ET_SEQ} ${EDITION}`, EDITION, `${ET_SEQ} ${EDITION}`],
+    ],
+    ['sections 1981 et seq. and 1983 et seq. of title 42', [ET_SEQ, ET_SEQ]],
+    [
+      'sections 1981 et seq. and 1983 et seq. of title 42 (2018)',
+      [`${ET_SEQ} ${EDITION}`, `${ET_SEQ} ${EDITION}`],
+    ],
+    ['42 U.S.C. 1981 et seq., 1983 note', [ET_SEQ, NOTE]],
+    ['42 U.S.C. §§ 1981-1982 et seq., 1983 note', [undefined, undefined, ET_SEQ, NOTE]],
     // The second § 1932 can only be asked for by its key.
     ['28 U.S.C. §§ 1931 to 1933 (2018)', [EDITION, EDITION, EDITION]],
     ['28 U.S.C. §§ 1931 to 1933 note', [undefined, undefined, NOTE]],
@@ -246,6 +260,15 @@ describe('passing deferred back until nothing is left', () => {
     expect(said(25)).toEqual(guidance);
     expect(said(2)).toEqual(guidance);
     expect(said(1)).toEqual(guidance);
+  });
+
+  it('defers per-item et seq. without doubling a trailing et seq.', () => {
+    expect(call(['sections 1981 et seq. and 1983 et seq. of title 42'], 1).deferred).toEqual([
+      '42 U.S.C. § 1983 et seq.',
+    ]);
+    expect(call(['42 U.S.C. 1981 et seq., 1982 et seq., 1983 et seq.'], 1).deferred).toEqual([
+      '42 U.S.C. § 1982 et seq., 1983 et seq.',
+    ]);
   });
 
   it.each([
