@@ -4,6 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { parseCitation } from '@/services/us-code/citation/parse-citation.js';
 import { parseLawCitation } from '@/services/us-code/citation/parse-law-citation.js';
 
 const INFLATION_REDUCTION_ACT = {
@@ -102,6 +103,29 @@ describe('parseLawCitation', () => {
     ['section 901(a) of title IX of Pub. L. 92-318', '901', ['(a)', 'title IX']],
     ['Pub. L. 116-260, div. BB, title I, § 103', '103', ['div. BB', 'title I']],
     ['title IX of Pub. L. 92-318', undefined, ['title IX']],
+    ['Pub. L. No. 88-352, tit. VII, § 703', '703', ['tit. VII']],
+    ['Pub. L. 111-203, tit. X, subtit. B, § 1021', '1021', ['tit. X', 'subtit. B']],
+    ['Pub. L. 87-195, pt. III, § 642(a)(1)', '642', ['pt. III', '(a)(1)']],
+    ['Pub. L. 111-203, subpt. 1, § 1021', '1021', ['subpt. 1']],
+    [
+      'Pub. L. 105-277, div. G, subdiv. A, title XIII, § 1314(b)',
+      '1314',
+      ['div. G', 'subdiv. A', 'title XIII', '(b)'],
+    ],
+    ['June 6, 1934, ch. 404, title I, ch. III, § 10', '10', ['title I', 'ch. III']],
+    ['June 6, 1934, ch. 404, chap. III, § 10', '10', ['chap. III']],
+    ['Act of Oct. 14, 1940, ch. 876, title I, subch. V, § 504', '504', ['title I', 'subch. V']],
+    [
+      'Act of Oct. 14, 1940, ch. 876, title I, subchap. III, § 301',
+      '301',
+      ['title I', 'subchap. III'],
+    ],
+    ['Pub. L. 117-263, subchapter C, § 501', '501', ['subchapter C']],
+    [
+      'chapter 5 of title II of division B of Pub. L. 117-263, § 501',
+      '501',
+      ['chapter 5', 'title II', 'division B'],
+    ],
   ])('sets aside the parts of %j that the index does not address', (input, section, setAside) => {
     const read = parseLawCitation(input);
     expect(read?.section).toBe(section);
@@ -113,9 +137,23 @@ describe('parseLawCitation', () => {
     ['title VII of Pub. L. 88-352, § 703(a)', '88-352', '703', ['title VII', '(a)']],
     ['section 703 of Pub. L. 88-352, title VII', '88-352', '703', ['title VII']],
     ['title LXII of the Revised Statutes, § 5136', 'rs', '5136', ['title LXII']],
+    ['tit. LXII of the Revised Statutes, § 5136', 'rs', '5136', ['tit. LXII']],
     ['title LXII of R.S. 5136', 'rs', '5136', ['title LXII']],
   ])('reads parts on both sides of the law in %j', (input, law, section, setAside) => {
     expect(parseLawCitation(input)).toMatchObject({ law, section, setAside });
+  });
+
+  it('feeds parseCitation for law recognition and appendix acts with abbreviated divisions', () => {
+    expect(parseCitation('Pub. L. No. 88-352, tit. VII, § 703')).toMatchObject({
+      kind: 'unparsed',
+      reason: 'law',
+    });
+    expect(parseCitation('Pub. L. 96-456, tit. I, § 4 (18 U.S.C. App.)')).toMatchObject({
+      kind: 'appendix_act',
+      law: '96-456',
+      section: '4',
+      title: '18a',
+    });
   });
 
   it.each([
@@ -237,6 +275,12 @@ describe('parseLawCitation', () => {
     ['a path with a month that does not exist', '/us/act/1934-13-06/ch404'],
     ['a number that goes on', 'Pub. L. 117-228-1'],
     ['a private law', 'Priv. L. 117-1'],
+    ['a periodless title abbreviation', 'Pub. L. 88-352, tit VII, § 703'],
+    ['a periodless subtitle abbreviation', 'Pub. L. 111-203, subtit B, § 1021'],
+    ['a periodless part abbreviation', 'Pub. L. 87-195, pt III, § 642(a)(1)'],
+    ['a periodless subdivision abbreviation', 'Pub. L. 105-277, subdiv A, § 1314'],
+    ['a periodless chapter abbreviation', 'June 6, 1934, ch. 404, ch III, § 10'],
+    ['a periodless article abbreviation', 'Pub. L. 88-352, art 5, § 1'],
     ['nothing', ''],
   ])('refuses %s', (_what, input) => {
     expect(parseLawCitation(input)).toBeUndefined();

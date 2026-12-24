@@ -934,6 +934,74 @@ describe('a target that has no references', () => {
   });
 
   it.each([
+    [
+      'See section 7 of title 1',
+      'section',
+      '1 U.S.C. § 7',
+      '"See" was set aside: only 1 U.S.C. § 7 is looked up.',
+    ],
+    [
+      'See Title 1 section 7',
+      'section',
+      '1 U.S.C. § 7',
+      '"See" was set aside: only 1 U.S.C. § 7 is looked up.',
+    ],
+    [
+      'See UCMJ art. 83',
+      'section',
+      '10 U.S.C. § 883',
+      '"See" was set aside: only 10 U.S.C. § 883 is looked up.',
+    ],
+    [
+      'See 18 U.S.C. App. 3 § 4',
+      'law',
+      'Pub. L. 96\u{2013}456, § 4',
+      '"See" was set aside: only Pub. L. 96\u{2013}456, § 4 is looked up.',
+    ],
+    [
+      'See Pub. L. 117-228',
+      'law',
+      'Pub. L. 117\u{2013}228',
+      '"See" was set aside: only Pub. L. 117\u{2013}228 is looked up.',
+    ],
+    [
+      'See Pub. L. 93-112, § 504',
+      'law',
+      'Pub. L. 93\u{2013}112, § 504',
+      '"See" was set aside: only Pub. L. 93\u{2013}112, § 504 is looked up.',
+    ],
+    [
+      'See R.S. § 1979',
+      'law',
+      'R.S. § 1979',
+      '"See" was set aside: only R.S. § 1979 is looked up.',
+    ],
+    [
+      'See Respect for Marriage Act § 5',
+      'law',
+      'Pub. L. 117\u{2013}228, § 5',
+      '"See" was set aside: only Pub. L. 117\u{2013}228, § 5 is looked up.',
+    ],
+    [
+      'see also Pub. L. 117-228',
+      'law',
+      'Pub. L. 117\u{2013}228',
+      '"see also" was set aside: only Pub. L. 117\u{2013}228 is looked up.',
+    ],
+    [
+      'See Respect for Marriage Act, Pub. L. 117-228, § 5',
+      'law',
+      'Pub. L. 117\u{2013}228, § 5',
+      '"See" and "Respect for Marriage Act" were set aside: only Pub. L. 117\u{2013}228, § 5 is looked up.',
+    ],
+  ])('sets aside a leading signal in %s', async (target, kind, citation, expectedNotice) => {
+    const { data, text } = await call(findReferencesTool, { target });
+    expect(data.target).toMatchObject({ kind, citation });
+    expect(data.notice).toContain(expectedNotice);
+    expect(text).toContain(expectedNotice);
+  });
+
+  it.each([
     ['/us/usc/t42/s1...1j', '42 U.S.C. §§ 1 to 1j', '42 U.S.C. § 1'],
     ['/us/usc/t2/s3 /us/usc/t2/s4', '2 U.S.C. §§ 3, 4', '2 U.S.C. § 3'],
   ])('is a placeholder for several numbers: %s', async (target, name, first) => {

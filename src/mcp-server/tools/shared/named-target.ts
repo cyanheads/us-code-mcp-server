@@ -9,7 +9,6 @@ import {
   formatLawSection,
   formatSection,
 } from '../../../services/us-code/citation/format-citation.js';
-import { wereSetAside } from '../../../services/us-code/citation/guidance.js';
 import {
   normalizeCitation,
   spellingOf,
@@ -19,7 +18,11 @@ import {
   type LawCitation,
 } from '../../../services/us-code/citation/parse-law-citation.js';
 import { parseNamedLaw } from '../../../services/us-code/citation/parse-named-law.js';
-import type { NameMatch, StoredName } from '../../../services/us-code/named-laws.js';
+import type {
+  NameMatch,
+  PositiveLawSection,
+  StoredName,
+} from '../../../services/us-code/named-laws.js';
 import type { UsCodeIndex } from '../../../services/us-code/us-code-index.js';
 
 /** The law behind a name. */
@@ -29,6 +32,8 @@ export interface NamedTarget {
   readonly notices: readonly string[];
   /** Other laws that enacted the provisions where the name stands: this one may have changed them. */
   readonly olderLaws: readonly string[];
+  /** Words set aside alongside the law (e.g., an act's name written before a `Pub. L.`). */
+  readonly setAside?: readonly string[];
 }
 
 /** Why a name leads to no law, or to several. */
@@ -38,6 +43,11 @@ export interface RefusedName {
 }
 
 const COPY_ONE = 'Call again with one of the targets in the message.';
+const COPY_CODE_OR_LAW =
+  'Call again with one of the targets in the message, or read the Code section with uscode_get_section.';
+
+const subdivisionPath = (setAside: readonly string[]): string =>
+  setAside.filter((part) => part.startsWith('(')).join('');
 
 const lawsOf = (rows: readonly StoredName[]): string[] => [
   ...new Set(rows.flatMap(({ law }) => law ?? [])),
@@ -65,15 +75,40 @@ function choices(
   rows: readonly StoredName[],
   section: string | undefined,
   index: UsCodeIndex,
-): { readonly credited: number; readonly list: string } {
+): { readonly count: number; readonly credited: number; readonly list: string } {
   const laws = lawsOf(rows);
   const credited =
     section === undefined ? [] : laws.filter((law) => isCredited(law, section, index));
-  const list = (credited.length > 0 ? credited : laws).map((law) => {
+  const shown = credited.length > 0 ? credited : laws;
+  const list = shown.map((law) => {
     const target = section === undefined ? formatLaw(law) : formatLawSection(law, section);
     return `"${target}" (${namesOf(rows.filter((row) => row.law === law))})`;
   });
-  return { credited: credited.length, list: list.join('; ') };
+  return { count: shown.length, credited: credited.length, list: list.join('; ') };
+}
+
+/** For an act in a positive-law title whose section number can mean a Code section or a law's. */
+function refusePositiveLaw(
+  { reading, rows }: NameMatch,
+  section: string,
+  input: string,
+  sections: readonly PositiveLawSection[],
+  index: UsCodeIndex,
+): RefusedName {
+  const path = subdivisionPath(reading.setAside);
+  const keyPath = path === '' ? '' : `/${path.slice(1, -1).replaceAll(')(', '/')}`;
+  const codeList = sections
+    .map(({ citation, heading, key, repeated }) => {
+      const target = repeated ? `${key}${keyPath}` : `${citation}${path}`;
+      return `"${target}" (${heading})`;
+    })
+    .join('; ');
+  const { count, list } = choices(rows, section, index);
+  const laws = count === 1 ? list : `one of these laws: ${list}`;
+  return {
+    message: `"${input}" can mean ${codeList}, or ${laws}.`,
+    hint: COPY_CODE_OR_LAW,
+  };
 }
 
 /** For a name that OLRC gives without a law. */
@@ -121,6 +156,10 @@ function findNamed(
   }
   const [law, ...others] = lawsOf(rows);
   if (law === undefined) return refuseWithoutLaw(match, section, input, index);
+  if (section !== undefined) {
+    const sections = index.names.positiveLawSections(rows, section);
+    if (sections.length > 0) return refusePositiveLaw(match, section, input, sections, index);
+  }
   if (others.length > 0) {
     const { credited, list } = choices(rows, section, index);
     const which =
@@ -173,17 +212,16 @@ export function readNamedTarget(
   if (!named) return;
   if (named.kind === 'with_law') {
     const { law, name } = named;
-    const target =
-      law.section === undefined ? law.citation : formatLawSection(law.law, law.section);
     return {
       law,
-      notices: [`${wereSetAside([showName(name, input)])}: only ${target} is looked up.`],
+      notices: [],
       olderLaws: [],
+      setAside: [showName(name, input)],
     };
   }
   const { codeTitle, readings, section } = named;
   if (codeTitle !== undefined && section !== undefined) {
-    const path = readings[0]?.setAside.filter((part) => part.startsWith('(')).join('') ?? '';
+    const path = subdivisionPath(readings[0]?.setAside ?? []);
     const cited = formatSection(codeTitle, section) + path;
     return {
       message: `"${input}" can mean ${cited}, or section ${section} of an act.`,

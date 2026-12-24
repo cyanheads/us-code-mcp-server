@@ -51,7 +51,7 @@ const REVISED_STATUTES_SECTION = /^\d{1,4}[a-z]{0,2}$/i;
 
 const JOINT = '(?:, ?| of (?:the )?| )?';
 const DIVISION = new RegExp(
-  String.raw`${JOINT}((?:subdivision|division|div\.|subtitle|title|subpart|part|article|art\.) [0-9A-Za-z\u{2013}]{1,12})(?![0-9A-Za-z])`,
+  String.raw`${JOINT}((?:subdivision|subdiv\.|division|div\.|subtitle|subtit\.|title|tit\.|subchapter|subchap\.|subch\.|chapter|chap\.|ch\.|subpart|subpt\.|part|pt\.|article|art\.) [0-9A-Za-z\u{2013}]{1,12})(?![0-9A-Za-z])`,
   'iuy',
 );
 /** The Farm Credit Act numbers its sections by title: `4.14A`. */

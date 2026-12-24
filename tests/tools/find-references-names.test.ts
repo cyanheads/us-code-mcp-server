@@ -31,7 +31,23 @@ const cited = (law: string, name: string) =>
 serveIndex(() =>
   packTitles([
     {
+      number: '2',
+      positiveLaw: false,
+      content: enacted(
+        {
+          title: '2',
+          number: '170',
+          heading: 'American Television and Radio Archives',
+          notes: [
+            cited('Pub. L. 94–553, title I, § 113', 'American Television and Radio Archives Act'),
+          ],
+        },
+        pl('94-553', 'title I, § 113'),
+      ),
+    },
+    {
       number: '5',
+      positiveLaw: true,
       content: [
         writeSection({
           title: '5',
@@ -48,6 +64,7 @@ serveIndex(() =>
           {
             title: '5',
             number: '552a',
+            heading: 'Records maintained on individuals',
             notes: [
               note('shortTitle', 'This section is popularly known as the “Privacy Act”.'),
               cited('Pub. L. 93–579, § 1, Dec. 31, 1974', 'Privacy Act of 1974'),
@@ -59,6 +76,7 @@ serveIndex(() =>
     },
     {
       number: '7',
+      positiveLaw: false,
       content: [
         enacted(
           {
@@ -84,7 +102,162 @@ serveIndex(() =>
       ].join(''),
     },
     {
+      number: '10',
+      positiveLaw: true,
+      content: [
+        enacted(
+          {
+            title: '10',
+            number: '130g',
+            heading: 'Oversight of sensitive activities',
+            notes: [
+              cited('Pub. L. 119–60, § 1', 'Defense Oversight Act'),
+              cited('Pub. L. 119–61, § 1', 'Sensitive Activities Act'),
+            ],
+          },
+          pl('119-60', '§ 1051'),
+          pl('119-61', '§ 101'),
+        ),
+        enacted(
+          {
+            title: '10',
+            number: '130g',
+            heading: 'Notification requirements for waivers',
+          },
+          pl('119-60', '§ 1052'),
+        ),
+      ].join(''),
+    },
+    {
+      number: '17',
+      positiveLaw: true,
+      content: [
+        `<note topic="enacting"><p>This title was enacted by ${pl('94-553', '§ 101', 'Oct. 19, 1976')}.</p></note>`,
+        enacted(
+          {
+            title: '17',
+            number: '101',
+            heading: 'Definitions',
+            notes: [
+              cited('Pub. L. 94–553, § 101', 'Copyright Act of 1976'),
+              cited('Pub. L. 105–304, § 1', 'Digital Millennium Copyright Act'),
+            ],
+          },
+          pl('94-553', 'title I, § 101'),
+        ),
+        enacted(
+          {
+            title: '17',
+            number: '103',
+            heading: 'Subject matter of copyright: Compilations and derivative works',
+          },
+          pl('94-553', 'title I, § 101'),
+        ),
+        enacted(
+          {
+            title: '17',
+            number: '107',
+            heading: 'Limitations on exclusive rights: Fair use',
+          },
+          pl('94-553', 'title I, § 101'),
+        ),
+        enacted(
+          {
+            title: '17',
+            number: '111',
+            heading: 'Limitations on exclusive rights: Secondary transmissions',
+          },
+          pl('94-553', 'title I, § 101'),
+        ),
+        enacted(
+          {
+            title: '17',
+            number: '304',
+            heading: 'Duration of copyright',
+            notes: [
+              note('miscellaneous', `${pl('94-553', '§ 107')} governed ad interim copyrights.`),
+            ],
+          },
+          pl('94-553', 'title I, § 101'),
+        ),
+        enacted(
+          {
+            title: '17',
+            number: '512',
+            heading: 'Limitations on liability relating to material online',
+          },
+          pl('105-304', 'title II, § 202(a)'),
+        ),
+        writeSection({
+          title: '17',
+          number: '601',
+          status: 'repealed',
+          heading: 'Repealed. Pub. L. 111–295, § 4(a), Dec. 9, 2010, 124 Stat. 3180',
+        }),
+        enacted(
+          {
+            title: '17',
+            number: '1201',
+            heading: 'Circumvention of copyright protection systems',
+          },
+          pl('105-304', 'title I, § 103(a)'),
+        ),
+      ].join(''),
+    },
+    {
+      number: '18',
+      positiveLaw: true,
+      content: [
+        enacted(
+          {
+            title: '18',
+            number: '921',
+            heading: 'Definitions',
+            notes: [cited('Pub. L. 90–618, § 1', 'Gun Control Act of 1968')],
+          },
+          pl('90-351', 'title IV, § 902'),
+          pl('90-618', 'title I, § 102'),
+        ),
+        enacted(
+          {
+            title: '18',
+            number: '922',
+            heading: 'Unlawful acts',
+          },
+          pl('90-351', 'title IV, § 902'),
+          pl('90-618', 'title I, § 102'),
+        ),
+        enacted(
+          {
+            title: '18',
+            number: '2318',
+            heading: 'Trafficking in counterfeit labels',
+          },
+          pl('94-553', '§ 111'),
+        ),
+        writeSection({
+          title: '18',
+          number: '3141',
+          heading: 'Release and detention authority generally',
+          words: 'Authority.',
+          notes: [
+            cited('Pub. L. 98–473, title II, § 202', 'Bail Reform Act of 1984'),
+            cited('Pub. L. 89–465, § 1', 'Bail Reform Act of 1966'),
+          ],
+        }),
+        enacted(
+          {
+            title: '18',
+            number: '3142',
+            heading: 'Release or detention of a defendant pending trial',
+          },
+          pl('98-473', 'title II, § 203(a)'),
+        ),
+      ].join(''),
+    },
+    {
       number: '23',
+      positiveLaw: true,
       content: writeSection({
         title: '23',
         number: '101',
@@ -98,6 +271,7 @@ serveIndex(() =>
     },
     {
       number: '29',
+      positiveLaw: false,
       content: [
         enacted(
           {
@@ -112,7 +286,16 @@ serveIndex(() =>
     },
     {
       number: '42',
+      positiveLaw: false,
       content: [
+        enacted(
+          {
+            title: '42',
+            number: '111',
+            heading: 'Non-positive-law section with matching number',
+          },
+          act('1955-07-14', '360', 'July 14, 1955', 'title I, § 111'),
+        ),
         enacted(
           {
             title: '42',
@@ -148,6 +331,18 @@ serveIndex(() =>
         ),
         enacted({ title: '42', number: '6921' }, pl('89-272', 'title II, § 3001')),
         enacted({ title: '42', number: '6991' }, pl('89-272', 'title II, § 9001')),
+        enacted(
+          {
+            title: '42',
+            number: '7401',
+            notes: [cited('Act July 14, 1955, ch. 360, § 1', 'Clean Air Act')],
+          },
+          act('1955-07-14', '360', 'July 14, 1955', 'title I, § 101'),
+        ),
+        enacted(
+          { title: '42', number: '7411' },
+          act('1955-07-14', '360', 'July 14, 1955', 'title I, § 111'),
+        ),
       ].join(''),
     },
   ]),
@@ -243,6 +438,64 @@ describe('a section of an act by the name of the act', () => {
       ...REHABILITATION,
       said: '"Rehabilitation Act of 1973" was set aside: only Pub. L. 93–112, § 504 is looked up.',
     });
+  });
+  it.each([
+    [
+      'Civil Rights Act of 1964, tit. VII, § 703',
+      'Pub. L. 88–352, § 703',
+      '42/s2000e source_credit',
+      '"Civil Rights Act of 1964" was looked up as Pub. L. 88–352. tit. VII was',
+    ],
+    [
+      'tit. VII of the Civil Rights Act of 1964, § 703',
+      'Pub. L. 88–352, § 703',
+      '42/s2000e source_credit',
+      '"Civil Rights Act of 1964" was looked up as Pub. L. 88–352. tit. VII was',
+    ],
+    [
+      'section 703 of tit. VII of the Civil Rights Act of 1964',
+      'Pub. L. 88–352, § 703',
+      '42/s2000e source_credit',
+      '"Civil Rights Act of 1964" was looked up as Pub. L. 88–352. tit. VII was',
+    ],
+    [
+      'Pub. L. No. 88-352, tit. VII, § 703',
+      'Pub. L. 88–352, § 703',
+      '42/s2000e source_credit',
+      'tit. VII was',
+    ],
+    [
+      'tit. 1 of the Clean Air Act, § 111',
+      'July 14, 1955, ch. 360, § 111',
+      '42/s111 source_credit',
+      '"Clean Air Act" was looked up as July 14, 1955, ch. 360. tit. 1 was',
+    ],
+  ])('reads abbreviated title divisions in %s', async (target, citation, firstKey, prefix) => {
+    const answer = await find(target);
+    expect(answer.citation).toBe(citation);
+    expect(answer.keys).toContain(firstKey);
+    expect(answer.said).toBe(`${prefix} ${NOT_SET_ASIDE}`);
+  });
+
+  it.each([
+    ['Pub. L. 94-553, § 107', 'Pub. L. 94–553, § 107', ['17/s304 note']],
+    ['Pub. L. 94-553, § 111', 'Pub. L. 94–553, § 111', ['18/s2318 source_credit']],
+    [
+      'Digital Millennium Copyright Act § 103',
+      'Pub. L. 105–304, § 103',
+      ['17/s1201 source_credit'],
+    ],
+    ['American Television and Radio Archives Act § 107', 'Pub. L. 94–553, § 107', ['17/s304 note']],
+    [
+      'Clean Air Act § 111',
+      'July 14, 1955, ch. 360, § 111',
+      ['42/s111 source_credit', '42/s7411 source_credit'],
+    ],
+    ['Privacy Act of 1974 § 3', 'Pub. L. 93–579, § 3', ['5/s552a source_credit']],
+  ])('is not refused as a positive-law section: %s', async (target, citation, keys) => {
+    const answer = await find(target);
+    expect(answer.citation).toBe(citation);
+    expect(answer.keys).toEqual(keys);
   });
 });
 
@@ -341,6 +594,16 @@ describe('a name that leads to no one law', () => {
       'Ask for "29 U.S.C. § 504(a)", or for the section of the act without the title, for example "Clean Air Act § 111".',
     ],
     [
+      'Rehabilitation Act of 1973, tit. 29, § 504',
+      '"Rehabilitation Act of 1973, tit. 29, § 504" can mean 29 U.S.C. § 504, or section 504 of an act.',
+      'Ask for "29 U.S.C. § 504", or for the section of the act without the title, for example "Clean Air Act § 111".',
+    ],
+    [
+      'Rehabilitation Act of 1973, section 504 of tit. 29',
+      '"Rehabilitation Act of 1973, section 504 of tit. 29" can mean 29 U.S.C. § 504, or section 504 of an act.',
+      'Ask for "29 U.S.C. § 504", or for the section of the act without the title, for example "Clean Air Act § 111".',
+    ],
+    [
       'as defined in section 1292 of title 33',
       '"as defined in section 1292 of title 33" can mean 33 U.S.C. § 1292, or section 1292 of an act.',
       'Ask for "33 U.S.C. § 1292", or for the section of the act without the title, for example "Clean Air Act § 111".',
@@ -385,6 +648,94 @@ describe('a name that leads to no one law', () => {
       'June 11, 1946, ch. 324, § 10',
     );
   });
+
+  const COPY_CODE =
+    'Call again with one of the targets in the message, or read the Code section with uscode_get_section.';
+
+  it.each([
+    [
+      'section 107 of the Copyright Act',
+      '"section 107 of the Copyright Act" can mean "17 U.S.C. § 107" (Limitations on exclusive rights: Fair use), or "Pub. L. 94–553, § 107" (Copyright Act of 1976).',
+      ['17 U.S.C. § 107'],
+    ],
+    [
+      'Copyright Act § 111',
+      '"Copyright Act § 111" can mean "17 U.S.C. § 111" (Limitations on exclusive rights: Secondary transmissions), or "Pub. L. 94–553, § 111" (Copyright Act of 1976).',
+      ['17 U.S.C. § 111'],
+    ],
+    [
+      'Copyright Act § 512',
+      '"Copyright Act § 512" can mean "17 U.S.C. § 512" (Limitations on liability relating to material online), or "Pub. L. 94–553, § 512" (Copyright Act of 1976).',
+      ['17 U.S.C. § 512'],
+    ],
+    [
+      'Copyright Act § 601',
+      '"Copyright Act § 601" can mean "17 U.S.C. § 601" (Repealed. Pub. L. 111–295, § 4(a), Dec. 9, 2010, 124 Stat. 3180), or "Pub. L. 94–553, § 601" (Copyright Act of 1976).',
+      ['17 U.S.C. § 601'],
+    ],
+    [
+      'Digital Millennium Copyright Act § 512',
+      '"Digital Millennium Copyright Act § 512" can mean "17 U.S.C. § 512" (Limitations on liability relating to material online), or "Pub. L. 105–304, § 512" (Digital Millennium Copyright Act).',
+      ['17 U.S.C. § 512'],
+    ],
+    [
+      'Digital Millennium Copyright Act § 1201',
+      '"Digital Millennium Copyright Act § 1201" can mean "17 U.S.C. § 1201" (Circumvention of copyright protection systems), or "Pub. L. 105–304, § 1201" (Digital Millennium Copyright Act).',
+      ['17 U.S.C. § 1201'],
+    ],
+    [
+      'Gun Control Act of 1968 § 922',
+      '"Gun Control Act of 1968 § 922" can mean "18 U.S.C. § 922" (Unlawful acts), or "Pub. L. 90–618, § 922" (Gun Control Act of 1968).',
+      ['18 U.S.C. § 922'],
+    ],
+    [
+      'Gun Control Act of 1968 § 922(g)(1)',
+      '"Gun Control Act of 1968 § 922(g)(1)" can mean "18 U.S.C. § 922(g)(1)" (Unlawful acts), or "Pub. L. 90–618, § 922" (Gun Control Act of 1968).',
+      ['18 U.S.C. § 922(g)(1)'],
+    ],
+    [
+      'Bail Reform Act § 3142',
+      '"Bail Reform Act § 3142" can mean "18 U.S.C. § 3142" (Release or detention of a defendant pending trial), or one of these laws: "Pub. L. 98–473, § 3142" (Bail Reform Act of 1984); "Pub. L. 89–465, § 3142" (Bail Reform Act of 1966).',
+      ['18 U.S.C. § 3142'],
+    ],
+    [
+      'Privacy Act of 1974 § 552a',
+      '"Privacy Act of 1974 § 552a" can mean "5 U.S.C. § 552a" (Records maintained on individuals), or "Pub. L. 93–579, § 552a" (Privacy Act of 1974).',
+      ['5 U.S.C. § 552a'],
+    ],
+    [
+      'Defense Oversight Act § 130g',
+      '"Defense Oversight Act § 130g" can mean "/us/usc/t10/s130g~1" (Oversight of sensitive activities); "/us/usc/t10/s130g~2" (Notification requirements for waivers), or "Pub. L. 119–60, § 130g" (Defense Oversight Act).',
+      ['/us/usc/t10/s130g~1', '/us/usc/t10/s130g~2'],
+    ],
+    [
+      'Defense Oversight Act § 130g(a)',
+      '"Defense Oversight Act § 130g(a)" can mean "/us/usc/t10/s130g~1/a" (Oversight of sensitive activities); "/us/usc/t10/s130g~2/a" (Notification requirements for waivers), or "Pub. L. 119–60, § 130g" (Defense Oversight Act).',
+      ['/us/usc/t10/s130g~1/a', '/us/usc/t10/s130g~2/a'],
+    ],
+    [
+      'Sensitive Activities Act § 130g',
+      '"Sensitive Activities Act § 130g" can mean "/us/usc/t10/s130g~1" (Oversight of sensitive activities), or "Pub. L. 119–61, § 130g" (Sensitive Activities Act).',
+      ['/us/usc/t10/s130g~1'],
+    ],
+  ])(
+    'refuses a positive-law act section as ambiguous: %s',
+    async (target, message, codeTargets) => {
+      const { data, message: said } = await fail(findReferencesTool, { target });
+      expect(said).toBe(message);
+      expect(data).toMatchObject({ reason: 'target_unparsed', recovery: { hint: COPY_CODE } });
+      // Every handed-over Code section and public-law target works when copied back.
+      for (const candidate of codeTargets) {
+        const refAnswer = await find(candidate);
+        expect(refAnswer.citation).toBeTruthy();
+        const { data: secData } = await call(getSectionTool, { citations: [candidate] });
+        expect(secData.results[0]?.units.length).toBeGreaterThan(0);
+      }
+      for (const [, candidate = ''] of said.matchAll(/"(Pub\. L\. [^"]+)" \(/g)) {
+        expect((await find(candidate)).citation).toBe(candidate);
+      }
+    },
+  );
 });
 
 describe('the other tools', () => {

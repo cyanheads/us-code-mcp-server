@@ -33,7 +33,7 @@ import {
 } from '../../../services/us-code/citation/resolve-citation.js';
 import type { ResolvedUnit } from '../../../services/us-code/citation/resolved-citation.js';
 import { suggestRange } from '../../../services/us-code/citation/section-table.js';
-import { listSetAside } from '../../../services/us-code/citation/set-aside.js';
+import { listSetAside, splitSignal } from '../../../services/us-code/citation/set-aside.js';
 import { getIndexManager } from '../../../services/us-code/index-manager.js';
 import { REVISED_STATUTES } from '../../../services/us-code/schema.js';
 import type {
@@ -173,19 +173,31 @@ function readAddress(reading: ParsedCitation, index: UsCodeIndex): ParsedCitatio
   return { ...parseCitation(cited), setAside: reading.setAside };
 }
 
+/** Printed target for a law, with its section when one is named. */
+function lawCitationOf(law: LawCitation): string {
+  return law.section === undefined ? law.citation : formatLawSection(law.law, law.section);
+}
+
+/** Notice naming what was stripped from the input before looking up `target`. */
+function setAsideNotices(words: readonly string[], input: string, target: string): string[] {
+  if (words.length === 0) return [];
+  const spelling = spellingOf(input);
+  return [
+    `${wereSetAside(words.map((part) => spelling.last(part)))}: only ${target} is looked up.`,
+  ];
+}
+
 function lawTarget(
   law: LawCitation,
   { notices, olderLaws }: Pick<LawTarget, 'notices' | 'olderLaws'> = { notices: [], olderLaws: [] },
 ): LawTarget {
   const url = lawUrl(law.law);
-  const citation =
-    law.section === undefined ? law.citation : formatLawSection(law.law, law.section);
   return {
     kind: 'law',
     law,
     notices,
     olderLaws,
-    info: { kind: 'law', citation, ...(url !== undefined && { url }) },
+    info: { kind: 'law', citation: lawCitationOf(law), ...(url !== undefined && { url }) },
   };
 }
 
@@ -253,10 +265,11 @@ function sectionTarget(
   const citation = section + formatPath(path);
   const exists = carriers.some(({ status }) => status === 'current');
 
-  const notices: string[] = [];
-  const spelling = spellingOf(input);
-  const leftOut = listSetAside(setAside).map((words) => spelling.last(words));
-  if (leftOut.length > 0) notices.push(`${wereSetAside(leftOut)}: only ${citation} is looked up.`);
+  const ownSetAside =
+    item.etSeq && !setAside.etSeq
+      ? { ...setAside, etSeq: true, ...(item.ff && { ff: true as const }) }
+      : setAside;
+  const notices = setAsideNotices(listSetAside(ownSetAside), input, citation);
   if (exists && units.length === 0) {
     notices.push(`${section} has no ${formatPath(path)} marked today.`);
   }
@@ -309,7 +322,8 @@ function refuseUnread(
     reading.kind === 'unparsed' &&
     (reading.reason === 'law' || reading.reason === 'unknown_form')
   ) {
-    const named = parseNamedLaw(input);
+    const body = splitSignal(input.trim())?.body ?? input;
+    const named = parseNamedLaw(body);
     why = undefined;
     if (SEVERAL_SECTIONS.test(input)) why = 'A target is one section: ask for one at a time.';
     else if (named?.kind === 'name_only' && named.section !== undefined) {
@@ -332,6 +346,16 @@ function refuseUnread(
 function readTarget(input: string, index: UsCodeIndex): Target {
   const law = parseLawCitation(input);
   if (law) return lawTarget(law);
+  const signaled = splitSignal(input.trim());
+  if (signaled) {
+    const signaledLaw = parseLawCitation(signaled.body);
+    if (signaledLaw) {
+      return lawTarget(signaledLaw, {
+        notices: setAsideNotices([signaled.signal], input, lawCitationOf(signaledLaw)),
+        olderLaws: [],
+      });
+    }
+  }
   const reading = readAddress(settleHeading(parseCitation(input), index), index);
   if (reading.kind === 'several') return severalTargets('provision');
   const [answer] = resolveCitations([input], index, 1).results;
@@ -347,17 +371,31 @@ function readTarget(input: string, index: UsCodeIndex): Target {
   // OLRC prints two acts in the title 18 appendix, and refers to their sections by public law.
   const act = unit?.citation === undefined ? reading : parseCitation(unit.citation);
   if (act.kind === 'appendix_act') {
-    return lawTarget({
+    const actLaw: LawCitation = {
       citation: formatLaw(act.law),
       law: act.law,
       setAside: act.path.length > 0 ? [formatPath(act.path)] : [],
       ...(act.section !== undefined && { section: act.section }),
+    };
+    return lawTarget(actLaw, {
+      notices: setAsideNotices(listSetAside(reading.setAside), input, lawCitationOf(actLaw)),
+      olderLaws: [],
     });
   }
   if (!unit) {
-    const named = reading.kind === 'unparsed' ? readNamedTarget(input, index) : undefined;
+    const named =
+      reading.kind === 'unparsed'
+        ? readNamedTarget(signaled ? signaled.body : input, index)
+        : undefined;
     if (!named) return refuseUnread(input, reading, answer?.guidance);
-    if ('law' in named) return lawTarget(named.law, named);
+    if ('law' in named) {
+      const setAside = [...(signaled ? [signaled.signal] : []), ...(named.setAside ?? [])];
+      const notices = [
+        ...setAsideNotices(setAside, input, lawCitationOf(named.law)),
+        ...named.notices,
+      ];
+      return lawTarget(named.law, { ...named, notices });
+    }
     return { kind: 'refused', reason: 'target_unparsed', ...named };
   }
   // A section found by something else than its number, such as the article its heading prints.

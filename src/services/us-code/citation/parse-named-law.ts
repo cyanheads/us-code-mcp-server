@@ -81,7 +81,7 @@ const canBeLeftOut = (words: string): boolean =>
   !citesLaw(words) && namesLaw(words.replace(ACRONYM_IN_NAME, ''));
 
 /** A title in plain digits, unless it is said to be the act's: `title 1 of the Clean Air Act`. */
-const CODE_TITLE = /\btitle ([1-9]|[1-4]\d|5[0-4])(?![0-9A-Za-z])(?! of (?:the )?$)/i;
+const CODE_TITLE = /\btit(?:le|\.) ([1-9]|[1-4]\d|5[0-4])(?![0-9A-Za-z])(?! of (?:the )?$)/i;
 
 /** What follows a name up to the end of the citation, with the section that stood before it. */
 interface Tail extends LawParts {

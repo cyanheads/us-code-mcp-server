@@ -44,12 +44,41 @@ beforeAll(async () => {
     directory,
     packTitles([
       {
+        number: '10',
+        positiveLaw: true,
         content:
+          '<note topic="enacting"><p>This title was enacted by <ref href="/us/pl/90/1">Pub. L. 90–1</ref>.</p></note>' +
           section('10', '1', 'One.', { rest }) +
           section('10', '2', 'Two.', {
             rest: `<sourceCredit>(<ref href="/us/act/1900-01-02">Jan. 2, 1900</ref>; <ref href="/us/pl/90/1">Pub. L. 90–1</ref>.)</sourceCredit>`,
           }) +
-          section('10', '3', 'Three.', { rest: bare }),
+          section('10', '3', 'Three.', { rest: bare }) +
+          section('10', '116A', 'Cased.', {
+            heading: 'Case Sensitive',
+            rest: `<sourceCredit>(<ref href="/us/pl/90/2">Pub. L. 90–2</ref>.)</sourceCredit>`,
+          }) +
+          `<section identifier="/us/usc/t10/s400" status="repealed"><num value="400">§ 400.</num><heading> Repealed</heading></section>` +
+          section('10', '500', 'Live.', {
+            heading: 'Live Section',
+            rest: `<sourceCredit>(<ref href="/us/pl/90/2">Pub. L. 90–2</ref>.)</sourceCredit>`,
+          }) +
+          `<section identifier="/us/usc/t10/s500 /us/usc/t10/s501" status="repealed"><num value="500, 501">§§ 500, 501.</num><heading> Repealed</heading></section>` +
+          section('10', '600', 'First repeated.', {
+            heading: 'First Repeated',
+            rest: `<sourceCredit>(<ref href="/us/pl/90/2">Pub. L. 90–2</ref>.)</sourceCredit>`,
+          }) +
+          section('10', '600', 'Second repeated.', {
+            heading: 'Second Repeated',
+            rest: `<sourceCredit>(<ref href="/us/pl/90/3">Pub. L. 90–3</ref>.)</sourceCredit>`,
+          }),
+      },
+      {
+        number: '42',
+        positiveLaw: false,
+        content: section('42', '1', 'Non-positive.', {
+          heading: 'Non-Positive Title',
+          rest: `<sourceCredit>(<ref href="/us/pl/90/1">Pub. L. 90–1</ref>.)</sourceCredit><notes><note topic="shortTitle"><heading>Short Title</heading><p>Pub. L. 90–1, § 1, provided that: “This Act may be cited as the “Non-Positive Act”.”</p></note></notes>`,
+        }),
       },
     ]),
   );
@@ -126,5 +155,63 @@ describe('the law that enacted a unit', () => {
     const unit = (key: string) => index.unitByKey(key)?.id ?? 0;
     expect(names.enactingLaw(unit('/us/usc/t10/s1'))).toBeUndefined();
     expect(names.enactingLaw(unit('/us/usc/t10/s2'))).toBeUndefined();
+  });
+});
+
+describe('positive-law sections matching a named act', () => {
+  it('matches by source credit, by title enacting note, and preserves OLRC casing', () => {
+    const cleanAir = names.find([{ name: 'Clean Air Act', setAside: [] }])?.rows ?? [];
+    const equalAccess = names.find([{ name: 'Equal Access Act', setAside: [] }])?.rows ?? [];
+    // Clean Air Act (90-1) enacted Title 10 via the title's enacting note -> matches § 3 (no credit) and repealed § 400.
+    expect(names.positiveLawSections(cleanAir, '3')).toEqual([
+      { citation: '10 U.S.C. § 3', heading: 'Heading', key: '/us/usc/t10/s3', repeated: false },
+    ]);
+    expect(names.positiveLawSections(cleanAir, '400')).toEqual([
+      {
+        citation: '10 U.S.C. § 400',
+        heading: 'Repealed',
+        key: '/us/usc/t10/s400',
+        repeated: false,
+      },
+    ]);
+    // When both a live section and a repealed placeholder hold § 500, only the live section is returned.
+    expect(names.positiveLawSections(cleanAir, '500')).toEqual([
+      {
+        citation: '10 U.S.C. § 500',
+        heading: 'Live Section',
+        key: '/us/usc/t10/s500',
+        repeated: false,
+      },
+    ]);
+    // Equal Access Act (90-2) did NOT enact Title 10 -> matches § 116A by source credit (preserving 116A case), not § 3.
+    expect(names.positiveLawSections(equalAccess, '116a')).toEqual([
+      {
+        citation: '10 U.S.C. § 116A',
+        heading: 'Case Sensitive',
+        key: '/us/usc/t10/s116A',
+        repeated: false,
+      },
+    ]);
+    // When only one of two live sections with the same number matches, repeated stays true so callers get its key.
+    expect(names.positiveLawSections(equalAccess, '600')).toEqual([
+      {
+        citation: '10 U.S.C. § 600',
+        heading: 'First Repeated',
+        key: '/us/usc/t10/s600~1',
+        repeated: true,
+      },
+    ]);
+    expect(names.positiveLawSections(equalAccess, '3')).toEqual([]);
+  });
+
+  it('returns empty for non-positive-law titles, invalid section numbers, and rows without laws', () => {
+    const nonPos = names.find([{ name: 'Non-Positive Act', setAside: [] }])?.rows ?? [];
+    const bare = names.find([{ name: 'Farm Act of 1933', setAside: [] }])?.rows ?? [];
+    const cleanAir = names.find([{ name: 'Clean Air Act', setAside: [] }])?.rows ?? [];
+    expect(names.positiveLawSections(nonPos, '1')).toEqual([]);
+    expect(names.positiveLawSections(bare, '1')).toEqual([]);
+    expect(names.positiveLawSections([], '1')).toEqual([]);
+    expect(names.positiveLawSections(cleanAir, '4.14A')).toEqual([]);
+    expect(names.positiveLawSections(cleanAir, '99999')).toEqual([]);
   });
 });

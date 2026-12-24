@@ -51,6 +51,15 @@ const FRAGMENTS = [
   ' note',
   '(note)',
   ' et seq.',
+  ' et. seq.',
+  'See ',
+  'see also ',
+  'See, e.g., ',
+  'but see ',
+  'cf. ',
+  'accord ',
+  'former ',
+  'under ',
   ' (2018)',
   ' (2018 ed.)',
   ' (Title IX)',
@@ -102,6 +111,14 @@ const FRAGMENTS = [
   'Aug. 14, 1935, ch. 531',
   ', § 504',
   'title IX, ',
+  'tit. VII, ',
+  'subtit. B, ',
+  'pt. III, ',
+  'subpt. 1, ',
+  'subdiv. A, ',
+  'ch. III, ',
+  'subch. V, ',
+  'subchap. III, ',
   'June 6, 1934, ch. 404',
   'Clean Air Act',
   'Act of 1973, Part II, ',
@@ -285,7 +302,15 @@ describe('lists and several citations', () => {
     ['a name with a list of labels', 'ERISA § 502(a)', ', (b)', ', 29 U.S.C. § 1132'],
     ['spaces', '42 U.S.C. § 1983 and', ' ', '28 U.S.C. § 1331'],
     ['line breaks', '42 U.S.C. § 1983', ';\n', '28 U.S.C. § 1331'],
+    ['CRLF line breaks', 'See ', '\r\n', '42 U.S.C. § 1983'],
+    ['long line ending in newline', 'See ', 'a', '\n'],
     ['names of the supplemental rules', '', 'Supp. R. ', '6'],
+    ['supplemental rules with no rule number', 'Fed. R. Civ. P. ', 'Supp. R. ', ''],
+    ['habeas rule list with no governing clause', 'Rule 1', ', 2', ''],
+    ['per-item et seq. lists', '42 U.S.C. ', '1983 et seq., ', '1984 et seq.'],
+    ['per-item ff. lists', '42 U.S.C. ', '1983 ff., ', '1984 ff.'],
+    ['repeated signals', '', 'See, e.g., ', '42 U.S.C. § 1983'],
+    ['signal followed by spaces', 'See,', ' ', '42 U.S.C. § 1983'],
   ])('take work in proportion to a run of %s', (_what, head, repeated, tail) => {
     const work = (length: number) =>
       countWork(() => parseCitation(stretch({ head, repeated, tail }, length)));
@@ -376,13 +401,14 @@ describe('parseNamedLaw', () => {
     const cited = fc.record({
       name,
       section: fc.integer({ min: 1, max: 9999 }),
+      titleWord: fc.constantFrom('title', 'tit.'),
       title: fc.option(fc.constantFrom('I', 'VII', '4'), { nil: undefined }),
       order: fc.constantFrom('before', 'after', 'around'),
       law: fc.option(fc.constantFrom('93-112', '104-1'), { nil: undefined }),
     });
     fc.assert(
-      fc.property(cited, ({ law, name: given, order, section, title }) => {
-        const inTitle = title === undefined ? '' : `title ${title}`;
+      fc.property(cited, ({ law, name: given, order, section, title, titleWord }) => {
+        const inTitle = title === undefined ? '' : `${titleWord} ${title}`;
         const named = law === undefined ? given : `${given}, Pub. L. ${law}`;
         const text = {
           before: `section ${section} of ${inTitle && `${inTitle} of `}the ${named}`,
@@ -481,11 +507,16 @@ describe('resolveCitations', () => {
         .split(' ')
         .map((item) => item.replace(/to|through/, ' $& '));
     const RANGES = ['1981 to 1983', '1 to 10', '1931 to 1933', '2890 to 2893', '4219 to 4226'];
+    const ET_SEQ_ITEMS = ['1981 et seq.', '1982 et. seq.', '1983 ff.', '1 et seq.', '1932 et seq.'];
     const citation = fc
       .record({
         title: fc.constantFrom('42', '16', '28', '26', '10', '53'),
         mark: fc.constantFrom('\u{a7} ', '\u{a7}\u{a7} ', 'sections ', ''),
-        items: fc.array(fc.constantFrom(...NUMBERS, ...RANGES), { minLength: 1, maxLength: 4 }),
+        items: fc.array(fc.constantFrom(...NUMBERS, ...RANGES, ...ET_SEQ_ITEMS), {
+          minLength: 1,
+          maxLength: 4,
+        }),
+        beforeTitle: fc.boolean(),
         closing: fc.constantFrom(
           '',
           ' note',
@@ -497,8 +528,10 @@ describe('resolveCitations', () => {
           ' (Title IX) ff. (2018)',
         ),
       })
-      .map(
-        ({ closing, items, mark, title }) => `${title} U.S.C. ${mark}${items.join(', ')}${closing}`,
+      .map(({ beforeTitle, closing, items, mark, title }) =>
+        beforeTitle
+          ? `sections ${items.join(', ')} of title ${title}${closing}`
+          : `${title} U.S.C. ${mark}${items.join(', ')}${closing}`,
       );
     const said = (results: ReturnType<typeof resolveCitations>['results']) =>
       results.map(({ guidance, outcome, units: found }) => ({
