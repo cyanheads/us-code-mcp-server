@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t15" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 15</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>15</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-12-17T11:11:52</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id9c1dfba0-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15"><num value="15">Title 15—</num><heading>COMMERCE AND TRADE</heading>
+<chapter style="-uslm-lc:I81" id="id9e06b976-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/ch41"><num value="41">CHAPTER 41—</num><heading>CONSUMER CREDIT PROTECTION</heading>
+<subchapter style="-uslm-lc:I81" id="id9e092a78-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/ch41/schI"><num value="I">SUBCHAPTER I—</num><heading>CONSUMER CREDIT COST DISCLOSURE</heading>
+<part style="-uslm-lc:I81" id="id9e25d9c8-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/ch41/schI/ptD"><num value="D" class="small-caps">Part D—</num><heading class="small-caps">Credit Billing</heading>
+<section style="-uslm-lc:I80" id="id9e25da11-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s1666f"><num value="1666f">§ 1666f.</num><heading> Inducements to cardholders by sellers of cash discounts for payments by cash, check or similar means; finance charge for sales transactions involving cash discounts</heading><subsection style="-uslm-lc:I19" class="indent2 firstIndent-2" id="id9e25da12-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s1666f/a"><num value="a" class="bold">(a)</num><heading class="bold"> Cash discounts</heading><content><p style="-uslm-lc:I11" class="indent0">With respect to credit <ref class="footnoteRef" idref="fn002362">1</ref><note type="footnote" id="fn002362"><num>1</num> So in original. Probably should be preceded by “a”.</note> card which may be used for extensions of credit in sales transactions in which the seller is a person other than the card issuer, the card issuer may not, by contract or otherwise, prohibit any such seller from offering a discount to a cardholder to induce the cardholder to pay by cash, check, or similar means rather than use a credit card.</p>
+</content>
+</subsection>
+<sourceCredit id="id9e25da14-fa34-11f1-bdec-ca0c7877b61c">(<ref href="/us/pl/90/321/tI/s167">Pub. L. 90–321, title I, § 167</ref>, as added <ref href="/us/pl/93/495/tIII/s306">Pub. L. 93–495, title III, § 306</ref>, <date date="1974-10-28">Oct. 28, 1974</date>, <ref href="/us/stat/88/1515">88 Stat. 1515</ref>; amended <ref href="/us/pl/94/222/s3/c/1">Pub. L. 94–222, § 3(c)(1)</ref>, <date date="1976-02-27">Feb. 27, 1976</date>, <ref href="/us/stat/90/197">90 Stat. 197</ref>; <ref href="/us/pl/97/25/tI/s101">Pub. L. 97–25, title I, § 101</ref>, <date date="1981-07-27">July 27, 1981</date>, <ref href="/us/stat/95/144">95 Stat. 144</ref>.)</sourceCredit>
+<notes type="uscNote" id="id9e25da15-fa34-11f1-bdec-ca0c7877b61c">
+<note style="-uslm-lc:I74" role="crossHeading" topic="statutoryNotes" id="id9e25da18-fa34-11f1-bdec-ca0c7877b61c"><heading class="centered"><b>Statutory Notes and Related Subsidiaries</b></heading></note>
+<note style="-uslm-lc:I74" topic="terminationDate" id="id9e25da19-fa34-11f1-bdec-ca0c7877b61c"><heading class="centered smallCaps">Termination Date of 1976 Amendment</heading><p><ref href="/us/pl/94/222/s3/c/2">Section 3(c)(2) of Pub. L. 94–222</ref>, as amended by <ref href="/us/pl/95/630/tXV/s1501">Pub. L. 95–630, title XV, § 1501</ref>, <date date="1978-11-10">Nov. 10, 1978</date>, <ref href="/us/stat/92/3713">92 Stat. 3713</ref>; <ref href="/us/pl/97/25/tII/s201">Pub. L. 97–25, title II, § 201</ref>, <date date="1981-07-27">July 27, 1981</date>, <ref href="/us/stat/95/44">95 Stat. 44</ref>, provided that: <quotedContent origin="/us/pl/97/25/tII/s201">“The amendments made by paragraph (1) [amending this section] shall cease to be effective on <date date="1984-02-27">February 27, 1984</date>.”</quotedContent>
+</p>
+</note>
+</notes>
+</section>
+</part>
+<part style="-uslm-lc:I81" id="id9e25da59-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/ch41/schI/ptE"><num value="E" class="small-caps">Part E—</num><heading class="small-caps">Consumer Leases</heading>
+<section style="-uslm-lc:I80" id="id9e25da5a-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s1667"><num value="1667">§ 1667.</num><heading> Definitions</heading>
+<chapeau style="-uslm-lc:I11" class="indent0">For purposes of this part—</chapeau><paragraph style="-uslm-lc:I12" class="indent1" id="id9e25da5b-fa34-11f1-bdec-ca0c7877b61c" identifier="/us/usc/t15/s1667/1"><num value="1">(1)</num><content> The term “consumer lease” means a contract in the form of a lease or bailment for the use of personal property by a natural person for a period of time exceeding four months, and for a total contractual obligation not exceeding $50,000,<ref class="footnoteRef" idref="fn002363">1</ref><note type="footnote" id="fn002363"><num>1</num> See Adjustments for Inflation note below.</note> primarily for personal, family, or household purposes, whether or not the lessee has the option to purchase or otherwise become the owner of the property at the expiration of the lease, except that such term shall not include any credit sale as defined in section 1602(g) <ref class="footnoteRef" idref="fn002364">2</ref><note type="footnote" id="fn002364"><num>2</num> See References in Text note below.</note> of this title. Such term does not include a lease for agricultural, business, or commercial purposes, or to a government or governmental agency or instrumentality, or to an organization.</content>
+</paragraph>
+<sourceCredit id="id9e25da60-fa34-11f1-bdec-ca0c7877b61c">(<ref href="/us/pl/90/321/tI/s181">Pub. L. 90–321, title I, § 181</ref>, as added <ref href="/us/pl/94/240/s3">Pub. L. 94–240, § 3</ref>, <date date="1976-03-23">Mar. 23, 1976</date>, <ref href="/us/stat/90/257">90 Stat. 257</ref>; amended <ref href="/us/pl/111/203/tX/s1100E/a/2">Pub. L. 111–203, title X, § 1100E(a)(2)</ref>, <date date="2010-07-21">July 21, 2010</date>, <ref href="/us/stat/124/2111">124 Stat. 2111</ref>.)</sourceCredit>
+<notes type="uscNote" id="id9e25da61-fa34-11f1-bdec-ca0c7877b61c">
+<note style="-uslm-lc:I74" role="crossHeading" topic="statutoryNotes" id="id9e25da65-fa34-11f1-bdec-ca0c7877b61c"><heading class="centered"><b>Statutory Notes and Related Subsidiaries</b></heading></note>
+<note style="-uslm-lc:I74" topic="miscellaneous" id="id9e25da68-fa34-11f1-bdec-ca0c7877b61c"><heading class="centered smallCaps">Adjustments for Inflation</heading><p style="-uslm-lc:I21" class="indent0">On and after <date date="2011-12-31">Dec. 31, 2011</date>, dollar amount described in par. (1) of this section to be adjusted annually by the annual percentage increase in the Consumer Price Index for Urban Wage Earners and Clerical Workers, see <ref href="/us/pl/111/203/s1100E/b">section 1100E(b) of Pub. L. 111–203</ref>, set out as a note under <ref href="/us/usc/t15/s1603">section 1603 of this title</ref>.</p>
+</note>
+</notes>
+</section>
+</part>
+</subchapter>
+</chapter>
+</title>
+</main>
+</uscDoc>

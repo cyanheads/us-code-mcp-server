@@ -145,6 +145,11 @@ const CALLS: readonly [string, ToolCall][] = [
   ['a part of a subdivision', getSectionTool, { citations: ['10 U.S.C. 1(b)(1)'] }],
   ['a whole section', getSectionTool, { citations: ['10 U.S.C. 1'] }],
   ['an outline', getSectionTool, { citations: ['10 U.S.C. 1'], detail: 'outline' }],
+  [
+    'the words of a subdivision with one note',
+    getSectionTool,
+    { citations: ['10 U.S.C. 1(a)'], detail: 'text', notes: ['1'] },
+  ],
   ['matches in the text', searchSectionsTool, { query: 'zebra' }],
   ['matches in notes', searchSectionsTool, { query: 'zebra', in: 'notes' }],
   ['names of laws', searchSectionsTool, { query: 'zebra', in: 'names' }],

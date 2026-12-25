@@ -7,6 +7,11 @@
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { escapeMarkdownInline, markdownLink } from '@cyanheads/mcp-ts-core/utils';
+import {
+  adjustedAmounts,
+  TERMINATION_TOPIC,
+  terminationDates,
+} from '../../../services/us-code/change-notes.js';
 import { guidance as sentences } from '../../../services/us-code/citation/guidance.js';
 import { resolveCitations } from '../../../services/us-code/citation/resolve-citation.js';
 import type {
@@ -14,7 +19,7 @@ import type {
   ResolvedUnit,
 } from '../../../services/us-code/citation/resolved-citation.js';
 import { getIndexManager } from '../../../services/us-code/index-manager.js';
-import type { FootnoteInfo, NoteInfo, UnshownChanges } from '../../../services/us-code/types.js';
+import type { FootnoteInfo, NoteInfo } from '../../../services/us-code/types.js';
 import type { UsCodeIndex } from '../../../services/us-code/us-code-index.js';
 import { topicKey } from '../shared/note-topics.js';
 import { formatRelease, ReleaseSchema, releaseOf, staleNotices } from '../shared/release.js';
@@ -35,7 +40,7 @@ const MAX_PROVISIONS = 25;
 /** What a provision's text and selected notes may hold together unless `full` is asked for. */
 const MAX_CHARACTERS = 40_000;
 
-const DetailSchema = z.enum(['auto', 'outline', 'full']);
+const DetailSchema = z.enum(['auto', 'text', 'outline', 'full']);
 
 const FootnoteSchema = z
   .object({
@@ -154,12 +159,14 @@ const UnitSchema = z.object({
   sourceCredit: z
     .string()
     .optional()
-    .describe('Source credit as printed: the laws that enacted and amended the section.'),
+    .describe(
+      'Source credit as printed: the laws that enacted and amended the section. Absent when OLRC prints none, and with detail text or outline.',
+    ),
   sourceCreditLaws: z
     .array(CreditEntrySchema)
     .optional()
     .describe(
-      'The laws of the source credit, in OLRC’s order. The Revised Statutes have no date. Reorganization plans, executive orders, and resolutions are named only in sourceCredit. Absent when the credit names no law, as for most court rules.',
+      'The laws of the source credit, in OLRC’s order. The Revised Statutes have no date. Reorganization plans, executive orders, and resolutions are named only in sourceCredit. Absent without sourceCredit, and when the credit names no law, as for most court rules.',
     ),
   pointsTo: z
     .array(
@@ -180,7 +187,7 @@ const UnitSchema = z.object({
     .array(NoteSchema)
     .optional()
     .describe(
-      'Every note under the section or rule, listed. Absent with detail outline, unless notes asks for some.',
+      'Every note under the section or rule, listed. With detail outline, absent unless notes asks for some. With detail text, only those that notes selects, and absent when it selects none.',
     ),
   unmatchedNotes: z
     .array(z.string().describe('A value as given'))
@@ -219,18 +226,20 @@ interface ReadRequest {
   readonly selection: NoteSelection;
 }
 
-/** Changes that the text of a provision does not show, and how to read of them. */
-interface ProvisionChanges extends UnshownChanges {
+/** Notes to read before a provision is quoted. */
+interface NotesToRead {
+  /** Words of the sentence that hand over a call to read them. */
   readonly call: string;
-  readonly holds: string | undefined;
-  readonly name: string;
+  readonly notes: readonly NoteInfo[];
+  /** The sentence that names them, with the call unless the answer has their text. */
+  readonly tell: (call: string | undefined) => string;
 }
 
 interface ReadResult {
-  readonly changes: ProvisionChanges | undefined;
   readonly guidance: readonly string[];
   /** Ids of the notes whose text is in the answer. */
   readonly noteIds: readonly number[];
+  readonly toRead: readonly NotesToRead[];
   readonly unit: Unit;
 }
 
@@ -267,10 +276,14 @@ function presentText(
   return fits ? 'text' : instead;
 }
 
-/** Lists a unit's notes, the selected ones with their text as far as `budget` goes. */
+/**
+ * Lists notes, the selected ones with their text as far as `budget` goes.
+ *
+ * @param listed Every note of the unit.
+ */
 function readNotes(
   index: UsCodeIndex,
-  unitId: number,
+  listed: readonly NoteInfo[],
   budget: number,
   { detail, isOnly, name, selection }: ReadRequest,
 ): Pick<ReadResult, 'guidance' | 'noteIds'> &
@@ -279,12 +292,11 @@ function readNotes(
   } {
   const footnotes: Footnote[] = [];
   const noteIds: number[] = [];
-  const listed = index.notes(unitId);
   const selected = new Set(listed.filter((note) => isSelected(note, selection)));
   const isWhole = detail === 'full' || (isOnly && selected.size === 1);
   const left: NoteInfo[] = [];
   let room = budget;
-  const notes = listed.map((note) => {
+  const notes = (detail === 'text' ? [...selected] : listed).map((note) => {
     const { characters, group, heading, id, number, topic } = note;
     const entry = {
       number,
@@ -320,47 +332,94 @@ function readNotes(
     );
   }
   const unmatchedNotes = unmatched(listed, selection);
-  const isListed = detail !== 'outline' || selection.given.size > 0;
+  const isListed = {
+    auto: true,
+    full: true,
+    outline: selection.given.size > 0,
+    text: selected.size > 0,
+  }[detail];
   return {
     footnotes,
     guidance,
     noteIds,
-    noteCount: notes.length,
+    noteCount: listed.length,
     ...(isListed && { notes }),
     ...(unmatchedNotes.length > 0 && { unmatchedNotes }),
   };
 }
 
-const CHANGE_NOTES = 'notes: ["prospectiveAmendment"]';
+const selecting = (values: readonly (number | string)[]): string =>
+  `notes: [${values.map((value) => `"${value}"`).join(', ')}]`;
 
-/** @param room Characters that the notes can take beside what is shown of the text. */
-function readChanges(
-  index: UsCodeIndex,
-  unitId: number,
-  room: number,
-  { detail, isOnly, name }: ReadRequest,
-): ProvisionChanges | undefined {
-  const changes = index.unshownChanges(unitId);
-  if (!changes) return;
-  const { notes, unit } = changes;
-  if (unit.id !== unitId) {
-    const call = `call uscode_get_section with citations: ["${unit.key}"], ${CHANGE_NOTES}`;
-    return { ...changes, call, holds: name, name: unit.citation ?? unit.key };
-  }
-  // The call has to return the notes: without the text when they do not fit beside it.
-  const length = notes.reduce((total, { characters }) => total + characters, 0);
-  const fits = length <= room || detail === 'full' || (isOnly && notes.length === 1);
-  const call = `pass ${fits ? '' : 'detail: "outline", '}${CHANGE_NOTES}`;
-  return { ...changes, call, holds: undefined, name };
+const CHANGE_NOTES = selecting(['prospectiveAmendment']);
+
+/** Values of `notes` that select these ends and nothing else: their topic when no other note has it. */
+function endValues(ends: readonly NoteInfo[], listed: readonly NoteInfo[]): (number | string)[] {
+  const hasTopic = ({ topic }: NoteInfo): boolean => topic === TERMINATION_TOPIC;
+  return ends.every(hasTopic) && ends.length === listed.filter(hasTopic).length
+    ? [TERMINATION_TOPIC]
+    : ends.map(({ number }) => number);
 }
 
-/** @param inAnswer Ids of the notes whose text is in the answer, under any citation. */
-function tellChanges(
-  { call, holds, name, notes }: ProvisionChanges,
-  inAnswer: ReadonlySet<number>,
-): string {
-  const isRead = notes.every(({ id }) => inAnswer.has(id));
-  return sentences.unshownChanges({ call: isRead ? undefined : call, holds, notes, unit: name });
+/**
+ * Finds the notes to read before a provision is quoted, by what they tell of.
+ *
+ * @param listed Every note of the unit.
+ * @param room Characters that the notes can take beside what is shown of the text.
+ */
+function findNotesToRead(
+  index: UsCodeIndex,
+  { id, status }: ResolvedUnit['unit'],
+  listed: readonly NoteInfo[],
+  room: number,
+  { detail, isOnly, name }: ReadRequest,
+): NotesToRead[] {
+  // A placeholder has no text to quote.
+  if (status !== 'current') return [];
+  /** The call has to return the notes: without the text when they do not fit beside it. */
+  const pass = (notes: readonly NoteInfo[], values: string): string => {
+    const length = notes.reduce((total, { characters }) => total + characters, 0);
+    const fits = length <= room || detail === 'full' || (isOnly && notes.length === 1);
+    return `pass ${fits ? '' : 'detail: "outline", '}${values}`;
+  };
+  const found: NotesToRead[] = [];
+
+  const changes = index.unshownChanges(id);
+  if (changes) {
+    const { notes, unit } = changes;
+    const isOwn = unit.id === id;
+    found.push({
+      call: isOwn
+        ? pass(notes, CHANGE_NOTES)
+        : `call uscode_get_section with citations: ["${unit.key}"], ${CHANGE_NOTES}`,
+      notes,
+      tell: (call) =>
+        sentences.unshownChanges({
+          call,
+          holds: isOwn ? undefined : name,
+          notes,
+          unit: isOwn ? name : (unit.citation ?? unit.key),
+        }),
+    });
+  }
+  const amounts = adjustedAmounts(listed);
+  if (amounts.length > 0) {
+    found.push({
+      call: pass(amounts, selecting(amounts.map(({ number }) => number))),
+      notes: amounts,
+      tell: (call) => sentences.adjustedAmounts({ call, notes: amounts, unit: name }),
+    });
+  }
+  // An end that OLRC records under both topics is told of once.
+  const ends = changes ? [] : terminationDates(listed);
+  if (ends.length > 0) {
+    found.push({
+      call: pass(ends, selecting(endValues(ends, listed))),
+      notes: ends,
+      tell: (call) => sentences.terminationDates({ call, notes: ends, unit: name }),
+    });
+  }
+  return found;
 }
 
 /** Name of a unit among those that answer one citation: its key when another one is cited alike. */
@@ -394,6 +453,7 @@ function readUnit(index: UsCodeIndex, resolved: ResolvedUnit, request: ReadReque
   }
 
   const isRead = detail !== 'outline';
+  const hasCredit = detail === 'auto' || detail === 'full';
   const context =
     isRead && subdivision !== undefined ? index.context(unit.id, subdivision.index) : [];
   const words = [...(shown === 'text' ? [text] : []), ...context.map((level) => level.text)];
@@ -406,22 +466,23 @@ function readUnit(index: UsCodeIndex, resolved: ResolvedUnit, request: ReadReque
             words.some((passage) => passage.includes(`[^${marker}]`)),
         )
     : [];
-  const sourceCredit = isRead ? index.sourceCredit(unit.id) : undefined;
+  const sourceCredit = hasCredit ? index.sourceCredit(unit.id) : undefined;
   const pointsTo = index.pointsTo(unit.id);
   const budget = Math.max(0, MAX_CHARACTERS - (shown === 'text' ? text.length : 0));
+  const listed = index.notes(unit.id);
   const {
     footnotes: noteFootnotes,
     guidance: noteGuidance,
     noteIds,
     ...notes
-  } = readNotes(index, unit.id, budget, request);
+  } = readNotes(index, listed, budget, request);
 
   const footnotes = [...footnotesOf(textFootnotes), ...noteFootnotes];
 
   return {
-    changes: readChanges(index, unit.id, budget, request),
     guidance: [...guidance, ...noteGuidance],
     noteIds,
+    toRead: findNotesToRead(index, unit, listed, budget, request),
     unit: {
       ...toUnitRow(summary),
       title: { ...title },
@@ -581,7 +642,7 @@ function formatPart({ heading, key, label }: NonNullable<Unit['subdivision']>): 
 export const getSectionTool = tool('uscode_get_section', {
   title: 'uscode_get_section',
   description:
-    'Read provisions of the United States Code by citation: text, source credit, and notes. Accepts forms such as "42 U.S.C. § 1983", "26 USC 501(c)(3)", "section 552(a) of title 5", "42 U.S.C. §§ 1981-1983", "5 U.S.C. § 552(b)(6), (7)(C)", "Fed. R. Civ. P. 12(b)(6)", "Fed. R. Evid. 702 advisory committee’s note to 2000 amendment", "UCMJ art. 120", "18 U.S.C. App. 3 § 4", a statute URL from uscode.house.gov, law.cornell.edu, or govinfo.gov, or a key returned by another tool. Repealed, transferred, and omitted sections resolve to their placeholder and what it points to. A citation can have the heading of its provision behind it, as in "18 U.S.C. § 2: Principals". A citation that names two provisions returns both. A provision over 40,000 characters returns an outline whose keys can be passed back. Notes (amendments, effective dates, short titles, prior text) are listed by number and topic, and returned in full when selected with notes.',
+    'Read provisions of the United States Code by citation: text, source credit, and notes. Accepts forms such as "42 U.S.C. § 1983", "26 USC 501(c)(3)", "section 552(a) of title 5", "42 U.S.C. §§ 1981-1983", "5 U.S.C. § 552(b)(6), (7)(C)", "Fed. R. Civ. P. 12(b)(6)", "Fed. R. Evid. 702 advisory committee’s note to 2000 amendment", "UCMJ art. 120", "18 U.S.C. App. 3 § 4", a statute URL from uscode.house.gov, law.cornell.edu, or govinfo.gov, or a key returned by another tool. Repealed, transferred, and omitted sections resolve to their placeholder and what it points to. A citation can have the heading of its provision behind it, as in "18 U.S.C. § 2: Principals". A citation that names two provisions returns both. A provision over 40,000 characters returns an outline whose keys can be passed back. Notes (amendments, effective dates, short titles, prior text) are listed by number and topic, and returned in full when selected with notes. detail: "text" leaves out the source credit and the list of notes.',
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
 
   input: z.object({
@@ -592,7 +653,7 @@ export const getSectionTool = tool('uscode_get_section', {
         'Citations, keys, or statute URLs, any number of them. One call returns up to 25 provisions, or answers up to 200 citations; the rest come back in deferred, in order.',
       ),
     detail: DetailSchema.default('auto').describe(
-      'auto: text inline up to 40,000 characters per provision, an outline above that. outline: structure, status, and the number of notes, for checking that citations exist. full: the whole text and every selected note whatever the size, one provision per call. In each of them, guidance names the notes that tell of a change the text does not show.',
+      'auto: text inline up to 40,000 characters per provision, an outline above that, with the source credit and a list of the notes. text: the same without the source credit and the list, for pinpoints and batches. outline: structure, status, and the number of notes, for checking that citations exist. full: the whole text and every selected note whatever the size, one provision per call. In each of them, guidance names the notes on a change the text does not show, on adjusted amounts, or on a termination date that it can tell by topic and heading.',
     ),
     notes: z
       .array(
@@ -606,7 +667,7 @@ export const getSectionTool = tool('uscode_get_section', {
       .max(100)
       .default([])
       .describe(
-        'Notes to return in full: "all", note numbers from a previous answer, or topics such as amendments, effectiveDate, effectiveDateOfAmendment, shortTitleOfAmendment, codification, priorProvisions, prospectiveAmendment, or miscellaneous. prospectiveAmendment tells of a repeal, an end, an amendment, or an adjusted amount that the text does not show. An effective date can be under either of its two topics. The notes of an advisory committee under a court rule are all miscellaneous, so pass their numbers. Omitted, notes are only listed, and with detail outline only counted.',
+        'Notes to return in full: "all", note numbers from a previous answer, or topics such as amendments, effectiveDate, effectiveDateOfAmendment, shortTitleOfAmendment, codification, priorProvisions, prospectiveAmendment, or miscellaneous. prospectiveAmendment tells of a repeal, an end, an amendment, or an adjusted amount that the text does not show. Other adjusted amounts are under miscellaneous, and other ends under terminationDate or miscellaneous. An effective date can be under either of its two topics. The notes of an advisory committee under a court rule are all miscellaneous, so pass their numbers. Omitted, notes are only listed, and with detail text or outline only counted.',
       ),
   }),
 
@@ -637,7 +698,7 @@ export const getSectionTool = tool('uscode_get_section', {
               .string()
               .optional()
               .describe(
-                'What to do next when the outcome is not found, what was set aside or left out of the citation, where an earlier section with this number is now, which notes of an advisory committee are meant, or which notes tell of a change that the text does not show.',
+                'What to do next when the outcome is not found, what was set aside or left out of the citation, where an earlier section with this number is now, which notes of an advisory committee are meant, or which notes tell of a change that the text does not show, of adjusted amounts, or of a termination date.',
               ),
             units: z
               .array(UnitSchema.describe('One provision'))
@@ -698,6 +759,7 @@ export const getSectionTool = tool('uscode_get_section', {
         return readUnit(index, unit, { detail, isOnly, name, outcome: answer.outcome, selection });
       }),
     }));
+    /** Ids of the notes whose text is in the answer, under any citation. */
     const inAnswer = new Set(
       answers.flatMap(({ provisions }) => provisions.flatMap(({ noteIds }) => noteIds)),
     );
@@ -711,7 +773,11 @@ export const getSectionTool = tool('uscode_get_section', {
         const lines = new Set([
           ...(guidance === undefined ? [] : [guidance]),
           ...provisions.flatMap((provision) => provision.guidance),
-          ...provisions.flatMap(({ changes }) => (changes ? tellChanges(changes, inAnswer) : [])),
+          ...provisions
+            .flatMap(({ toRead }) => toRead)
+            .map(({ call, notes, tell }) =>
+              tell(notes.every(({ id }) => inAnswer.has(id)) ? undefined : call),
+            ),
         ]);
         return {
           input,

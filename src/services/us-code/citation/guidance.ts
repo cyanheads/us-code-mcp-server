@@ -39,6 +39,34 @@ export function wereSetAside(parts: readonly string[]): string {
   return `${join(named)} ${parts.length === 1 ? 'was' : 'were'} set aside`;
 }
 
+interface NamedNote {
+  readonly heading?: string;
+  readonly number: number;
+}
+
+/** A sentence that names notes to read before quoting. */
+interface NotesToRead {
+  /** Reads the notes. Absent when the answer has their text. */
+  readonly call: string | undefined;
+  readonly notes: readonly NamedNote[];
+  /** Whose notes they are. */
+  readonly unit: string;
+}
+
+/** `note 1 (Repeal of Section), note 2` */
+function listNotes(notes: readonly NamedNote[]): string {
+  return notes
+    .map(({ heading, number }) => `note ${number}${heading === undefined ? '' : ` (${heading})`}`)
+    .join(', ');
+}
+
+function readBeforeQuoting({ call, notes }: Pick<NotesToRead, 'call' | 'notes'>): string {
+  const next = call === undefined ? '' : `: ${call}`;
+  return `Read ${notes.length === 1 ? 'it' : 'them'} before quoting${next}.`;
+}
+
+const someNotes = ({ length }: readonly NamedNote[]): string => (length === 1 ? 'a note' : 'notes');
+
 function printedInside(printed: string, label: string, missing: string): string {
   const absent = missing && ` No ${missing} was found in ${printed}.`;
   return `The text of ${label} is returned; ${printed} is printed inside it.${absent}`;
@@ -219,7 +247,11 @@ export const guidance = {
       : `${rule} has no advisory committee's note ${asked}. The ones it has: ${list}. ${next}`;
   },
 
-  note: 'The citation points to a note under this section. Notes are listed; pass notes with a topic or number to read one.',
+  noNotes(unit: string): string {
+    return `The citation points to a note, and ${unit} has none. To search the notes of the whole Code, call uscode_search_sections with in: "notes".`;
+  },
+
+  note: 'The citation points to a note under this section. Pass notes with a topic or number to read one; detail: "auto" lists them.',
 
   etSeq(parentKey: string): string {
     return `Only the first section is returned. Call uscode_browse_titles with unit ${parentKey} for what follows.`;
@@ -242,28 +274,26 @@ export const guidance = {
       : 'OLRC has a note on what came before this section: pass notes: ["priorProvisions"] to read it.';
   },
 
-  /**
-   * `notes` are those of `unit`. `holds` is the provision that was asked for when `unit` is one around
-   * it. `call` reads the notes, and is absent when the answer has their text.
-   */
+  /** `holds` is the provision that was asked for when `unit` is one around it. */
   unshownChanges({
     call,
     holds,
     notes,
     unit,
-  }: {
-    readonly call: string | undefined;
-    readonly holds: string | undefined;
-    readonly notes: readonly { readonly heading?: string; readonly number: number }[];
-    readonly unit: string;
-  }): string {
-    const [changes, them] = notes.length === 1 ? ['a change', 'it'] : ['changes', 'them'];
+  }: NotesToRead & { readonly holds: string | undefined }): string {
+    const changes = notes.length === 1 ? 'a change' : 'changes';
     const around = holds === undefined ? '' : `, which holds ${holds},`;
-    const named = notes.map(
-      ({ heading, number }) => `note ${number}${heading === undefined ? '' : ` (${heading})`}`,
-    );
-    const next = call === undefined ? '' : `: ${call}`;
-    return `OLRC marks ${changes} to ${unit}${around} that the text does not show: ${named.join(', ')}. Read ${them} before quoting${next}.`;
+    return `OLRC marks ${changes} to ${unit}${around} that the text does not show: ${listNotes(notes)}. ${readBeforeQuoting({ call, notes })}`;
+  },
+
+  /** Says no more than that amounts can differ: some notes repeat the amounts of the text. */
+  adjustedAmounts({ call, notes, unit }: NotesToRead): string {
+    return `OLRC has ${someNotes(notes)} on adjusted amounts under ${unit}: ${listNotes(notes)}. Amounts in force can differ from the text. ${readBeforeQuoting({ call, notes })}`;
+  },
+
+  /** Does not say that the unit ends: some of these ends were repealed, or are of a former provision. */
+  terminationDates({ call, notes, unit }: NotesToRead): string {
+    return `OLRC has ${someNotes(notes)} on a termination date under ${unit}: ${listNotes(notes)}. ${readBeforeQuoting({ call, notes })}`;
   },
 
   leftover(tail: string, citation: string): string {

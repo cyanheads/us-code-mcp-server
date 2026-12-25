@@ -30,7 +30,7 @@ export const unitFields = {
   status: z
     .string()
     .describe(
-      'current, or OLRC’s own value for a unit without live text: repealed, omitted, transferred, renumbered, vacant, reserved, unknown. current does not rule out a repeal, an end, or an amendment that the text does not show: OLRC tells of those in notes with topic prospectiveAmendment, which guidance of uscode_get_section names.',
+      'current, or OLRC’s own value for a unit without live text: repealed, omitted, transferred, renumbered, vacant, reserved, unknown. current does not rule out a repeal, an end, an amendment, or an adjusted amount that the text does not show: OLRC tells of those in notes, mostly with topic prospectiveAmendment, and guidance of uscode_get_section names the ones it can tell by topic and heading.',
     ),
   sourceUrl: z
     .string()

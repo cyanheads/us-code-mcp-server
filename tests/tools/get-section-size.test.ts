@@ -159,6 +159,66 @@ describe('the text of a provision', () => {
   });
 });
 
+describe('the words alone, with detail text', () => {
+  const detail = 'text';
+
+  it('have the limits of the default', async () => {
+    for (const number of ['1', '2', '3', '5(a)']) {
+      const citation = `10 U.S.C. § ${number}`;
+      for (const read of [resultOf, resultBeside]) {
+        const { guidance, units } = await read(citation);
+        const short = await read(citation, { detail });
+        expect(short.guidance).toBe(guidance);
+        expect(short.units.map(shown)).toEqual(units.map(shown));
+      }
+    }
+    const { units } = await resultBeside('10 U.S.C. § 2', { detail });
+    expect(units.map(shown)).toEqual([{ characters: 40_001, parts: [20_000, 20_000] }]);
+    expect(units[0]).toMatchObject({ noteCount: 1 });
+    expect(units[0]).not.toHaveProperty('notes');
+  });
+
+  it('keep the entry of a selected note that did not fit, and leave out the others', async () => {
+    const { guidance, units } = await resultOf('10 U.S.C. § 6', {
+      detail,
+      notes: ['amendments', 'codification'],
+    });
+    expect(units[0]?.noteCount).toBe(3);
+    expect(units[0]?.notes?.map(({ number, text }) => [number, text?.length])).toEqual([
+      [1, 1000],
+      [2, undefined],
+    ]);
+    expect(guidance).toBe(
+      'Selected notes without text on 10 U.S.C. § 6 did not fit in this answer: 2. Select fewer by number.',
+    );
+    const again = await resultOf('10 U.S.C. § 6', { detail, notes: ['2'] });
+    expect(again.guidance).toBeUndefined();
+    expect(again.units[0]?.notes).toEqual([
+      { number: 2, topic: 'codification', characters: 1, text: 'N' },
+    ]);
+  });
+
+  it('name a note that never fits, and the call that reads it', async () => {
+    const { guidance, units } = await resultOf('10 U.S.C. § 8', { detail, notes: ['all'] });
+    expect(units.map(readNotes)).toEqual([[2]]);
+    expect(units[0]?.notes).toHaveLength(2);
+    expect(guidance).toBe(
+      'Note 1 on 10 U.S.C. § 8 has 40001 characters. Request it alone, with this citation only and notes: ["1"].',
+    );
+    const alone = await resultOf('10 U.S.C. § 8', { detail, notes: ['1'] });
+    expect(alone.guidance).toBeUndefined();
+    expect(alone.units[0]?.notes?.map(({ text }) => text?.length)).toEqual([40_001]);
+  });
+
+  it('come for 25 provisions, and the rest of the range is deferred', async () => {
+    const { data } = await call(getSectionTool, { citations: ['12 U.S.C. §§ 1 to 60'], detail });
+    expect(data.deferred).toEqual(['12 U.S.C. §§ 26 to 60']);
+    expect(wordsIn(data.results)).toEqual(
+      Array.from({ length: 25 }, (_, index) => `Words of section ${index + 1}.`),
+    );
+  });
+});
+
 describe('selected notes', () => {
   it('fill what the text leaves of 40,000 characters, and are never cut', async () => {
     const { guidance, units } = await resultOf('10 U.S.C. § 6', { notes: ['all'] });

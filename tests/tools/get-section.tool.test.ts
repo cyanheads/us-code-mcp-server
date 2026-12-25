@@ -261,7 +261,11 @@ describe('an outcome that is not simply found', () => {
   it.each([
     [
       '18 U.S.C. § 1001 note',
-      'The citation points to a note under this section. Notes are listed; pass notes with a topic or number to read one.',
+      'The citation points to a note, and 18 U.S.C. § 1001 has none. To search the notes of the whole Code, call uscode_search_sections with in: "notes".',
+    ],
+    [
+      '11 U.S.C. § 1 note',
+      'The citation points to a note under this section. Pass notes with a topic or number to read one; detail: "auto" lists them.',
     ],
     [
       '42 U.S.C. § 1983 et seq.',
@@ -779,6 +783,90 @@ describe('detail', () => {
     expect(guidance).toBeUndefined();
     expect(units[0]).toMatchObject({ status: 'current', characters: 887 });
     for (const field of ['text', 'outline']) expect(units[0]).not.toHaveProperty(field);
+  });
+
+  it.each([
+    ['a section', '18 U.S.C. § 1001'],
+    ['a part, with the words and the footnote around it', '48 U.S.C. § 2199(b)'],
+    ['a part three levels down', '8 U.S.C. § 1182(t)(1)(A)'],
+    ['two sections with one number', '28 U.S.C. § 1932'],
+    ['a label that OLRC prints without marking it', '11 U.S.C. § 2(a)(ii)'],
+    ['a part that is not there', '18 U.S.C. § 1001(z)'],
+    ['a placeholder', '50 U.S.C. § 403-1'],
+    ['a court rule', 'Fed. R. Evid. 702(b)'],
+    ['a chapter', '42 U.S.C. ch. 21'],
+    ['a citation of a note', '18 U.S.C. § 1001 note'],
+    ['nothing', '42 U.S.C. § 99999'],
+  ])(
+    'text: gives what the default does but for the credit and the list of notes, for %s',
+    async (_, citation) => {
+      const { units, ...answer } = await resultOf(citation);
+      const { units: short, ...same } = await resultOf(citation, { detail: 'text' });
+      expect(same).toEqual(answer);
+      expect(short).toEqual(
+        units.map(
+          ({ notes: _notes, sourceCredit: _credit, sourceCreditLaws: _laws, ...rest }) => rest,
+        ),
+      );
+    },
+  );
+
+  it('text: leaves no trace of the credit and the notes in the page', async () => {
+    const { text } = await call(getSectionTool, { citations: ['1 U.S.C. § 7(a)'], detail: 'text' });
+    expect(text).toBe(
+      [
+        '## found',
+        'Citation: 1 U.S.C. § 7(a)',
+        '',
+        '### 1 U.S.C. § 7: Marriage',
+        'Key `/us/usc/t1/s7` · section · current · [Official page](<https://uscode.house.gov/us/usc/t1/s7/>) · matched by number',
+        '',
+        'Title 1, GENERAL PROVISIONS (positive law: true)',
+        '',
+        'In:',
+        '- Title 1: GENERAL PROVISIONS (`/us/usc/t1`)',
+        '- CHAPTER 1: RULES OF CONSTRUCTION (`/us/usc/t1/ch1`)',
+        '',
+        'Subdivision (a) (`/us/usc/t1/s7/a`)',
+        '',
+        '**Text** (462 characters)',
+        '```',
+        '(a) For the purposes of any Federal law, rule, or regulation in which marital status is a factor, an individual shall be considered married if that individual’s marriage is between 2 individuals and is valid in the State where the marriage was entered into or, in the case of a marriage entered into outside any State, if the marriage is between 2 individuals and is valid in the place where entered into and the marriage could have been entered into in a State.',
+        '```',
+        '',
+        '**Notes** (3)',
+        '',
+        RELEASE_LINE,
+      ].join('\n'),
+    );
+  });
+
+  it.each<[selectors: string[], numbers: number[] | undefined, unmatched?: string[]]>([
+    [['amendments'], [1]],
+    [
+      ['3', 'amendments'],
+      [1, 3],
+    ],
+    [['all'], [1, 2, 3]],
+    [['codification', '2'], [2], ['codification']],
+    [['none such'], undefined, ['none such']],
+    [[' '], undefined],
+  ])('text: has only the notes that %j selects', async (selectors, numbers, unmatched) => {
+    const whole = await unitOf('1 U.S.C. § 7', { notes: selectors });
+    const unit = await unitOf('1 U.S.C. § 7', { detail: 'text', notes: selectors });
+    expect(unit.noteCount).toBe(3);
+    expect(unit.notes?.map(({ number }) => number)).toEqual(numbers);
+    expect(unit.notes).toEqual(numbers && whole.notes?.filter(({ text }) => text !== undefined));
+    expect(unit.unmatchedNotes).toEqual(unmatched);
+    if (numbers === undefined) expect(unit).not.toHaveProperty('notes');
+  });
+
+  it('text: has the footnotes of the notes that were read', async () => {
+    const { footnotes } = await unitOf('11 U.S.C. § 1', { detail: 'text', notes: ['2'] });
+    expect(footnotes).toEqual([
+      { marker: '1', text: 'On the text.' },
+      { marker: '1', note: 2, text: 'On the note.' },
+    ]);
   });
 
   it('full: gives the same as the default for a short provision', async () => {
