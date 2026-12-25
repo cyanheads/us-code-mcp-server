@@ -1,6 +1,6 @@
 # us-code-mcp-server - Directory Structure
 
-Generated on: 2026-12-24 03:09:03
+Generated on: 2026-12-25 05:00:50
 
 ```text
 us-code-mcp-server/
@@ -187,7 +187,9 @@ us-code-mcp-server/
 │   │       │   ├── range-key.ts
 │   │       │   ├── read-list.ts
 │   │       │   ├── resolve-citation.ts
+│   │       │   ├── resolve-rule-set.ts
 │   │       │   ├── resolved-citation.ts
+│   │       │   ├── rule-set-name.ts
 │   │       │   ├── scanner.ts
 │   │       │   ├── section-number.ts
 │   │       │   ├── section-table.ts
@@ -212,6 +214,7 @@ us-code-mcp-server/
 │   │       │   ├── uslm-node.ts
 │   │       │   └── uslm-reader.ts
 │   │       ├── build-in-worker.ts
+│   │       ├── change-notes.ts
 │   │       ├── code-references.ts
 │   │       ├── code-search.ts
 │   │       ├── compose-text.ts
@@ -227,6 +230,7 @@ us-code-mcp-server/
 │   │       ├── name-query.ts
 │   │       ├── named-laws.ts
 │   │       ├── note-reference.ts
+│   │       ├── provision-headings.ts
 │   │       ├── query-syntax.ts
 │   │       ├── release-point.ts
 │   │       ├── schema.ts
@@ -255,10 +259,22 @@ us-code-mcp-server/
 │   │       │   └── usc50-rulemaking.xml
 │   │       ├── committee-notes/
 │   │       │   └── usc28a-civil-rule-19.xml
+│   │       ├── named-units/
+│   │       │   ├── usc05-procedure.xml
+│   │       │   ├── usc12-secrecy.xml
+│   │       │   ├── usc28-tort-claims.xml
+│   │       │   ├── usc31-secrecy.xml
+│   │       │   ├── usc41-buy-american.xml
+│   │       │   └── usc44-paperwork.xml
 │   │       ├── unshown-changes/
 │   │       │   ├── usc05-analysis.xml
+│   │       │   ├── usc11-amounts.xml
+│   │       │   ├── usc12-termination.xml
+│   │       │   ├── usc15-terms.xml
+│   │       │   ├── usc19-assistance.xml
 │   │       │   ├── usc21-part.xml
 │   │       │   ├── usc26-amounts.xml
+│   │       │   ├── usc28-sunset.xml
 │   │       │   └── usc50-repeal.xml
 │   │       ├── usc01-title-notes.xml
 │   │       ├── usc02-list-placeholder.xml
@@ -340,6 +356,7 @@ us-code-mcp-server/
 │   │       │   ├── reorganization-plan.test.ts
 │   │       │   ├── resolve-citation.test.ts
 │   │       │   ├── reused-number.test.ts
+│   │       │   ├── rule-set-names.test.ts
 │   │       │   ├── section-number.test.ts
 │   │       │   ├── set-aside.test.ts
 │   │       │   └── source-url.test.ts
@@ -355,6 +372,7 @@ us-code-mcp-server/
 │   │       │   ├── unit-heading.test.ts
 │   │       │   └── uslm-reader.test.ts
 │   │       ├── build-in-worker.test.ts
+│   │       ├── change-notes.test.ts
 │   │       ├── compose-text.test.ts
 │   │       ├── index-builder.test.ts
 │   │       ├── index-directory.test.ts
@@ -364,6 +382,7 @@ us-code-mcp-server/
 │   │       ├── index-update.test.ts
 │   │       ├── name-query.test.ts
 │   │       ├── named-laws.test.ts
+│   │       ├── provision-headings.test.ts
 │   │       ├── release-point.test.ts
 │   │       ├── search-query.test.ts
 │   │       ├── search-snippet.test.ts

@@ -2,6 +2,10 @@
 
 All notable changes to this project. Each entry links to its full per-version file in [changelog/](changelog/).
 
+## [0.2.1](changelog/0.2.x/0.2.1.md) — 2026-12-24
+
+Reads more names of court-rule sets and acts, returns the text of a provision alone, and lists heading matches first in text search.
+
 ## [0.2.0](changelog/0.2.x/0.2.0.md) — 2026-12-23 · ⚠️ Breaking
 
 Refuses ambiguous positive-law act sections as breaking, supports per-item et seq. lists, leading signals, and abbreviated law divisions, splits unresolved cited ranges (schema v3), and recovers lost index pointers.
