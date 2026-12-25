@@ -405,6 +405,27 @@ describe('several citations in one text', () => {
       'See 42 U.S.C. § 1983; Clean Air Act, 42 U.S.C. § 7401',
       ['See 42 U.S.C. § 1983', 'Clean Air Act, 42 U.S.C. § 7401'],
     ],
+    // The name of a law, behind any other joint and in front of its own citation.
+    [
+      'Rule C of the Supplemental Rules & Clean Air Act, 42 U.S.C. § 7401',
+      ['Rule C of the Supplemental Rules', 'Clean Air Act, 42 U.S.C. § 7401'],
+    ],
+    [
+      'Rule C of the Supplemental Rules, Clean Air Act, 42 U.S.C. § 7401',
+      ['Rule C of the Supplemental Rules', 'Clean Air Act, 42 U.S.C. § 7401'],
+    ],
+    [
+      '28 U.S.C. §§ 1331, 1343, and the Civil Rights Act of 1964, 42 U.S.C. § 2000e',
+      ['28 U.S.C. §§ 1331, 1343', 'the Civil Rights Act of 1964, 42 U.S.C. § 2000e'],
+    ],
+    [
+      'FRAP 4 and Food, Drug, and Cosmetic Act, 21 U.S.C. § 355',
+      ['FRAP 4', 'Food, Drug, and Cosmetic Act, 21 U.S.C. § 355'],
+    ],
+    [
+      'Clean Air Act, 42 U.S.C. § 7401, Clean Water Act, 33 U.S.C. § 1251 and FRE 702',
+      ['Clean Air Act, 42 U.S.C. § 7401', 'Clean Water Act, 33 U.S.C. § 1251', 'FRE 702'],
+    ],
     // Read whole between semicolons, so the article only introduces the section.
     [
       'Article 120, UCMJ, 10 U.S.C. § 920; Article 134, UCMJ, 10 U.S.C. § 934',

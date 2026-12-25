@@ -229,7 +229,7 @@ describe('passing deferred back until nothing is left', () => {
 
   const EDITION = '(2018) was set aside. The text is current through the release point.';
   const NOTE =
-    'The citation points to a note under this section. Notes are listed; pass notes with a topic or number to read one.';
+    'The citation points to a note under this section. Pass notes with a topic or number to read one; detail: "auto" lists them.';
   const ET_SEQ =
     'Only the first section is returned. Call uscode_browse_titles with unit /us/usc/t42/ch21/schI for what follows.';
 

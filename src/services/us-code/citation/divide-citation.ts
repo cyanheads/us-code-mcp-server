@@ -6,8 +6,10 @@
 
 import { BANKRUPTCY_CODE, CODE, CODE_CITATION, JOINT, MARK, TAX_CODE } from './citation-grammar.js';
 import { ARTICLE_WORD, MILITARY_CODE } from './parse-article-citation.js';
-import { RULE_OPENING } from './parse-rule-citation.js';
+import { HABEAS_RULES } from './parse-habeas-rule.js';
 import type { ParsedCitation } from './parsed-citation.js';
+import { OF_SET, RULE_SET_OPENING } from './rule-set-name.js';
+import { namesLaw } from './set-aside.js';
 
 const PUBLIC_LAW = String.raw`(?:pub(?:lic|\.)? ?l(?:aw|\.)?|p\. ?l\.|pl) ?(?:no\.? ?)?\d`;
 const REVISED_STATUTES = String.raw`(?:r\. ?s\.|rs(?= ?[\u{a7}\d])|rev\.? ?stat|revised statutes)`;
@@ -28,9 +30,9 @@ const OPENING = new RegExp(
   `(?:${[
     CODE_OPENING,
     String.raw`(?:${MARK} ?\d|(?:sub)?ch(?:apter|\.) ?[0-9ivxl]|(?:sub)?part )${upTo(MARK)} of (?:the )?(?:title \d|\d{1,3} ?${CODE}|${NAMED_CODE}|${LAW})`,
-    RULE_OPENING,
-    `rules? [0-9a-g]${upTo('rules? ')} of the (?:fed|supp|rules governing)`,
-    'rules governing ',
+    RULE_SET_OPENING,
+    String.raw`rules? [0-9a-g]${upTo('rules? ')}(?:${OF_SET}| \()(?:the )?(?:${RULE_SET_OPENING}|${HABEAS_RULES})`,
+    HABEAS_RULES,
     String.raw`${MILITARY_CODE},? ?${ARTICLE_WORD}\d`,
     String.raw`${ARTICLE_WORD}\d${upTo(ARTICLE_WORD)}${MILITARY_CODE}`,
     LAW,
@@ -44,7 +46,7 @@ const OPENS_CODE = new RegExp(CODE_OPENING, 'iuy');
  * What ends the words of a heading behind a joint. Headings say `and section 1518(d) of title 33`
  * and name laws, and none has `33 U.S.C.`, a title, or a set of rules behind a joint.
  */
-const ENDS_HEADING = new RegExp(`(?:${CODE_OPENING}|${RULE_OPENING})`, 'iuy');
+const ENDS_HEADING = new RegExp(`(?:${CODE_OPENING}|${RULE_SET_OPENING})`, 'iuy');
 /** `Repealed. Pub. L. 104\u{2013}127, \u{a7} 873; Pub. L. 105\u{2013}185, \u{a7} 606(g)`: one heading names several laws. */
 const NAMES_LAW = new RegExp(LAW, 'iu');
 /** A number or a label alone goes on with the list before it: `\u{a7}\u{a7} 1981; 1983`. */
@@ -87,6 +89,9 @@ export function opensCitation(text: string): boolean {
   return matchesAt(OPENING, text, 0) && !NAMES_ITSELF.test(text);
 }
 
+/** `See, e.g., Rule 26, Fed. R. Civ. P.`: the comma behind belongs to the signal. */
+const ENDS_SIGNAL = /(?<![a-z])e\.g\.$/i;
+
 /** Finds the cuts of a text. Nothing inside parentheses is one. */
 function findCuts(text: string): Cut[] {
   const cuts: Cut[] = [];
@@ -98,7 +103,7 @@ function findCuts(text: string): Cut[] {
       if (char === '(') depth++;
       else if (char === ')') depth--;
     }
-    if (depth !== 0) continue;
+    if (depth !== 0 || ENDS_SIGNAL.test(text.slice(Math.max(0, start - 5), start))) continue;
     const end = start + joint.length;
     const opens = matchesAt(OPENING, text, end);
     const isSemicolon = joint.startsWith(';') && (opens || !matchesAt(GOES_ON, text, end));
@@ -130,6 +135,24 @@ const readHeadedPart = (text: string, { readWhole }: PartReader): ParsedCitation
 const canIntroduce = (part: ParsedCitation) =>
   part.kind === 'articles' || (part.kind === 'unparsed' && part.reason === 'law');
 
+/**
+ * Splits a citation from the name of a law behind it, which belongs to the Code citation that comes
+ * next: `FRAP 4 and Clean Air Act`. The longest citation counts, so the last joint goes first: `28
+ * U.S.C. \u{a7}\u{a7} 1331, 1343 and Clean Air Act`.
+ */
+function splitBeforeName(
+  piece: string,
+  { readWhole }: PartReader,
+): { readonly nameStart: number; readonly part: ParsedCitation } | undefined {
+  for (const { 0: joint, index } of [...piece.matchAll(JOINTS)].reverse()) {
+    const nameStart = index + joint.length;
+    if (!namesLaw(piece.slice(nameStart))) continue;
+    const part = readWhole(piece.slice(0, index));
+    if (part.kind !== 'unparsed') return { nameStart, part };
+  }
+  return;
+}
+
 /** What a segment holds, and where the last part of it begins. */
 interface Pieces {
   readonly lastStart: number;
@@ -155,13 +178,19 @@ function readPieces(
     if (inHeading && !endsHeading) continue;
     const piece = text.slice(start, cut.start);
     const part = readWhole(piece);
+    const introducesCode = cut.isBareComma && matchesAt(OPENS_CODE, text, cut.end);
+    const named =
+      !inHeading && !isCitation(part) && introducesCode && splitBeforeName(piece, reader);
+    if (named) {
+      parts.push(named.part);
+      start += named.nameStart;
+      hasName = true;
+      continue;
+    }
     if (!inHeading && !isCitation(part)) inHeading = isHeaded(piece);
     if (inHeading) {
       if (!endsHeading) continue;
-    } else if (
-      !isCitation(part) ||
-      (cut.isBareComma && canIntroduce(part) && matchesAt(OPENS_CODE, text, cut.end))
-    ) {
+    } else if (!isCitation(part) || (introducesCode && canIntroduce(part))) {
       if (hasName) return;
       hasName = true;
       continue;

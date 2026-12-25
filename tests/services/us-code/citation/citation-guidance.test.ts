@@ -419,7 +419,7 @@ describe('a unit that holds other units', () => {
 
 describe('what was set aside', () => {
   const NOTE =
-    'The citation points to a note under this section. Notes are listed; pass notes with a topic or number to read one.';
+    'The citation points to a note under this section. Pass notes with a topic or number to read one; detail: "auto" lists them.';
 
   it.each([
     ['50 U.S.C. § 3024 note', NOTE],
@@ -441,6 +441,17 @@ describe('what was set aside', () => {
     ],
   ])('is reported: %s', (input, guidance) => {
     expect(guidanceFor(input)).toBe(guidance);
+  });
+
+  it.each([
+    ['42 U.S.C. § 1984 note', '42 U.S.C. § 1984'],
+    ['42 U.S.C. § 1984(a) note', '42 U.S.C. § 1984'],
+    ['42 U.S.C. ch. 55 note', '42 U.S.C. ch. 55'],
+  ])('is reported as a note that is not there where a unit has none: %s', (input, unit) => {
+    expect(guidanceFor(input)).toContain(
+      `The citation points to a note, and ${unit} has none. To search the notes of the whole Code, call uscode_search_sections with in: "notes".`,
+    );
+    expect(guidanceFor(input)).not.toContain('Pass notes');
   });
 
   it('is reported beside what else there is to say', () => {

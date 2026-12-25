@@ -241,7 +241,10 @@ class Resolver {
     const { committeeNote, edition, note } = setAside;
     const all = [...own];
     const [first] = units;
-    if (last && first && note) all.push(guidance.note);
+    if (last && first && note) {
+      const isThere = units.some(({ unit }) => this.#lookup.notes(unit.id).length > 0);
+      all.push(isThere ? guidance.note : guidance.noNotes(first.unit.citation ?? first.unit.key));
+    }
     if (last && first && committeeNote) all.push(this.#committeeNote(first.unit, committeeNote));
     if (first && hasEtSeq) {
       const parent = this.#finder.parent(first.unit);

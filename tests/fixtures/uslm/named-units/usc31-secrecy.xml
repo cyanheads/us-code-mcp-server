@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t31" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 31</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>31</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">yes</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-11-27T09:23:14</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id16e58ac5-ea6e-11f1-89e7-84429fb58915" identifier="/us/usc/t31"><num value="31">Title 31—</num><heading>MONEY AND FINANCE</heading>
+<subtitle style="-uslm-lc:I52" id="id17665443-ea6e-11f1-89e7-84429fb58915" identifier="/us/usc/t31/stIV"><num value="IV">SUBTITLE IV—</num><heading>MONEY</heading>
+<chapter style="-uslm-lc:I81" id="id1779667d-ea6e-11f1-89e7-84429fb58915" identifier="/us/usc/t31/stIV/ch53"><num value="53">CHAPTER 53—</num><heading>MONETARY TRANSACTIONS</heading>
+<subchapter style="-uslm-lc:I81" id="id17796682-ea6e-11f1-89e7-84429fb58915" identifier="/us/usc/t31/stIV/ch53/schI"><num value="I">SUBCHAPTER I—</num><heading>CREDIT AND MONETARY EXPANSION</heading>
+<section style="-uslm-lc:I80" id="id17796683-ea6e-11f1-89e7-84429fb58915" identifier="/us/usc/t31/s5301"><num value="5301">§ 5301.</num><heading> Buying obligations of the United States Government</heading><subsection style="-uslm-lc:I11" class="indent0" id="id17796684-ea6e-11f1-89e7-84429fb58915" identifier="/us/usc/t31/s5301/a"><num value="a">(a)</num><chapeau> The President may direct the Secretary of the Treasury to make an agreement with the Federal reserve banks and the Board of Governors of the Federal Reserve System when the President decides that the foreign commerce of the United States is affected adversely because—</chapeau><paragraph style="-uslm-lc:I12" class="indent1" id="id17796685-ea6e-11f1-89e7-84429fb58915" identifier="/us/usc/t31/s5301/a/1"><num value="1">(1)</num><content> the value of coins and currency of a foreign country compared to the present standard value of gold is depreciating;</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id17796686-ea6e-11f1-89e7-84429fb58915" identifier="/us/usc/t31/s5301/a/2"><num value="2">(2)</num><content> action is necessary to regulate and maintain the parity of United States coins and currency;</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id17796687-ea6e-11f1-89e7-84429fb58915" identifier="/us/usc/t31/s5301/a/3"><num value="3">(3)</num><content> an economic emergency requires an expansion of credit; or</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id17796688-ea6e-11f1-89e7-84429fb58915" identifier="/us/usc/t31/s5301/a/4"><num value="4">(4)</num><content> an expansion of credit is necessary so that the United States Government and the governments of other countries can stabilize the value of coins and currencies of a country.</content>
+</paragraph>
+</subsection>
+<sourceCredit id="id1779668d-ea6e-11f1-89e7-84429fb58915">(<ref href="/us/pl/97/258">Pub. L. 97–258</ref>, <date date="1982-09-13">Sept. 13, 1982</date>, <ref href="/us/stat/96/993">96 Stat. 993</ref>.)</sourceCredit>
+</section>
+</subchapter>
+<subchapter style="-uslm-lc:I81" id="id177bafa9-ea6e-11f1-89e7-84429fb58915" identifier="/us/usc/t31/stIV/ch53/schII"><num value="II">SUBCHAPTER II—</num><heading>RECORDS AND REPORTS ON MONETARY INSTRUMENTS TRANSACTIONS</heading>
+<section style="-uslm-lc:I80" id="id177bafaa-ea6e-11f1-89e7-84429fb58915" identifier="/us/usc/t31/s5311"><num value="5311">§ 5311.</num><heading> Declaration of purpose</heading>
+<chapeau style="-uslm-lc:I11" class="indent0">It is the purpose of this subchapter (except section 5315) to—</chapeau>
+<sourceCredit id="id177bafb4-ea6e-11f1-89e7-84429fb58915">(Added <ref href="/us/pl/116/283/dF/tLXI/s6101/a">Pub. L. 116–283, div. F, title LXI, § 6101(a)</ref>, <date date="2021-01-01">Jan. 1, 2021</date>, <ref href="/us/stat/134/4549">134 Stat. 4549</ref>.)</sourceCredit>
+<notes type="uscNote" id="id177bafb5-ea6e-11f1-89e7-84429fb58915">
+<note style="-uslm-lc:I74" topic="shortTitle" id="id177bafb9-ea6e-11f1-89e7-84429fb58915"><heading class="centered smallCaps">Short Title</heading><p style="-uslm-lc:I21" class="indent0">This subchapter and chapter 21 (§ 1951 et seq.) of Title 12, Banks and Banking, are each popularly known as the “Bank Secrecy Act”. See Short Title note set out under <ref href="/us/usc/t12/s1951">section 1951 of Title 12</ref>.</p>
+</note>
+</notes>
+</section>
+<section style="-uslm-lc:I80" id="id17806b8c-ea6e-11f1-89e7-84429fb58915" identifier="/us/usc/t31/s5318"><num value="5318">§ 5318.</num><heading> Compliance, exemptions, and summons authority</heading>
+<subsection style="-uslm-lc:I11" class="indent0" id="id17806bad-ea6e-11f1-89e7-84429fb58915" identifier="/us/usc/t31/s5318/g"><num value="g">(g)</num><heading> <inline class="small-caps">Reporting of Suspicious Transactions.—</inline></heading><paragraph style="-uslm-lc:I12" class="indent1" id="id17806bae-ea6e-11f1-89e7-84429fb58915" identifier="/us/usc/t31/s5318/g/1"><num value="1">(1)</num><heading> <inline class="small-caps">In general</inline>.—</heading><content>The Secretary may require any financial institution, and any director, officer, employee, or agent of any financial institution, to report any suspicious transaction relevant to a possible violation of law or regulation.</content>
+</paragraph>
+</subsection>
+<sourceCredit id="id17854cbf-ea6e-11f1-89e7-84429fb58915">(<ref href="/us/pl/97/258">Pub. L. 97–258</ref>, <date date="1982-09-13">Sept. 13, 1982</date>, <ref href="/us/stat/96/999">96 Stat. 999</ref>; <ref href="/us/pl/99/570/tI/s1356/a">Pub. L. 99–570, title I, § 1356(a)</ref>, (b), (c)(2), <date date="1986-10-27">Oct. 27, 1986</date>, <ref href="/us/stat/100/3207-23">100 Stat. 3207–23</ref>, 3207–24; <ref href="/us/pl/100/690/tVI">Pub. L. 100–690, title VI</ref>, §§ 6185(e), 6469(c), <date date="1988-11-18">Nov. 18, 1988</date>, <ref href="/us/stat/102/4357">102 Stat. 4357</ref>, 4377; <ref href="/us/pl/102/550/tXV">Pub. L. 102–550, title XV</ref>, §§ 1504(d)(1), 1513, 1517(b), <date date="1992-10-28">Oct. 28, 1992</date>, <ref href="/us/stat/106/4055">106 Stat. 4055</ref>, 4058, 4059; <ref href="/us/pl/103/322/tXXXIII/s330017/b/1">Pub. L. 103–322, title XXXIII, § 330017(b)(1)</ref>, <date date="1994-09-13">Sept. 13, 1994</date>, <ref href="/us/stat/108/2149">108 Stat. 2149</ref>; <ref href="/us/pl/103/325/tIV">Pub. L. 103–325, title IV</ref>, §§ 403(a), 410, 413(b)(1), <date date="1994-09-23">Sept. 23, 1994</date>, <ref href="/us/stat/108/2245">108 Stat. 2245</ref>, 2252, 2254; <ref href="/us/pl/107/56/tIII">Pub. L. 107–56, title III</ref>, §§ 312(a), 313(a), 319(b), 325, 326(a), 351, 352(a), 358(b), 359(c), 365(c)(2)(B), <date date="2001-10-26">Oct. 26, 2001</date>, <ref href="/us/stat/115/304">115 Stat. 304</ref>, 306, 312, 317, 320, 322, 326, 328, 335; <ref href="/us/pl/108/159/tVIII/s811/g">Pub. L. 108–159, title VIII, § 811(g)</ref>, <date date="2003-12-04">Dec. 4, 2003</date>, <ref href="/us/stat/117/2012">117 Stat. 2012</ref>; <ref href="/us/pl/108/458/tVI">Pub. L. 108–458, title VI</ref>, §§ 6202(h), 6203(c), (d), 6302, <date date="2004-12-17">Dec. 17, 2004</date>, <ref href="/us/stat/118/3746-3748">118 Stat. 3746–3748</ref>; <ref href="/us/pl/109/177/tIV/s407">Pub. L. 109–177, title IV, § 407</ref>, <date date="2006-03-09">Mar. 9, 2006</date>, <ref href="/us/stat/120/245">120 Stat. 245</ref>; <ref href="/us/pl/112/74/dC/tI/s118">Pub. L. 112–74, div. C, title I, § 118</ref>, <date date="2011-12-23">Dec. 23, 2011</date>, <ref href="/us/stat/125/891">125 Stat. 891</ref>; <ref href="/us/pl/113/156/s2/a">Pub. L. 113–156, § 2(a)</ref>, <date date="2014-08-08">Aug. 8, 2014</date>, <ref href="/us/stat/128/1829">128 Stat. 1829</ref>; <ref href="/us/pl/116/283/dF/tLXI">Pub. L. 116–283, div. F, title LXI</ref>, §§ 6101(b), 6102(c), title LXII, §§ 6202, 6206, 6209(a), 6212, 6213(a), title LXIII, §§ 6301, 6308(a), <date date="2021-01-01">Jan. 1, 2021</date>, <ref href="/us/stat/134/4550">134 Stat. 4550</ref>, 4553, 4566, 4571, 4573, 4576, 4579, 4584, 4590.)</sourceCredit>
+</section>
+<section status="repealed" style="-uslm-lc:I80" id="id178a0823-ea6e-11f1-89e7-84429fb58915" identifier="/us/usc/t31/s5328"><num value="5328">[§ 5328.</num><heading> Repealed. <ref href="/us/pl/116/283/dF/tLXIII/s6314/b">Pub. L. 116–283, div. F, title LXIII, § 6314(b)</ref>, <date date="2021-01-01">Jan. 1, 2021</date>, <ref href="/us/stat/134/4603">134 Stat. 4603</ref>]</heading><notes type="uscNote" id="id178a0824-ea6e-11f1-89e7-84429fb58915">
+<note topic="removalDescription" id="id178a0825-ea6e-11f1-89e7-84429fb58915">
+<p style="-uslm-lc:I21" class="indent0">Section, added <ref href="/us/pl/102/550/tXV/s1563/a">Pub. L. 102–550, title XV, § 1563(a)</ref>, <date date="1992-10-28">Oct. 28, 1992</date>, <ref href="/us/stat/106/4072">106 Stat. 4072</ref>; amended <ref href="/us/pl/107/56/tIII/s365/c/2/B/i">Pub. L. 107–56, title III, § 365(c)(2)(B)(i)</ref>, <date date="2001-10-26">Oct. 26, 2001</date>, <ref href="/us/stat/115/335">115 Stat. 335</ref>, related to whistleblower protections. See <ref href="/us/usc/t31/s5323">section 5323 of this title</ref>.</p>
+</note>
+</notes>
+</section>
+</subchapter>
+</chapter>
+</subtitle>
+</title>
+</main>
+</uscDoc>

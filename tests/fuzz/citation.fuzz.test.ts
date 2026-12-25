@@ -4,14 +4,17 @@
  * @module tests/fuzz/citation.fuzz.test
  */
 
+import { DatabaseSync } from 'node:sqlite';
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { formatLaw } from '@/services/us-code/citation/format-citation.js';
 import { parseCitation } from '@/services/us-code/citation/parse-citation.js';
 import { parseLawCitation } from '@/services/us-code/citation/parse-law-citation.js';
 import { parseNamedLaw } from '@/services/us-code/citation/parse-named-law.js';
 import { resolveCitations } from '@/services/us-code/citation/resolve-citation.js';
 import { sortKey } from '@/services/us-code/citation/section-number.js';
+import { IndexReader } from '@/services/us-code/index-reader.js';
+import { NamedLaws } from '@/services/us-code/named-laws.js';
 import { CODE } from '../fixtures/citation/code.js';
 import { buildIndex } from '../helpers/citation-lookup.js';
 import { countWork } from '../helpers/work-meter.js';
@@ -87,6 +90,11 @@ const FRAGMENTS = [
   'FRCP ',
   'Rule 12',
   'Supp. ',
+  'Suppl. ',
+  'Supplemental Rules ',
+  'for Admiralty or Maritime Claims ',
+  'of the Fed. R. Civ. P. ',
+  'the ',
   'Soc. Sec. ',
   'Admiralty ',
   ' R. ',
@@ -306,6 +314,11 @@ describe('lists and several citations', () => {
     ['long line ending in newline', 'See ', 'a', '\n'],
     ['names of the supplemental rules', '', 'Supp. R. ', '6'],
     ['supplemental rules with no rule number', 'Fed. R. Civ. P. ', 'Supp. R. ', ''],
+    ['words of the name of a set', 'Supp. ', 'Certain Claims ', 'R. 6'],
+    ['words behind a rule that name its set', 'Rule G of the Supplemental Rules', ' of', ''],
+    ['names of sets in a list', 'Rule 5', ', the Fed. R. Civ. P. Supp. R.', ''],
+    ['openings of the name of a set', '42 U.S.C. § 1983', ', the Supp. Fed.', ''],
+    ['parentheses behind a rule', 'Supp. R. 5', ' (Social Security)', ''],
     ['habeas rule list with no governing clause', 'Rule 1', ', 2', ''],
     ['per-item et seq. lists', '42 U.S.C. ', '1983 et seq., ', '1984 et seq.'],
     ['per-item ff. lists', '42 U.S.C. ', '1983 ff., ', '1984 ff.'],
@@ -436,6 +449,91 @@ describe('parseNamedLaw', () => {
       }),
       { numRuns: 2000 },
     );
+  });
+});
+
+describe('names by their words', () => {
+  const NAMES = [
+    'Dodd-Frank Wall Street Reform and Consumer Protection Act',
+    'Robert T. Stafford Disaster Relief and Emergency Assistance Act',
+    'Securities Exchange Act of 1934',
+    'Labor Management Relations Act, 1947',
+    'Veterans’ Benefits Act of 1957',
+    'National Defense Authorization Act for Fiscal Year 1987',
+  ];
+  const db = new DatabaseSync(':memory:');
+  db.exec(
+    'CREATE TABLE names(id INTEGER PRIMARY KEY, name TEXT, unit INTEGER, note INTEGER, law TEXT)',
+  );
+  const insert = db.prepare('INSERT INTO names(name, unit, law) VALUES (?, 1, ?)');
+  for (const [at, name] of NAMES.entries()) insert.run(name, `90-${at + 1}`);
+  const names = new NamedLaws(new IndexReader(db));
+  afterAll(() => db.close());
+
+  const found = (name: string) => names.findByWords([{ name, setAside: [] }]);
+
+  it('finds a name by any of its words, in any order, case, and with any marks between them', () => {
+    const shortened = fc.constantFrom(...NAMES).chain((name) => {
+      const words = name.split(/[^A-Za-z0-9’]+/);
+      // The first word of each tells something about the act.
+      return fc.record({
+        name: fc.constant(name),
+        words: fc
+          .shuffledSubarray(words.slice(1))
+          .chain((some) =>
+            fc.shuffledSubarray([...some, words[0] as string], { minLength: some.length + 1 }),
+          ),
+        joint: fc.constantFrom(' ', ', ', '-', ' — ', '  ', '/', ' (', '. '),
+        // One word in capitals alone can be an acronym, which is another word.
+        isLower: fc.boolean(),
+      });
+    });
+    fc.assert(
+      fc.property(shortened, ({ isLower, joint, name, words }) => {
+        const given = words.join(joint);
+        const match = found(isLower ? given.toLowerCase() : given);
+        expect(match?.rows.map((row) => row.name)).toContain(name);
+        expect(match?.words).toMatch(/^[a-z0-9]+(?: [a-z0-9]+)*$/);
+      }),
+      { numRuns: 1000 },
+    );
+  });
+
+  it('gives only names with every word, whatever is asked for', () => {
+    const own = (name: string) =>
+      name
+        .toLowerCase()
+        .replaceAll('’', '')
+        .split(/[^a-z0-9]+/);
+    const word = fc.constantFrom(...NAMES.flatMap(own).filter((each) => /^[a-z]+$/.test(each)));
+    fc.assert(
+      fc.property(fc.array(word, { minLength: 1, maxLength: 3 }), (words) => {
+        const holding = NAMES.filter((name) => words.every((each) => own(name).includes(each)));
+        const isName = words.some(
+          (each) => each.length > 1 && !['act', 'and', 'for', 'of'].includes(each),
+        );
+        const rows = found(words.join(' '))?.rows ?? [];
+        expect(rows.map(({ name }) => name)).toEqual(isName ? holding : []);
+      }),
+      { numRuns: 1000 },
+    );
+    fc.assert(
+      fc.property(anyText, (text) => {
+        found(text);
+      }),
+      { numRuns: 500 },
+    );
+  });
+
+  it('takes work in proportion to the length of the name', () => {
+    found('Exchange Act');
+    fc.assert(
+      fc.property(stretchable, (text) => expectLinear(found, text)),
+      { numRuns: 100 },
+    );
+    for (const repeated of [...FRAGMENTS, 'of 1934 ', 'as amended', 'the ', '& ', "'", ',']) {
+      expectLinear(found, { head: 'Exchange Act', repeated, tail: '' });
+    }
   });
 });
 

@@ -235,6 +235,41 @@ describe('a unit', () => {
     }
   });
 
+  it.each([
+    ['Fed. R. Evid.', '/us/usc/t28a/courtRules/Evid'],
+    ['FEDERAL RULES OF EVIDENCE', '/us/usc/t28a/courtRules/Evid'],
+    ['FRCP', '/us/usc/t28a/courtRules/Civil'],
+    ['Fed. R. App. Pro.', '/us/usc/t28a/courtRules/App'],
+    ['Criminal Rules', '/us/usc/t18a/courtRules/Crim'],
+    ['Fed. R. Bankr. P.', '/us/usc/t11a/~1'],
+  ])(
+    'that is a set of court rules is the same by its name as by its key: %s',
+    async (name, key) => {
+      const answer = await browse(key);
+      expect(answer.unit?.key).toBe(key);
+      expect(answer.children.length).toBeGreaterThan(0);
+      expect(await browse(name)).toEqual(answer);
+    },
+  );
+
+  it('that is a set of supplemental rules goes by its name and its heading', async () => {
+    const set = async (name: string) => (await browse(name)).unit?.heading;
+    const ADMIRALTY =
+      'SUPPLEMENTAL RULES FOR ADMIRALTY OR MARITIME CLAIMS AND ASSET FORFEITURE ACTIONS';
+    const SOCIAL_SECURITY =
+      'SUPPLEMENTAL RULES FOR SOCIAL SECURITY ACTIONS UNDER 42 U.S.C. \u{a7} 405(g)';
+    expect(await set('Supplemental Admiralty Rules')).toBe(ADMIRALTY);
+    expect(await set(ADMIRALTY)).toBe(ADMIRALTY);
+    expect(await set('Social Security Rules')).toBe(SOCIAL_SECURITY);
+    expect(await set(SOCIAL_SECURITY)).toBe(SOCIAL_SECURITY);
+    const both = await browse('Supplemental Rules');
+    const other = await browse('Social Security Rules');
+    expect(both.unit?.heading).toBe(ADMIRALTY);
+    expect(both.notice).toBe(
+      `"Supplemental Rules" names 2 units. This is ${both.unit?.key} (${ADMIRALTY}). Pass a key for another: ${other.unit?.key} (${SOCIAL_SECURITY}).`,
+    );
+  });
+
   it('that is repealed lists its placeholders, each with its status', async () => {
     const { children, unit } = await browse('/us/usc/t26/stD/ch38~1');
     expect(unit).toMatchObject({ heading: 'REPEALED', status: 'repealed' });
@@ -379,7 +414,7 @@ describe('a unit that is not in the Code', () => {
     expect(data).toMatchObject({
       reason: 'unit_not_found',
       recovery: {
-        hint: 'Name the title with a chapter ("42 U.S.C. ch. 21"), or call uscode_browse_titles with no unit to list titles and their keys.',
+        hint: 'Name the title with a chapter ("42 U.S.C. ch. 21"), or call uscode_browse_titles with no unit to list titles and their keys. Court rules are in appendix titles: 28a civil, appellate, and evidence, 18a criminal, 11a bankruptcy.',
       },
     });
     expect(data.retryable).toBeUndefined();

@@ -1590,6 +1590,13 @@ const TITLE_28: FixtureUnit = {
               key: '/us/usc/t28/s1932~2',
               num: '1932',
               heading: 'Revocation of earned release credit',
+              notes: [
+                {
+                  topic: 'codification',
+                  heading: 'Codification',
+                  text: 'Another section 1932 was added to this chapter.',
+                },
+              ],
               body: {
                 text: 'In any civil action brought by an adult convicted of a crime and confined in a Federal correctional facility, the court may order the revocation of such earned good time credit under section 3624(b) of title 18, United States Code, that has not yet vested, if, on its own motion or the motion of any party, the court finds that—',
                 parts: [
@@ -2388,6 +2395,13 @@ const TITLE_42: FixtureUnit = {
               identifier: '/us/usc/t42/s1983',
               num: '1983',
               heading: 'Civil action for deprivation of rights',
+              notes: [
+                {
+                  topic: 'codification',
+                  heading: 'Codification',
+                  text: 'R.S. § 1979 derived from act Apr. 20, 1871, ch. 22, § 1, 17 Stat. 13.',
+                },
+              ],
               body: {
                 text: 'Every person who, under color of any statute, ordinance, regulation, custom, or usage, of any State or Territory or the District of Columbia, subjects, or causes to be subjected, any citizen of the United States or other person within the jurisdiction thereof to the deprivation of any rights, privileges, or immunities secured by the Constitution and laws, shall be liable to the party injured in an action at law, suit in equity, or other proper proceeding for redress, except that in any action brought against a judicial officer for an act or omission taken in such officer’s judicial capacity, injunctive relief shall not be granted unless a declaratory decree was violated or declaratory relief was unavailable. For the purposes of this section, any Act of Congress applicable exclusively to the District of Columbia shall be considered to be a statute of the District of Columbia.',
               },
@@ -2634,6 +2648,13 @@ const TITLE_50: FixtureUnit = {
               identifier: '/us/usc/t50/s3024',
               num: '3024',
               heading: 'Responsibilities and authorities of the Director of National Intelligence',
+              notes: [
+                {
+                  topic: 'codification',
+                  heading: 'Codification',
+                  text: 'Section was formerly classified to section 403–1 of this title prior to editorial reclassification and renumbering as this section.',
+                },
+              ],
               body: {
                 parts: [
                   { label: 'a', heading: 'Provision of intelligence' },

@@ -23,7 +23,7 @@ import {
 } from './parse-law-citation.js';
 import { Scanner } from './scanner.js';
 import { isSectionNumber } from './section-number.js';
-import { namesLaw } from './set-aside.js';
+import { namesLaw, withoutShortForm } from './set-aside.js';
 
 /** One way to tell a name from what is said around it. */
 export interface NameReading {
@@ -45,7 +45,8 @@ export type NamedLaw =
       readonly kind: 'name_only';
       /**
        * Two when a part can belong to the name, as in `Surface Transportation Extension Act of 2015,
-       * Part II`. The longer name comes first.
+       * Part II`. The longer name comes first. Behind them stand the same without a short form, as in
+       * `Clean Air Act (CAA)`: OLRC gives an `Uninterrupted Scholars Act (USA)`.
        */
       readonly readings: readonly NameReading[];
       /** Section of the law as written, dashes as U+2013. */
@@ -59,13 +60,11 @@ export type NamedLaw =
 
 /** What an index tells about the name of a law. */
 export interface NameLookup {
-  /** The rows that have a name, in any of the ways to read it. Undefined when there are none. */
-  find(readings: readonly NameReading[]):
-    | {
-        readonly namesakes: readonly { readonly law?: string }[];
-        readonly rows: readonly { readonly law?: string }[];
-      }
-    | undefined;
+  /**
+   * Whether a section number leads to a law or to a section of the Code with a whole name, in any of
+   * the ways to read it.
+   */
+  leadsOn(readings: readonly NameReading[], section: string): boolean;
 }
 
 /** Where a name can end. */
@@ -180,6 +179,10 @@ function readFromName(text: string): NamedLaw | undefined {
       setAside: [...lead.setAside, ...setAside.slice(1)],
     });
   }
+  for (const reading of [...readings]) {
+    const shorter = withoutShortForm(reading.name);
+    if (shorter !== reading.name) readings.push({ ...reading, name: shorter });
+  }
   if (section === undefined) return { kind: 'name_only', readings };
   const [, codeTitle] =
     CODE_TITLE.exec(text.slice(0, start)) ?? CODE_TITLE.exec(text.slice(end)) ?? [];
@@ -208,12 +211,11 @@ export function parseNamedLaw(input: string): NamedLaw | undefined {
 }
 
 /**
- * Whether a citation names a section of an act that an index has a law for, so that
- * `uscode_find_references` answers it or gives the targets to choose from.
+ * Whether a citation names a section of an act that an index has a law or a section of the Code for,
+ * so that `uscode_find_references` answers it or gives the targets to choose from.
  */
 export function citesSectionOfAct(named: NamedLaw, names: NameLookup): boolean {
   if (named.kind === 'with_law') return named.law.section !== undefined;
-  if (named.section === undefined || named.codeTitle !== undefined) return false;
-  const match = names.find(named.readings);
-  return match !== undefined && [...match.rows, ...match.namesakes].some(({ law }) => law);
+  const { codeTitle, readings, section } = named;
+  return section !== undefined && codeTitle === undefined && names.leadsOn(readings, section);
 }

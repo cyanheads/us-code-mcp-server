@@ -1,5 +1,6 @@
 /**
- * @fileoverview Finds the laws that OLRC gives with a name.
+ * @fileoverview Finds the laws that OLRC gives with a name, the names that hold some words, and the
+ * sections of the Code that a section number can mean with a name.
  * @module services/us-code/named-laws
  */
 
@@ -16,6 +17,8 @@ export interface PositiveLawSection {
   readonly citation: string;
   readonly heading: string;
   readonly key: string;
+  /** The names that lead to it, as printed. */
+  readonly names: readonly string[];
   /** True when the title holds more than one section with this number, so callers need the key. */
   readonly repeated: boolean;
 }
@@ -43,6 +46,18 @@ export interface NameMatch {
   readonly rows: readonly StoredName[];
 }
 
+/** The names that hold every word of one that is none itself. */
+export interface WordMatch {
+  /** Whether the one word that tells something is an acronym in each of the names: `IDEA`. */
+  readonly isAcronym: boolean;
+  /** The way to read the citation that led here. */
+  readonly reading: NameReading;
+  /** In the order of the Code, with a law or without one. Never empty. */
+  readonly rows: readonly StoredName[];
+  /** The words that were looked for, in lower case: a query that finds the same names. */
+  readonly words: string;
+}
+
 /**
  * What a law gives in the words that give a name, and is none: `this Act`, `special court`, and the
  * form of a citation, `Title 18, U.S.C., \u{a7} \u{2014}`.
@@ -53,59 +68,118 @@ const YEAR = / (?:of |for )?(?:fiscal years? )?(\d{4}(?: and \d{4})?)$/;
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
+const WORD = /[\p{L}\p{N}]+/gu;
+/** A year as a word of a name. `S. 1234` holds none. */
+const YEAR_WORD = /^(?:1[789]|20)\d\d$/;
+/** Words that tell nothing about an act. Alone they are no name: over 1,300 names have an `and`. */
+const SMALL_WORDS: ReadonlySet<string> = new Set(
+  'act acts an and as at by for from in into is it its no not of on or our over that the their this through to under up who with your'.split(
+    ' ',
+  ),
+);
+
 interface NameKey {
   readonly words: string;
   readonly year?: string;
 }
+
+/** Whether a word can lead to a name. A single letter or digit cannot: `R.S.`, `(2)`. */
+const tellsName = (word: string) => word.length > 1 && !SMALL_WORDS.has(word);
 
 /**
  * What the spellings of a name share: no regard to case, dashes, quotation marks, commas, `&` for
  * `and`, a leading article, and a closing `as amended`. No names of different laws in the Code differ
  * only in those.
  */
-function keyOf(name: string): NameKey {
-  const words = normalizeCitation(name)
+function fold(name: string): string {
+  return normalizeCitation(name)
     .toLowerCase()
     .replaceAll('&', ' and ')
     .replaceAll(',', ' ')
     .replace(/ {2,}/g, ' ')
     .replace(/^the /, '')
     .replace(/ as amended$/, '');
+}
+
+function keyOf(name: string): NameKey {
+  const words = fold(name);
   const [ending = '', year] = YEAR.exec(words) ?? [];
   return year === undefined ? { words } : { words: words.slice(0, -ending.length), year };
 }
 
+const splitWords = (text: string): readonly string[] => text.match(WORD) ?? [];
+const wordsOf = (name: string): readonly string[] => splitWords(fold(name));
+
+/** Whether a name prints a word in capitals. The word is given in lower case. */
+function isInCapitals(word: string, name: string): boolean {
+  const capitals = word.toUpperCase();
+  return word.length > 1 && capitals !== word && splitWords(name).includes(capitals);
+}
+
+/** Leaves out the `of` that leads up to a year: OLRC prints `Relations Act, 1947` too. */
+const withoutJoint = (words: readonly string[]): string[] =>
+  words.filter(
+    (word, at) => !((word === 'of' || word === 'for') && YEAR_WORD.test(words[at + 1] ?? '')),
+  );
+
+/** A row with what its name is found by. */
+interface IndexedName extends StoredName {
+  /** The name without its year, folded. */
+  readonly key: string;
+}
+
+/**
+ * Whether a name can be shortened to one of its words. An acronym closes the name of the act that it
+ * stands for: `Credit CARD Act of 2009`, `Cuban Liberty and Democratic Solidarity (LIBERTAD) Act`.
+ * Elsewhere it is an agency, a program, or an act that the law is about: `ADA Amendments Act`.
+ */
+function canShortenTo(word: string, { key, name }: IndexedName): boolean {
+  if (!isInCapitals(word, name)) return true;
+  const last = key.replace(/ act$/, '').split(' ').at(-1) ?? '';
+  return splitWords(last).includes(word);
+}
+
+/** A unit, and what stands inside it. */
+interface UnitSpan {
+  readonly id: number;
+  readonly kind: string;
+  /** Id of the last unit inside it. */
+  readonly last: number;
+  readonly parent: number | null;
+}
+
 /** The names of one index. They are read once, when the first is asked for. */
 export class NamedLaws {
-  /** Rows by the words of their name without its year, in the order of the Code. */
-  #byWords: ReadonlyMap<string, readonly StoredName[]> | undefined;
+  /** Rows by the key of their name. */
+  #byKey: ReadonlyMap<string, readonly StoredName[]> | undefined;
+  /** Every row with the words of its name. Read when the first shortened name is asked for. */
+  #byWords: readonly (readonly [IndexedName, ReadonlySet<string>])[] | undefined;
   readonly #reader: IndexReader;
+  /** In the order of the Code, as both lists above. */
+  #rows: readonly IndexedName[] | undefined;
 
   constructor(reader: IndexReader) {
     this.#reader = reader;
   }
 
-  #names() {
-    this.#byWords ??= Map.groupBy(
-      this.#reader
-        .all<{ law: string | null; name: string; note: number | null; unit: number }>(
-          'SELECT name, law, unit, note FROM names ORDER BY id',
-        )
-        .filter(({ name }) => !NO_NAME.test(name))
-        .map(({ law, name, note, unit }) => {
-          const { words, year } = keyOf(name);
-          return {
-            name,
-            unit,
-            words,
-            ...(law !== null && { law }),
-            ...(note !== null && { note }),
-            ...(year !== undefined && { year }),
-          };
-        }),
-      ({ words }) => words,
-    );
-    return this.#byWords;
+  #names(): readonly IndexedName[] {
+    this.#rows ??= this.#reader
+      .all<{ law: string | null; name: string; note: number | null; unit: number }>(
+        'SELECT name, law, unit, note FROM names ORDER BY id',
+      )
+      .filter(({ name }) => !NO_NAME.test(name))
+      .map(({ law, name, note, unit }) => {
+        const { words: key, year } = keyOf(name);
+        return {
+          key,
+          name,
+          unit,
+          ...(law !== null && { law }),
+          ...(note !== null && { note }),
+          ...(year !== undefined && { year }),
+        };
+      });
+    return this.#rows;
   }
 
   /**
@@ -125,14 +199,69 @@ export class NamedLaws {
    * none is as given.
    */
   #match(name: string): Omit<NameMatch, 'reading'> {
+    this.#byKey ??= Map.groupBy(this.#names(), ({ key }) => key);
     const { words, year } = keyOf(name);
-    const all = this.#names().get(words) ?? [];
+    const all = this.#byKey.get(words) ?? [];
     const exact = all.filter((row) => row.year === year);
     if (exact.length > 0) {
       const dated = all.filter((row) => row.year !== undefined);
       return { rows: exact, namesakes: year === undefined ? dated : [] };
     }
     return year === undefined ? { rows: all, namesakes: [] } : { rows: [], namesakes: all };
+  }
+
+  /**
+   * The names that hold every word of a name, for the first of several readings that some hold. For
+   * a name that {@link find} has nothing for: `Dodd-Frank Act`. Words are compared whole, and in any
+   * order. A year counts where one of the names has it, and is left out where none does. Undefined
+   * as well for small words, single letters, `act`, and a year alone, which are in names of every
+   * kind.
+   *
+   * One word alone can be an acronym, which has to be one in the name found: `RICO` is not in `Puerto
+   * Rico`. A name typed in capitals throughout says nothing of that.
+   */
+  findByWords(readings: readonly NameReading[]): WordMatch | undefined {
+    for (const reading of readings) {
+      const words = withoutJoint(wordsOf(reading.name));
+      const lasting = words.filter((word) => !YEAR_WORD.test(word));
+      const [only, ...others] = new Set(lasting.filter(tellsName));
+      if (only === undefined) continue;
+      const isAlone = others.length === 0;
+      const needsCapitals =
+        isAlone && isInCapitals(only, reading.name) && !isInCapitals('act', reading.name);
+      this.#byWords ??= this.#names().map((row) => [row, new Set(wordsOf(row.name))]);
+      const holding = this.#byWords.filter(
+        ([row, own]) =>
+          lasting.every((word) => own.has(word)) &&
+          (!isAlone || canShortenTo(only, row)) &&
+          (!needsCapitals || isInCapitals(only, row.name)),
+      );
+      const dated = holding.filter(([, own]) => words.every((word) => own.has(word)));
+      const [found, wanted] = dated.length > 0 ? [dated, words] : [holding, lasting];
+      if (found.length > 0) {
+        return {
+          isAcronym: isAlone && found.every(([row]) => isInCapitals(only, row.name)),
+          reading,
+          rows: found.map(([row]) => row),
+          words: wanted.join(' '),
+        };
+      }
+    }
+    return;
+  }
+
+  /**
+   * Whether a section number leads anywhere with the whole name of an act: to a law that has the name
+   * in some year, or to a section of the Code.
+   */
+  leadsOn(readings: readonly NameReading[], section: string): boolean {
+    const match = this.find(readings);
+    if (!match) return false;
+    const { namesakes, rows } = match;
+    return (
+      [...rows, ...namesakes].some(({ law }) => law !== undefined) ||
+      this.positiveLawSections(rows.length > 0 ? rows : namesakes, section).length > 0
+    );
   }
 
   /**
@@ -145,32 +274,27 @@ export class NamedLaws {
   }
 
   /**
-   * Sections in positive-law titles where `rows` stand that carry `section` and are tied to a
-   * matched law of that title — by the section's source credit or by the title's `enacting` note.
+   * Sections that a section number can mean with a name: those with the number in a positive-law
+   * title where one of `rows` stands. A row with a law leads to a section that the law enacted or
+   * amended, by the section's source credit, and to any section of a title that it enacted, by the
+   * title's `enacting` note. A row without one leads to the sections of the unit that its note calls
+   * by the name.
    */
   positiveLawSections(rows: readonly StoredName[], section: string): readonly PositiveLawSection[] {
     if (!isSectionNumber(section)) return [];
-    const byTitle = new Map<string, { readonly laws: Set<string>; readonly titleUnit: number }>();
-    for (const { law, unit } of rows) {
-      if (law === undefined) continue;
-      const title = this.#reader.get<{ title: string; title_unit: number }>(
-        'SELECT u.title, t.unit AS title_unit FROM units u JOIN titles t ON t.number = u.title WHERE u.id = ? AND t.positive_law = 1',
-        unit,
-      );
-      if (!title) continue;
-      let entry = byTitle.get(title.title);
-      if (!entry) {
-        entry = { laws: new Set(), titleUnit: title.title_unit };
-        byTitle.set(title.title, entry);
-      }
-      entry.laws.add(law);
-    }
-    if (byTitle.size === 0) return [];
-
-    const key = sortKey(section);
+    const byTitle = Map.groupBy(
+      rows.flatMap((row) => {
+        const title = this.#reader.get<{ title: string; title_unit: number }>(
+          'SELECT u.title, t.unit AS title_unit FROM units u JOIN titles t ON t.number = u.title WHERE u.id = ? AND t.positive_law = 1',
+          row.unit,
+        );
+        return title ? { row, title: title.title, titleUnit: title.title_unit } : [];
+      }),
+      ({ title }) => title,
+    );
     const lower = section.toLowerCase();
     const found: PositiveLawSection[] = [];
-    for (const [title, { laws, titleUnit }] of byTitle) {
+    for (const [title, places] of byTitle) {
       const candidates = this.#reader.all<{
         heading: string;
         id: number;
@@ -183,20 +307,21 @@ export class NamedLaws {
          WHERE s.title = ? AND s.lo = ? AND s.tier = 1
          ORDER BY u.id`,
         title,
-        key,
+        sortKey(section),
       );
-      if (candidates.length === 0) continue;
-      let enacted: boolean | undefined;
-      const matched = candidates.filter((candidate) => {
-        if (
-          this.#credits(candidate.id).some(
-            (entry) => entry.law !== undefined && laws.has(entry.law),
-          )
-        ) {
-          return true;
-        }
-        enacted ??= this.#enactsTitle(titleUnit, laws);
-        return enacted;
+      const enacting = new Map<string, boolean>();
+      const matched = candidates.flatMap((candidate) => {
+        const credited = new Set(this.#credits(candidate.id).map(({ law }) => law));
+        const leading = places.filter(({ row, titleUnit }) => {
+          const { law } = row;
+          if (law === undefined) return this.#callsByName(row, candidate.id);
+          if (credited.has(law)) return true;
+          const enacts = enacting.get(law) ?? this.#enactsTitle(titleUnit, law);
+          enacting.set(law, enacts);
+          return enacts;
+        });
+        const names = [...new Set(leading.map(({ row }) => row.name))];
+        return names.length > 0 ? { ...candidate, names } : [];
       });
       if (matched.length === 0) continue;
       const live = matched.filter(({ status }) => status === null);
@@ -208,11 +333,47 @@ export class NamedLaws {
           citation: formatSection(title, printed),
           heading: candidate.heading,
           key: candidate.key,
+          names: candidate.names,
           repeated,
         });
       }
     }
     return found;
+  }
+
+  /** Whether the note of a name without a law calls a unit by it that holds a section, or is it. */
+  #callsByName({ note, unit }: StoredName, sectionId: number): boolean {
+    const called = note === undefined ? undefined : this.#calledUnit(note, unit);
+    return called !== undefined && called.id <= sectionId && sectionId <= called.last;
+  }
+
+  /**
+   * The unit that a note calls by a name. It is often not the one that holds the note: `This chapter
+   * is popularly known as the Federal Tort Claims Act` stands on the first section of the chapter. A
+   * note on a chapter or subchapter is about that unit, in whatever words. Undefined where the name
+   * is given to something else, as by `Chapter 35 of this title is popularly known as`, or by the act
+   * that a note quotes.
+   */
+  #calledUnit(note: number, holder: number): UnitSpan | undefined {
+    const given = this.#reader.get<{ text: string }>(
+      "SELECT text FROM notes WHERE id = ? AND topic = 'shortTitle'",
+      note,
+    );
+    if (!given) return;
+    const kind = /^This (\w+)/.exec(given.text)?.[1];
+    let unit = this.#span(holder);
+    if (unit?.kind === 'chapter' || unit?.kind === 'subchapter') return unit;
+    while (unit && unit.kind !== kind) {
+      unit = unit.parent === null ? undefined : this.#span(unit.parent);
+    }
+    return unit;
+  }
+
+  #span(unitId: number): UnitSpan | undefined {
+    return this.#reader.get<UnitSpan>(
+      'SELECT id, kind, last, parent FROM units WHERE id = ?',
+      unitId,
+    );
   }
 
   #credits(unitId: number): readonly StoredCreditEntry[] {
@@ -223,16 +384,13 @@ export class NamedLaws {
     return this.#reader.parseList<StoredCreditEntry>(row?.credits);
   }
 
-  #enactsTitle(titleUnit: number, laws: ReadonlySet<string>): boolean {
-    for (const law of laws) {
-      const hit = this.#reader.get<{ found: number }>(
-        `SELECT 1 AS found FROM notes n JOIN laws l ON l.note = n.id
-         WHERE n.unit = ? AND n.topic = 'enacting' AND l.law = ? LIMIT 1`,
-        titleUnit,
-        law,
-      );
-      if (hit !== undefined) return true;
-    }
-    return false;
+  #enactsTitle(titleUnit: number, law: string): boolean {
+    const hit = this.#reader.get<{ found: number }>(
+      `SELECT 1 AS found FROM notes n JOIN laws l ON l.note = n.id
+       WHERE n.unit = ? AND n.topic = 'enacting' AND l.law = ? LIMIT 1`,
+      titleUnit,
+      law,
+    );
+    return hit !== undefined;
   }
 }

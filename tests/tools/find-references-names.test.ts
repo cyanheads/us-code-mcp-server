@@ -11,7 +11,7 @@ import { getSectionTool } from '@/mcp-server/tools/definitions/get-section.tool.
 import { search } from '../helpers/search-calls.js';
 import { serveIndex } from '../helpers/served-index.js';
 import { call, fail } from '../helpers/tool-calls.js';
-import { packTitles } from '../helpers/uslm-index.js';
+import { packFixtures, packTitles } from '../helpers/uslm-index.js';
 import { note, type WrittenSection, writeSection } from '../helpers/written-sections.js';
 
 const pl = (law: string, provision: string, date = 'Jan. 2, 1990'): string =>
@@ -28,8 +28,19 @@ const enacted = (section: Omit<WrittenSection, 'words'>, ...laws: string[]): str
 const cited = (law: string, name: string) =>
   note('shortTitle', `${law}, provided that: “This Act may be cited as the ‘${name}’.”`);
 
-serveIndex(() =>
-  packTitles([
+/** 21 laws, Pub. L. 87–1 to 87–21, of the years from 1960. The first six are reforms. */
+const HARBOR_LAWS = Array.from({ length: 21 }, (_, at) => ({
+  law: `87-${at + 1}`,
+  name: `Harbor Works ${at < 6 ? 'Reform ' : ''}Act of ${1960 + at}`,
+}));
+
+serveIndex(() => [
+  ...packFixtures([
+    'named-units/usc12-secrecy.xml',
+    'named-units/usc28-tort-claims.xml',
+    'named-units/usc31-secrecy.xml',
+  ]),
+  ...packTitles([
     {
       number: '2',
       positiveLaw: false,
@@ -270,6 +281,21 @@ serveIndex(() =>
       }),
     },
     {
+      number: '25',
+      positiveLaw: false,
+      content: writeSection({
+        title: '25',
+        number: '2',
+        words: 'Duties.',
+        notes: [
+          cited(
+            'Pub. L. 105–277, § 701',
+            'Indian Tribal Tort Claims and Risk Management Act of 1998',
+          ),
+        ],
+      }),
+    },
+    {
       number: '29',
       positiveLaw: false,
       content: [
@@ -283,6 +309,22 @@ serveIndex(() =>
         ),
         enacted({ title: '29', number: '794' }, pl('93-112', 'title V, § 504')),
       ].join(''),
+    },
+    {
+      number: '33',
+      positiveLaw: false,
+      content: enacted(
+        {
+          title: '33',
+          number: '1',
+          notes: HARBOR_LAWS.map(({ law, name }) =>
+            cited(`Pub. L. ${law.replaceAll('-', '–')}, § 1`, name),
+          ),
+        },
+        pl('87-4', '§ 5'),
+        pl('87-2', '§ 5'),
+        ...HARBOR_LAWS.slice(0, 6).map(({ law }) => pl(law, '§ 7')),
+      ),
     },
     {
       number: '42',
@@ -345,8 +387,26 @@ serveIndex(() =>
         ),
       ].join(''),
     },
+    {
+      number: '50',
+      positiveLaw: false,
+      content: enacted(
+        {
+          title: '50',
+          number: '1861',
+          notes: [
+            cited('Pub. L. 107–56, § 1', 'USA PATRIOT Act'),
+            cited('Pub. L. 116–94, § 1', 'Temporary Relief from Certain ERISA Requirements Act'),
+            cited('Pub. L. 115–336, § 1', '21st Century IDEA'),
+            cited('Pub. L. 104–114, § 1', 'Puerto Rico Act'),
+          ],
+        },
+        pl('107-56', 'title II, § 215'),
+        pl('116-94', '§ 502'),
+      ),
+    },
   ]),
-);
+]);
 
 type Input = z.input<(typeof findReferencesTool)['input']>;
 
@@ -359,6 +419,25 @@ async function find(target: string, rest: Omit<Input, 'target'> = {}) {
     // What is said of every section of a law stands in front.
     said: data.notice.split('only where it is printed.').at(-1)?.trim(),
   };
+}
+
+/**
+ * Sends back every target that a message offers. One of the Code is a citation or a key, and is read
+ * as well.
+ */
+async function expectTargetsToWork(message: string): Promise<void> {
+  const targets = [...message.matchAll(/"([^"]+)" \(/g)].map(([, target = '']) => target);
+  expect(targets.length).toBeGreaterThan(0);
+  for (const target of targets) {
+    const { citation } = await find(target);
+    if (/^Pub\. L\. /.test(target)) {
+      expect(citation).toBe(target);
+      continue;
+    }
+    const { data } = await call(getSectionTool, { citations: [target] });
+    const [unit] = data.results[0]?.units ?? [];
+    expect(unit?.citation).toBe(citation.replace(/\(.*/, ''));
+  }
 }
 
 const REHABILITATION = { citation: 'Pub. L. 93–112, § 504', keys: ['29/s794 source_credit'] };
@@ -736,6 +815,251 @@ describe('a name that leads to no one law', () => {
       }
     },
   );
+
+  const SECRECY = 'Compliance, exemptions, and summons authority';
+
+  it.each([
+    [
+      'Federal Tort Claims Act § 2680(a)',
+      '"Federal Tort Claims Act § 2680(a)" can mean "28 U.S.C. § 2680(a)" (Exceptions).',
+    ],
+    [
+      'section 551 of the Administrative Procedure Act',
+      '"section 551 of the Administrative Procedure Act" can mean "5 U.S.C. § 551" (Heading).',
+    ],
+    // With the short form that a brief gives the act.
+    [
+      'Administrative Procedure Act (APA) § 551',
+      '"Administrative Procedure Act (APA) § 551" can mean "5 U.S.C. § 551" (Heading).',
+    ],
+    [
+      'Privacy Act § 552a(b)',
+      '"Privacy Act § 552a(b)" can mean "5 U.S.C. § 552a(b)" (Records maintained on individuals), or "Pub. L. 93–579, § 552a" (Privacy Act of 1974).',
+    ],
+    [
+      'Bank Secrecy Act § 5318(g)(1)',
+      `"Bank Secrecy Act § 5318(g)(1)" can mean "31 U.S.C. § 5318(g)(1)" (${SECRECY}), or "Pub. L. 91–508, § 5318" (Bank Secrecy Act).`,
+    ],
+    [
+      'Bank Secrecy Act § 5328',
+      '"Bank Secrecy Act § 5328" can mean "31 U.S.C. § 5328" (Repealed. Pub. L. 116–283, div. F, title LXIII, § 6314(b), Jan. 1, 2021, 134 Stat. 4603), or "Pub. L. 91–508, § 5328" (Bank Secrecy Act).',
+    ],
+    // A year that OLRC does not print.
+    [
+      'Administrative Procedure Act of 1946 § 551',
+      'OLRC gives no law the name "Administrative Procedure Act of 1946". With another year or without one: "5 U.S.C. § 551" (Administrative Procedure Act: Heading).',
+    ],
+    [
+      'Bank Secrecy Act of 1970 § 5318(g)',
+      `OLRC gives no law the name "Bank Secrecy Act of 1970". With another year or without one: "31 U.S.C. § 5318(g)" (Bank Secrecy Act: ${SECRECY}); "Pub. L. 91–508, § 5318" (Bank Secrecy Act).`,
+    ],
+    [
+      'Copyright Act of 1978 § 107',
+      'OLRC gives no law the name "Copyright Act of 1978". With another year or without one: "17 U.S.C. § 107" (Copyright Act of 1976: Limitations on exclusive rights: Fair use); "Pub. L. 94–553, § 107" (Copyright Act of 1976).',
+    ],
+  ])('names the section of the unit that a note calls by the name: %s', async (target, message) => {
+    const { data, message: said } = await fail(findReferencesTool, { target });
+    expect(said).toBe(message);
+    expect(data).toMatchObject({ reason: 'target_unparsed', recovery: { hint: COPY_CODE } });
+    await expectTargetsToWork(said);
+  });
+
+  it.each([
+    [
+      'Federal Tort Claims Act § 2501',
+      'OLRC gives no law with the name "Federal Tort Claims Act". It stands in note 1 of 28 U.S.C. § 2671.',
+      'To read which law the act was, call uscode_get_section with 28 U.S.C. § 2671 in citations and 1 in notes. Then ask for that law with the section.',
+    ],
+    [
+      'Administrative Procedure Act',
+      'OLRC gives no law with the name "Administrative Procedure Act". It stands in note 1 of 5 U.S.C. § 551.',
+      'To read which law the act was, call uscode_get_section with 5 U.S.C. § 551 in citations and 1 in notes. Then ask for that law with the section.',
+    ],
+    [
+      'Administrative Procedure Act of 1946 § 10',
+      'OLRC gives no law the name "Administrative Procedure Act of 1946".',
+      GENERAL,
+    ],
+  ])('names no section outside of it: %s', async (target, message, hint) => {
+    const { data, message: said } = await fail(findReferencesTool, { target });
+    expect(said).toBe(message);
+    expect(data).toMatchObject({ reason: 'target_unparsed', recovery: { hint } });
+  });
+
+  it('answers for the law of a name that also stands without one, where no such section is', async () => {
+    expect((await find('Bank Secrecy Act § 21')).citation).toBe('Pub. L. 91–508, § 21');
+  });
+});
+
+describe('a shortened name', () => {
+  const COPY_MEANT =
+    'If one of the names in the message is the act you mean, call again with its target. Otherwise give the full name of the act or its law.';
+  const COPY_MEANT_OR_READ =
+    'If one of the names in the message is the act you mean, call again with its target, or read its Code section with uscode_get_section. Otherwise give the full name of the act or its law.';
+  const LIST_REFORMS =
+    'To list them all, call uscode_search_sections with in: "names", query: "harbor reform act".';
+
+  it.each([
+    [
+      'Recovery Act § 3001',
+      '"Recovery Act". Names with these words: "Pub. L. 94–580, § 3001" (Resource Conservation and Recovery Act of 1976). No source credit has a § 3001 of this law.',
+    ],
+    [
+      'Recovery Act',
+      '"Recovery Act". Names with these words: "Pub. L. 94–580" (Resource Conservation and Recovery Act of 1976).',
+    ],
+    // The one whose section a source credit has stands first.
+    [
+      'section 801(a) of the RIGHTS ACT',
+      '"RIGHTS ACT". Names with these words: "Pub. L. 90–284, § 801" (Civil Rights Act of 1968); "Pub. L. 88–352, § 801" (Civil Rights Act of 1964). Only Pub. L. 90–284 has a § 801 in a source credit.',
+    ],
+    [
+      'See title VII of the Rights Act of 1964, § 703',
+      '"Rights Act of 1964". Names with these words: "Pub. L. 88–352, § 703" (Civil Rights Act of 1964).',
+    ],
+    // No name with the words has the year.
+    [
+      'Rights Act of 1999 § 5',
+      '"Rights Act of 1999". Names with these words: "Pub. L. 88–352, § 5" (Civil Rights Act of 1964); "Pub. L. 90–284, § 5" (Civil Rights Act of 1968). No source credit has a § 5 of any of these laws.',
+    ],
+    [
+      'Harbor Reform Act § 5(a)',
+      `"Harbor Reform Act". Names with these words: "Pub. L. 87–2, § 5" (Harbor Works Reform Act of 1961); "Pub. L. 87–4, § 5" (Harbor Works Reform Act of 1963). 6 laws have names with these words, 2 of them with a § 5 in a source credit. ${LIST_REFORMS}`,
+    ],
+  ])('is refused with the laws whose names hold its words: %s', async (target, message) => {
+    const { data, message: said } = await fail(findReferencesTool, { target });
+    expect(said).toBe(`OLRC gives no law the name ${message}`);
+    expect(data).toMatchObject({ reason: 'target_unparsed', recovery: { hint: COPY_MEANT } });
+    await expectTargetsToWork(said);
+  });
+
+  it.each([
+    [
+      'Tort Claims Act § 2680(a)',
+      '"Tort Claims Act". Names with these words: "28 U.S.C. § 2680(a)" (Federal Tort Claims Act: Exceptions); "Pub. L. 105–277, § 2680" (Indian Tribal Tort Claims and Risk Management Act of 1998). No source credit has a § 2680 of this law.',
+    ],
+    // No name with these words has a law.
+    [
+      'Procedure Act § 551',
+      '"Procedure Act". Names with these words: "5 U.S.C. § 551" (Administrative Procedure Act: Heading).',
+    ],
+    [
+      'Millennium Act § 512(c)',
+      '"Millennium Act". Names with these words: "17 U.S.C. § 512(c)" (Digital Millennium Copyright Act: Limitations on liability relating to material online); "Pub. L. 105–304, § 512" (Digital Millennium Copyright Act). No source credit has a § 512 of this law.',
+    ],
+    [
+      'Oversight Act § 130g(a)',
+      '"Oversight Act". Names with these words: "/us/usc/t10/s130g~1/a" (Defense Oversight Act: Oversight of sensitive activities); "/us/usc/t10/s130g~2/a" (Defense Oversight Act: Notification requirements for waivers); "Pub. L. 119–60, § 130g" (Defense Oversight Act). No source credit has a § 130g of this law.',
+    ],
+  ])('names first a section of the Code that the number can mean: %s', async (target, message) => {
+    const { data, message: said } = await fail(findReferencesTool, { target });
+    expect(said).toBe(`OLRC gives no law the name ${message}`);
+    expect(data).toMatchObject({
+      reason: 'target_unparsed',
+      recovery: { hint: COPY_MEANT_OR_READ },
+    });
+    await expectTargetsToWork(said);
+  });
+
+  it.each([
+    [
+      'Harbor Reform Act § 7',
+      `6 laws have names with these words, 6 of them with a § 7 in a source credit. ${LIST_REFORMS}`,
+    ],
+    [
+      'Harbor Reform Act § 9',
+      `6 laws have names with these words, and no source credit has a § 9 of any of them. ${LIST_REFORMS}`,
+    ],
+    ['Harbor Reform Act', `6 laws have names with these words. ${LIST_REFORMS}`],
+    [
+      'Harbor Act § 5',
+      '21 laws have names with these words. To list them all, call uscode_search_sections with in: "names", query: "harbor act".',
+    ],
+  ])('of many laws gets their count and the search for them: %s', async (target, message) => {
+    const { data, message: said } = await fail(findReferencesTool, { target });
+    const name = target.split(' §')[0];
+    expect(said).toBe(`OLRC gives no law the name "${name}". ${message}`);
+    expect(data).toMatchObject({
+      reason: 'target_unparsed',
+      recovery: { hint: expect.stringMatching(/^Give a section such as/) },
+    });
+    const [, given = ''] = /call uscode_search_sections with (.+)\.$/.exec(said) ?? [];
+    const input = JSON.parse(`{${given.replace(/(\w+)(?=: )/g, '"$1"')}}`);
+    const { hits, totalCount } = await search({ ...input, limit: 100 });
+    const count = Number(/(\d+) laws/.exec(said)?.[1]);
+    expect(totalCount).toBe(count);
+    expect(new Set(hits.map(({ law }) => law)).size).toBe(count);
+  });
+
+  it.each([
+    ['Tort Claims Act', '"Pub. L. 105–277"', ''],
+    ['Tort Claims Act § 1', '"Pub. L. 105–277, § 1"', ' No source credit has a § 1 of this law.'],
+  ])('gets the names without a law as well: %s', async (target, law, credit) => {
+    const { message } = await fail(findReferencesTool, { target });
+    expect(message).toBe(
+      `OLRC gives no law the name "Tort Claims Act". Names with these words: ${law} (Indian Tribal Tort Claims and Risk Management Act of 1998).${credit} Without a law: Federal Tort Claims Act (note 1 of 28 U.S.C. § 2671).`,
+    );
+    await expectTargetsToWork(message);
+  });
+
+  it.each([
+    ['PATRIOT Act § 215', '"PATRIOT Act". Names with these words: "Pub. L. 107–56, § 215"'],
+    ['Patriot Act § 215', '"Patriot Act". Names with these words: "Pub. L. 107–56, § 215"'],
+    ['PATRIOT Act', '"PATRIOT Act". Names with these words: "Pub. L. 107–56"'],
+  ])('can be the acronym that closes the name: %s', async (target, message) => {
+    const { message: said } = await fail(findReferencesTool, { target });
+    expect(said).toBe(`OLRC gives no law the name ${message} (USA PATRIOT Act).`);
+    await expectTargetsToWork(said);
+  });
+
+  it.each([
+    // The law is about the act that the acronym means, and even has the section.
+    'ERISA § 502',
+    'erisa § 502',
+    // An act that is called the same, and has no such section.
+    'IDEA § 614',
+    'PATRIOT Act § 614',
+    // The letters of a word that is no acronym.
+    'RICO Act § 1962',
+  ])('is no guess at an act for an acronym alone: %s', async (target) => {
+    const { data, message } = await fail(findReferencesTool, { target });
+    const name = target.split(' §')[0];
+    expect(message).toBe(
+      `"${target}" was not read as a section or a law. OLRC gives no law the name "${name}".`,
+    );
+    expect(data).toMatchObject({
+      recovery: { hint: expect.stringMatching(/^Give a section such as/) },
+    });
+  });
+
+  it('is refused the same way where a part of the Code is given', async () => {
+    const { message } = await fail(findReferencesTool, {
+      target: 'Recovery Act § 3001',
+      within: '29',
+    });
+    expect(message).toContain('"Pub. L. 94–580, § 3001"');
+  });
+
+  it.each([
+    ['Harbor Reform Act §§ 5, 7', ' A target is one section: ask for one at a time.'],
+    [
+      'sections 5 and 7 of the Harbor Reform Act',
+      ' A target is one section: ask for one at a time.',
+    ],
+    ['Harbor Reform Act § 5 note', ''],
+    ['Pub. L. 87-2 and the Harbor Reform Act, § 5', ''],
+    ['an Act § 3', ' OLRC gives no law the name "an Act".'],
+    ['Act of 1961 § 5', ' OLRC gives no law the name "Act of 1961".'],
+    ['OR § 5', ' OLRC gives no law the name "OR".'],
+    ['Harb Reform Act § 5', ' OLRC gives no law the name "Harb Reform Act".'],
+    ['New York Penal Law § 125.25', ' OLRC gives no law the name "New York Penal Law".'],
+    // No law has the name, and no section of the Code the number.
+    ['Procedure Act § 10', ' OLRC gives no law the name "Procedure Act".'],
+    ['Procedure Act', ''],
+  ])('is not looked for in %s', async (target, why) => {
+    const { message } = await fail(findReferencesTool, { target });
+    expect(message).toBe(`"${target}" was not read as a section or a law.${why}`);
+  });
 });
 
 describe('the other tools', () => {
@@ -753,16 +1077,32 @@ describe('the other tools', () => {
     expect((await find(words)).keys).toEqual(REHABILITATION.keys);
   });
 
-  it.each(['Administrative Procedure Act § 10', 'Unknown Act § 5', 'Rehabilitation Act'])(
-    'do not where it would be refused: %s',
-    async (words) => {
-      const { data } = await call(getSectionTool, { citations: [words] });
-      expect(data.results[0]?.guidance).toMatch(
-        /^Not read as a citation\. For a section of an act,/,
-      );
-      expect((await search({ query: words })).notice ?? '').not.toContain(
-        'names a section of an act',
-      );
-    },
-  );
+  it.each([
+    'Federal Tort Claims Act § 2680(a)',
+    'Administrative Procedure Act of 1946 § 551',
+    'Federal Tort Claims Act (FTCA) § 2680(a)',
+  ])('do so for a name that leads to a section of the Code alone: %s', async (words) => {
+    const { data } = await call(getSectionTool, { citations: [words] });
+    expect(data.results[0]?.guidance).toBe(
+      `That cites a section of an act. Call uscode_find_references with "${words}" to find where it is codified.`,
+    );
+    expect((await search({ query: words, in: 'names' })).notice).toContain(
+      `This names a section of an act. To find where it is codified, call uscode_find_references with "${words}".`,
+    );
+  });
+
+  it.each([
+    'Administrative Procedure Act § 10',
+    'Administrative Procedure Act of 1946 § 10',
+    'Unknown Act § 5',
+    'Rehabilitation Act',
+    // Refused with names that hold its words, which can be those of another act.
+    'Recovery Act § 3001',
+  ])('do not where it would be refused: %s', async (words) => {
+    const { data } = await call(getSectionTool, { citations: [words] });
+    expect(data.results[0]?.guidance).toMatch(/^Not read as a citation\. For a section of an act,/);
+    expect((await search({ query: words })).notice ?? '').not.toContain(
+      'names a section of an act',
+    );
+  });
 });

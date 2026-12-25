@@ -48,6 +48,16 @@ describe('words before a citation', () => {
     ],
     ['Pub. L. 88-352, 42 U.S.C. § 2000e', '42 § 2000e', 'Pub. L. 88–352'],
     ['Federal Reserve Act, 12 U.S.C. § 221', '12 § 221', 'Federal Reserve Act'],
+    [
+      'Administrative Procedure Act (APA), 5 U.S.C. § 706',
+      '5 § 706',
+      'Administrative Procedure Act (APA)',
+    ],
+    [
+      'Clean Air Act (the “Act”) § 111, 42 U.S.C. § 7411',
+      '42 § 7411',
+      'Clean Air Act (the Act) § 111',
+    ],
     ['R.S. § 1979, 42 U.S.C. § 1983', '42 § 1983', 'R.S. § 1979'],
     ['R.S. 2477 (43 U.S.C. § 932)', '43 § 932', 'R.S. 2477'],
     ['R.S. §§ 47, 48, 2 U.S.C. § 5307', '2 § 5307', 'R.S. §§ 47, 48'],
@@ -83,6 +93,8 @@ describe('words before a citation', () => {
     'and 42 U.S.C. § 1983',
     'former R.S. § 1979, 42 U.S.C. § 1983',
     'A.R.S. § 13-1105, 42 U.S.C. § 1983',
+    'Copyright Act (UK), 17 U.S.C. § 107',
+    'Clean Air Act (CWA), 42 U.S.C. § 7411',
     // The Code prints the rules too, so these cite two of its provisions.
     'under Fed. R. Evid. 702, 28 U.S.C. § 1331',
     'motion under FRCP 12(b)(6), 28 U.S.C. § 1331',
@@ -489,6 +501,26 @@ describe('what the answer says', () => {
     expect(said('Cf. Supp. R. Soc. Sec. 6')).toEqual([
       ['found', '/us/usc/t28a/courtRules/Civil/rule6~2', `"Cf." was set aside. ${CURRENT}`],
     ]);
+  });
+
+  it('gives a supplemental rule in front of a section as a provision of its own', () => {
+    for (const rule of ['Supp. R. G', 'Suppl. R. G', 'Fed. Supp. R. G', 'Supplemental Rule G']) {
+      expect(said(`${rule}, 28 U.S.C. § 1331`).map(([outcome, key]) => [outcome, key])).toEqual([
+        ['found', '/us/usc/t28a/courtRules/Civil/ruleG'],
+        ['not_found', ''],
+      ]);
+    }
+  });
+
+  it('sets aside a remark behind a rule, and no name in parentheses', () => {
+    expect(said('Fed. R. Civ. P. 12(b)(6), as amended')).toEqual([
+      [
+        'found',
+        '/us/usc/t28a/courtRules/Civil/rule12/b/6',
+        `"as amended" was set aside. ${CURRENT}`,
+      ],
+    ]);
+    expect(said('Fed. R. Civ. P. 12 (Clean Air Act), as amended')[0]?.[0]).toBe('unparsed');
   });
 
   it('repeats no long text with each provision of a list', () => {

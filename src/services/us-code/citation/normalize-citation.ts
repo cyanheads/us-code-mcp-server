@@ -6,6 +6,7 @@
 
 import { composeText } from '../compose-text.js';
 import { CODE_CITATION } from './citation-grammar.js';
+import { SUPPLEMENTAL_SET } from './rule-set-name.js';
 
 const DASHES = /[-\u{2010}-\u{2015}\u{2212}]/gu;
 const QUOTATION_MARKS = /["'`\u{2018}-\u{201f}]/gu;
@@ -35,8 +36,10 @@ export function isCutShort(text: string): boolean {
  * What the name of a site never holds, and words that say which provision is meant do: a number, a
  * label, a section sign, `subchapter XVIII`, `App. III`, `Social Security`.
  */
-const CAN_CITE =
-  /[\d(\u{a7}]|(?<![a-z])(?:app(?:endix|\.)|art(?:icle|\.)|ch(?:apter|\.)|div(?:ision|\.)|notes?(?![a-z])|pt\.|sub(?:ch|div|part|t)|(?:part|title) (?:[ivxl]{1,7}|[a-z])(?![a-z])|social security|soc\.|admiralty|supp(?:lemental|\.))/iu;
+const CAN_CITE = new RegExp(
+  String.raw`[\d(\u{a7}]|(?<![a-z])(?:app(?:endix|\.)|art(?:icle|\.)|ch(?:apter|\.)|div(?:ision|\.)|notes?(?![a-z])|pt\.|sub(?:ch|div|part|t)|(?:part|title) (?:[ivxl]{1,7}|[a-z])(?![a-z])|${SUPPLEMENTAL_SET})`,
+  'iu',
+);
 
 /**
  * Leaves off the name of the site that the title of a web page was copied from: `| U.S. Code | US

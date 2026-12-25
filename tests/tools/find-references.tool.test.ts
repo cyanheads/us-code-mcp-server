@@ -388,6 +388,19 @@ describe('a number without one live section', () => {
     expect(notice).toBe(`${ALWAYS} ${NO_SECTION}`);
   });
 
+  it('is looked for in a set of court rules by its name as by its key', async () => {
+    for (const [name, key] of [
+      ['Fed. R. Civ. P.', '/us/usc/t28a/courtRules/Civil'],
+      ['Federal Rules of Bankruptcy Procedure', '/us/usc/t11a/~1'],
+    ] as const) {
+      const inSet = await find('28 U.S.C. § 2072', { within: key });
+      expect(await find('28 U.S.C. § 2072', { within: name }), name).toEqual(inSet);
+    }
+    expect((await find('28 U.S.C. § 2072', { within: 'Supplemental Rules' })).notice).toContain(
+      'within names 2 units, all of them covered: ',
+    );
+  });
+
   it('that is gone has nothing listed when a filter leaves nothing', async () => {
     expect((await find('15 U.S.C. § 657a', { within: '42' })).notice).toBe(
       `${ALWAYS} ${NO_SECTION} 2 references without within. Omit it to see them.`,
@@ -1062,7 +1075,7 @@ describe('a within that names no one part of the Code', () => {
     expect(data).toMatchObject({
       reason: 'within_not_found',
       recovery: {
-        hint: 'Call uscode_browse_titles with no unit to list titles, then pass a key it returns as within.',
+        hint: 'Call uscode_browse_titles with no unit to list titles, then pass a key it returns as within. Court rules are in appendix titles: 28a civil, appellate, and evidence, 18a criminal, 11a bankruptcy.',
       },
     });
     expect(data.retryable).toBeUndefined();

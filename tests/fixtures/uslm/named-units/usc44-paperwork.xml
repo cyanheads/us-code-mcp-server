@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t44" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 44</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>44</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">yes</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2025-02-05T01:28:59</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id120fd116-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44"><num value="44">Title 44—</num><heading>PUBLIC PRINTING AND DOCUMENTS</heading>
+<chapter style="-uslm-lc:I81" id="id12124229-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/ch1"><num value="1">CHAPTER 1—</num><heading>JOINT COMMITTEE ON PRINTING</heading>
+<section style="-uslm-lc:I80" id="id1212422e-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s101"><num value="101">§ 101.</num><heading> Joint Committee on Printing: membership</heading><content>
+<p style="-uslm-lc:I11" class="indent0">The Joint Committee on Printing shall consist of the chairman and four members of the Committee on Rules and Administration of the Senate and the chairman and four members of the Committee on House Oversight of the House of Representatives.</p>
+</content><sourceCredit id="id1212422f-e3ef-11ef-8e9f-f6e47fd25777">(<ref href="/us/pl/90/620">Pub. L. 90–620</ref>, <date date="1968-10-22">Oct. 22, 1968</date>, <ref href="/us/stat/82/1238">82 Stat. 1238</ref>; <ref href="/us/pl/97/4">Pub. L. 97–4</ref>, <date date="1981-02-17">Feb. 17, 1981</date>, <ref href="/us/stat/95/6">95 Stat. 6</ref>; <ref href="/us/pl/104/186/tII/s223/1">Pub. L. 104–186, title II, § 223(1)</ref>, <date date="1996-08-20">Aug. 20, 1996</date>, <ref href="/us/stat/110/1751">110 Stat. 1751</ref>.)</sourceCredit>
+<notes type="uscNote" id="id12148c20-e3ef-11ef-8e9f-f6e47fd25777">
+<note style="-uslm-lc:I74" topic="shortTitle" id="id12148c3b-e3ef-11ef-8e9f-f6e47fd25777"><heading class="centered smallCaps">Short Title</heading><p style="-uslm-lc:I21" class="indent0">Chapter 35 of this title is popularly known as the “Paperwork Reduction Act”.</p>
+</note>
+</notes>
+</section>
+</chapter>
+<chapter style="-uslm-lc:I81" id="id1246bfd6-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/ch35"><num value="35">CHAPTER 35—</num><heading>COORDINATION OF FEDERAL INFORMATION POLICY</heading>
+<subchapter style="-uslm-lc:I81" id="id1246bfdc-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/ch35/schI"><num value="I">SUBCHAPTER I—</num><heading>FEDERAL INFORMATION POLICY</heading>
+<section style="-uslm-lc:I80" id="id1246bfe0-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3501"><num value="3501">§ 3501.</num><heading> Purposes</heading>
+<chapeau style="-uslm-lc:I11" class="indent0">The purposes of this subchapter are to—</chapeau>
+<sourceCredit id="id1246bfef-e3ef-11ef-8e9f-f6e47fd25777">(Added <ref href="/us/pl/104/13/s2">Pub. L. 104–13, § 2</ref>, <date date="1995-05-22">May 22, 1995</date>, <ref href="/us/stat/109/163">109 Stat. 163</ref>; amended <ref href="/us/pl/106/398/s1/dA">Pub. L. 106–398, § 1 [[div. A]</ref>, title X, § 1064(b)], <date date="2000-10-30">Oct. 30, 2000</date>, <ref href="/us/stat/114/1654">114 Stat. 1654</ref>, 1654A–275; <ref href="/us/pl/107/217/s3">Pub. L. 107–217, § 3</ref>(<i>l</i>)(3), <date date="2002-08-21">Aug. 21, 2002</date>, <ref href="/us/stat/116/1301">116 Stat. 1301</ref>.)</sourceCredit>
+<notes type="uscNote" id="id1246bff0-e3ef-11ef-8e9f-f6e47fd25777">
+<note style="-uslm-lc:I74" topic="shortTitle" id="id1246bff8-e3ef-11ef-8e9f-f6e47fd25777"><heading class="centered smallCaps">Short Title</heading><p style="-uslm-lc:I21" class="indent0">This chapter is popularly known as the “Paperwork Reduction Act”.</p>
+</note>
+</notes>
+</section>
+<section style="-uslm-lc:I80" id="id1250365c-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3507"><num value="3507">§ 3507.</num><heading> Public information collection activities; submission to Director; approval and delegation</heading><subsection style="-uslm-lc:I11" class="indent0" id="id1250365d-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3507/a"><num value="a">(a)</num><chapeau> An agency shall not conduct or sponsor the collection of information unless in advance of the adoption or revision of the collection of information—</chapeau><paragraph style="-uslm-lc:I12" class="indent1" id="id1250365e-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3507/a/1"><num value="1">(1)</num><chapeau> the agency has—</chapeau><subparagraph style="-uslm-lc:I13" class="indent2" id="id1250365f-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3507/a/1/A"><num value="A">(A)</num><content> conducted the review established under section 3506(c)(1);</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I13" class="indent2" id="id12503660-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3507/a/1/B"><num value="B">(B)</num><content> evaluated the public comments received under section 3506(c)(2);</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I13" class="indent2" id="id12503661-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3507/a/1/C"><num value="C">(C)</num><content> submitted to the Director the certification required under section 3506(c)(3), the proposed collection of information, copies of pertinent statutory authority, regulations, and other related materials as the Director may specify; and</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I13" class="indent2" id="id12503662-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3507/a/1/D"><num value="D">(D)</num><chapeau> published a notice in the Federal Register—</chapeau><clause style="-uslm-lc:I14" class="indent3" id="id12503663-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3507/a/1/D/i"><num value="i">(i)</num><content> stating that the agency has made such submission; and</content>
+</clause>
+<clause style="-uslm-lc:I14" class="indent3" id="id12503664-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3507/a/1/D/ii"><num value="ii">(ii)</num><chapeau> setting forth—</chapeau><subclause style="-uslm-lc:I16" class="indent4" id="id12503665-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3507/a/1/D/ii/I"><num value="I">(I)</num><content> a title for the collection of information;</content>
+</subclause>
+<subclause style="-uslm-lc:I16" class="indent4" id="id12503666-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3507/a/1/D/ii/II"><num value="II">(II)</num><content> a summary of the collection of information;</content>
+</subclause>
+<subclause style="-uslm-lc:I16" class="indent4" id="id12503667-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3507/a/1/D/ii/III"><num value="III">(III)</num><content> a brief description of the need for the information and the proposed use of the information;</content>
+</subclause>
+<subclause style="-uslm-lc:I16" class="indent4" id="id12503668-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3507/a/1/D/ii/IV"><num value="IV">(IV)</num><content> a description of the likely respondents and proposed frequency of response to the collection of information;</content>
+</subclause>
+<subclause style="-uslm-lc:I16" class="indent4" id="id12503669-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3507/a/1/D/ii/V"><num value="V">(V)</num><content> an estimate of the burden that shall result from the collection of information; and</content>
+</subclause>
+<subclause style="-uslm-lc:I16" class="indent4" id="id1250366a-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3507/a/1/D/ii/VI"><num value="VI">(VI)</num><content> notice that comments may be submitted to the agency and Director;</content>
+</subclause>
+</clause>
+</subparagraph>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id1250366b-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3507/a/2"><num value="2">(2)</num><content> the Director has approved the proposed collection of information or approval has been inferred, under the provisions of this section; and</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="id1250366c-e3ef-11ef-8e9f-f6e47fd25777" identifier="/us/usc/t44/s3507/a/3"><num value="3">(3)</num><content> the agency has obtained from the Director a control number to be displayed upon the collection of information.</content>
+</paragraph>
+</subsection>
+<sourceCredit id="id125036a7-e3ef-11ef-8e9f-f6e47fd25777">(Added <ref href="/us/pl/104/13/s2">Pub. L. 104–13, § 2</ref>, <date date="1995-05-22">May 22, 1995</date>, <ref href="/us/stat/109/176">109 Stat. 176</ref>; amended <ref href="/us/pl/104/106/dE/tLVI/s5605/d">Pub. L. 104–106, div. E, title LVI, § 5605(d)</ref>, <date date="1996-02-10">Feb. 10, 1996</date>, <ref href="/us/stat/110/700">110 Stat. 700</ref>; <ref href="/us/pl/106/398/s1/dA">Pub. L. 106–398, § 1 [[div. A]</ref>, title X, § 1064(b)], <date date="2000-10-30">Oct. 30, 2000</date>, <ref href="/us/stat/114/1654">114 Stat. 1654</ref>, 1654A–275.)</sourceCredit>
+</section>
+</subchapter>
+</chapter>
+</title>
+</main>
+</uscDoc>

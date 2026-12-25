@@ -14,6 +14,8 @@ import { sortKey } from './section-number.js';
 export interface ListGrammar {
   /** Citation of a number, or of the range from it to another, to say where reading stopped. */
   cite(number: string, to?: string): string;
+  /** Looks ahead at a parenthesis that is no label of a subdivision: the `(FRE)` of `702 (FRE)`. */
+  readonly endOfPath?: RegExp;
   /** Stands between two items, with a word such as `\u{a7}` that can open the second. */
   readonly joint: RegExp;
   /** Has the number in its first group. */
@@ -53,7 +55,7 @@ function canGoOn(
 /** Reads a list as far as it goes, and stops at the first thing that is not part of it. */
 export function readList(
   scanner: Scanner,
-  { cite, joint, number: numberPattern, takesEtSeq = false, takesRanges }: ListGrammar,
+  { cite, endOfPath, joint, number: numberPattern, takesEtSeq = false, takesRanges }: ListGrammar,
 ): CitedList {
   const items: ListItem[] = [];
   let last: string | undefined;
@@ -62,7 +64,7 @@ export function readList(
   for (;;) {
     const before = items.at(-1);
     const number = scanner.take(numberPattern)?.[1];
-    const labels = readPath(scanner);
+    const labels = readPath(scanner, endOfPath);
     let hasEtSeq = false;
     if (number === undefined) {
       if (labels.length === 0 || !canGoOn(before)) break;

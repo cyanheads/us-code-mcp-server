@@ -59,6 +59,76 @@ describe('within', () => {
     expect((await search({ query, within })).notice ?? '').not.toContain('within');
   });
 
+  const SETS = '/us/usc/t28a/courtRules';
+  it.each([
+    ['Fed. R. Civ. P.', `${SETS}/Civil`],
+    ['the Federal Rules of Civil Procedure', `${SETS}/Civil`],
+    ['Federal Rules of Evidence (FRE)', `${SETS}/Evid`],
+    [' fre ', `${SETS}/Evid`],
+    ['F. R. APP. P.', `${SETS}/App`],
+    ['Fed. R. Crim. P.', '/us/usc/t18a/courtRules/Crim'],
+    ['Bankruptcy Rules', '/us/usc/t11a/~1'],
+  ])('takes the name of a set of court rules, as it takes its key: %s', async (within, key) => {
+    const query = 'rule OR court OR rules';
+    const inSet = await search({ query, in: 'text', within: key });
+    expect(inSet.totalCount).toBeGreaterThan(0);
+    expect(await search({ query, in: 'text', within })).toEqual(inSet);
+  });
+
+  it('covers both sets of supplemental rules under a name that means both, and says so', async () => {
+    const query = 'rules OR action OR claims OR social';
+    const answers = await Promise.all(
+      [
+        'Supp. R.',
+        'Suppl. R.',
+        'Fed. R. Civ. P. Supp. R.',
+        'Supplemental Rules of Civil Procedure',
+      ].map((within) => search({ query, within })),
+    );
+    for (const answer of answers) expect(answer).toEqual(answers[0]);
+    expect(answers[0]?.notice).toContain(
+      'within names 2 units, all of them covered: /us/usc/t28a/courtRules/Civil/',
+    );
+    expect(answers[0]?.notice).toContain('(SUPPLEMENTAL RULES FOR ADMIRALTY OR MARITIME CLAIMS');
+    expect(answers[0]?.notice).toContain('(SUPPLEMENTAL RULES FOR SOCIAL SECURITY ACTIONS');
+    const one = await search({ query, within: 'Supplemental Admiralty Rules' });
+    expect(one.hits.map(placeOf)).toEqual(['/us/usc/t28a/courtRules/Civil/ruleA']);
+    expect(one.notice ?? '').not.toContain('within');
+  });
+
+  it.each([
+    'Social Security',
+    'Admiralty',
+    'Supp.',
+    'Civil',
+    'Evidence',
+    'Federal Rules',
+    'Local Rules',
+    'Supplemental Rules of Evidence',
+    'former Supplemental Rules',
+    'FRE and FRCP',
+    'Federal Rules of Evidence (FRCP)',
+    'Cal. R. Civ. P.',
+    'Civ. R.',
+  ])('refuses words that name no one set of court rules: %s', async (within) => {
+    const { data } = await fail(searchSectionsTool, { query: 'rule', within });
+    expect(data.reason).toBe('within_not_found');
+  });
+
+  it('keeps a rule, a title, and the habeas rules what they were', async () => {
+    const places = await placesOf({ query: 'rule OR testimony OR expert', within: 'FRE 702' });
+    expect(places).toEqual(['/us/usc/t28a/courtRules/Evid/rule702']);
+    const title = { query: 'title OR section OR act', limit: 500 };
+    expect(await search({ ...title, within: 'Bankruptcy Code' })).toEqual(
+      await search({ ...title, within: '11' }),
+    );
+    const { message } = await fail(searchSectionsTool, {
+      query: 'rule',
+      within: 'Rules Governing Section 2254 Cases',
+    });
+    expect(message).toContain('only in the notes of 28 U.S.C. § 2254');
+  });
+
   it('keeps a title and its appendix apart', async () => {
     expect(await placesOf({ query: 'court', within: '28' })).toEqual(['/us/usc/t28/s1932~2']);
     expect(await placesOf({ query: 'court', within: '28a' })).toEqual([
@@ -170,7 +240,7 @@ describe('within', () => {
       expect(refusal.data).toEqual({
         reason: 'within_not_found',
         recovery: {
-          hint: 'Call uscode_browse_titles with no unit to list titles, then pass a key it returns as within.',
+          hint: 'Call uscode_browse_titles with no unit to list titles, then pass a key it returns as within. Court rules are in appendix titles: 28a civil, appellate, and evidence, 18a criminal, 11a bankruptcy.',
         },
       });
     }

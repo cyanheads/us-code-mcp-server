@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t12" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 12</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>12</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">no</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-07-23T12:27:02</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id5cdf4501-86b3-11f1-aae1-ab9d2cf5dce1" identifier="/us/usc/t12"><num value="12">Title 12—</num><heading>BANKS AND BANKING</heading>
+<chapter style="-uslm-lc:I81" id="id5e9d48aa-86b3-11f1-aae1-ab9d2cf5dce1" identifier="/us/usc/t12/ch21"><num value="21">CHAPTER 21—</num><heading>FINANCIAL RECORDKEEPING</heading>
+<section style="-uslm-lc:I80" id="id5e9d48ac-86b3-11f1-aae1-ab9d2cf5dce1" identifier="/us/usc/t12/s1951"><num value="1951">§ 1951.</num><heading> Congressional findings and declaration of purpose</heading><subsection style="-uslm-lc:I11" class="indent0" id="id5e9d48ad-86b3-11f1-aae1-ab9d2cf5dce1" identifier="/us/usc/t12/s1951/a"><num value="a">(a)</num><content> The Congress finds that certain records maintained by businesses engaged in the functions described in <ref href="/us/usc/t12/s1953/b">section 1953(b) of this title</ref> have a high degree of usefulness in criminal, tax, and regulatory investigations and proceedings. The Congress further finds that the power to require reports of changes in the ownership, control, and managements of types of financial institutions referred to in <ref href="/us/usc/t12/s1952">section 1952 of this title</ref> may be necessary for the same purpose.</content>
+</subsection>
+<sourceCredit id="id5e9d48af-86b3-11f1-aae1-ab9d2cf5dce1">(<ref href="/us/pl/91/508/tI/s121">Pub. L. 91–508, title I, § 121</ref>, <date date="1970-10-26">Oct. 26, 1970</date>, <ref href="/us/stat/84/1116">84 Stat. 1116</ref>.)</sourceCredit>
+<notes type="uscNote" id="id5e9d48b0-86b3-11f1-aae1-ab9d2cf5dce1">
+<note style="-uslm-lc:I74" topic="shortTitle" id="id5e9d48b4-86b3-11f1-aae1-ab9d2cf5dce1"><heading class="centered smallCaps">Short Title</heading><p style="-uslm-lc:I21" class="indent0">Title I of <ref href="/us/pl/91/508/tII">Pub. L. 91–508, title II</ref> of <ref href="/us/pl/91/508">Pub. L. 91–508</ref>, titles I and II of <ref href="/us/pl/91/508">Pub. L. 91–508</ref>, and subchapter II of chapter 53 of Title 31, Money and Finance, have each been popularly known as the “Bank Secrecy Act”. Title I of <ref href="/us/pl/91/508">Pub. L. 91–508</ref>, <date date="1970-10-26">Oct. 26, 1970</date>, <ref href="/us/stat/84/1114">84 Stat. 1114</ref>, as amended, enacted this chapter, former <ref href="/us/usc/t12/s1730d">section 1730d of this title</ref>, and <ref href="/us/usc/t12/s1829b">section 1829b of this title</ref>. Title II of <ref href="/us/pl/91/508">Pub. L. 91–508</ref>, <date date="1970-10-26">Oct. 26, 1970</date>, <ref href="/us/stat/84/1118">84 Stat. 1118</ref>, as amended, also known as the Currency and Foreign Transactions Reporting Act, enacted chapter 21 (§ 1051 et seq.) of former Title 31, Money and Finance, which was repealed and reenacted as subchapter II of chapter 53 of Title 31, Money and Finance, by <ref href="/us/pl/97/258/s4/b">Pub. L. 97–258, § 4(b)</ref>, <date date="1982-09-13">Sept. 13, 1982</date>, <ref href="/us/stat/96/1067">96 Stat. 1067</ref>, the first section of which enacted Title 31. For complete classification of <ref href="/us/pl/91/508">Pub. L. 91–508</ref> to the Code, see Tables.</p>
+</note>
+</notes>
+</section>
+</chapter>
+</title>
+</main>
+</uscDoc>

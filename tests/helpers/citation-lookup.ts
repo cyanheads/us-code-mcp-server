@@ -183,10 +183,7 @@ export function buildIndex(
     lookup: {
       children: (id) => byParent.get(id) ?? [],
       names: {
-        find: (readings) => {
-          const law = readings.map(({ name }) => names[name]).find((each) => each !== undefined);
-          return law === undefined ? undefined : { rows: [law ? { law } : {}], namesakes: [] };
-        },
+        leadsOn: (readings) => readings.some(({ name }) => names[name]),
       },
       noteContent: (id) => notes[id - 1],
       notes: (id) => notesByUnit.get(id) ?? [],

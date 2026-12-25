@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t41" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 41</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>41</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">yes</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-12-17T11:12:55</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="idb8a34ff5-fa34-11f1-92b0-d8e2a829747b" identifier="/us/usc/t41"><num value="41">Title 41—</num><heading>PUBLIC CONTRACTS</heading>
+<subtitle style="-uslm-lc:I52" id="idb8ed5178-fa34-11f1-92b0-d8e2a829747b" identifier="/us/usc/t41/stIV"><num value="IV">Subtitle IV—</num><heading>Miscellaneous</heading>
+<chapter style="-uslm-lc:I81" id="idb8ed51dc-fa34-11f1-92b0-d8e2a829747b" identifier="/us/usc/t41/stIV/ch83"><num value="83">CHAPTER 83—</num><heading>BUY AMERICAN</heading>
+<section style="-uslm-lc:I80" id="idb8ed51de-fa34-11f1-92b0-d8e2a829747b" identifier="/us/usc/t41/s8301"><num value="8301">§ 8301.</num><heading> Definitions</heading>
+<chapeau style="-uslm-lc:I11" class="indent0">In this chapter:</chapeau>
+<sourceCredit id="idb8ed51e2-fa34-11f1-92b0-d8e2a829747b">(<ref href="/us/pl/111/350/s3">Pub. L. 111–350, § 3</ref>, <date date="2011-01-04">Jan. 4, 2011</date>, <ref href="/us/stat/124/3830">124 Stat. 3830</ref>; <ref href="/us/pl/117/58/dG/tIX/s70922/d">Pub. L. 117–58, div. G, title IX, § 70922(d)</ref>, <date date="2021-11-15">Nov. 15, 2021</date>, <ref href="/us/stat/135/1304">135 Stat. 1304</ref>.)</sourceCredit>
+<notes type="uscNote" id="idb8ed51e3-fa34-11f1-92b0-d8e2a829747b">
+<note style="-uslm-lc:I71" topic="miscellaneous" id="idb8ed51ea-fa34-11f1-92b0-d8e2a829747b"><heading class="centered"><b>“Subtitle A—Build America, Buy America</b></heading><p style="-uslm-lc:I580467" class="indent2 firstIndent-2 bold">“SEC. 70901. SHORT TITLE.</p>
+<p style="-uslm-lc:I21" class="indent0">“This subtitle may be cited as the ‘Build America, Buy America Act’.</p>
+</note>
+</notes>
+</section>
+<section style="-uslm-lc:I80" id="idb8f20cec-fa34-11f1-92b0-d8e2a829747b" identifier="/us/usc/t41/s8302"><num value="8302">§ 8302.</num><heading> American materials required for public use</heading><subsection style="-uslm-lc:I11" class="indent0" id="idb8f20ced-fa34-11f1-92b0-d8e2a829747b" identifier="/us/usc/t41/s8302/a"><num value="a">(a)</num><heading> <inline class="small-caps">In General.—</inline></heading><paragraph style="-uslm-lc:I12" class="indent1" id="idb8f20cee-fa34-11f1-92b0-d8e2a829747b" identifier="/us/usc/t41/s8302/a/1"><num value="1">(1)</num><heading> <inline class="small-caps">Allowable materials</inline>.—</heading><content>Only unmanufactured articles, materials, and supplies that have been mined or produced in the United States, and only manufactured articles, materials, and supplies that have been manufactured in the United States substantially all from articles, materials, or supplies mined, produced, or manufactured in the United States, shall be acquired for public use unless the head of the Federal agency concerned determines their acquisition to be inconsistent with the public interest, their cost to be unreasonable, or that the articles, materials, or supplies of the class or kind to be used, or the articles, materials, or supplies from which they are manufactured, are not mined, produced, or manufactured in the United States in sufficient and reasonably available commercial quantities and of a satisfactory quality.</content>
+</paragraph>
+<paragraph style="-uslm-lc:I12" class="indent1" id="idb8f20cef-fa34-11f1-92b0-d8e2a829747b" identifier="/us/usc/t41/s8302/a/2"><num value="2">(2)</num><heading> <inline class="small-caps">Exceptions</inline>.—</heading><chapeau>This section does not apply—</chapeau><subparagraph style="-uslm-lc:I13" class="indent2" id="idb8f20cf0-fa34-11f1-92b0-d8e2a829747b" identifier="/us/usc/t41/s8302/a/2/A"><num value="A">(A)</num><content> to articles, materials, or supplies for use outside the United States;</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I13" class="indent2" id="idb8f20cf1-fa34-11f1-92b0-d8e2a829747b" identifier="/us/usc/t41/s8302/a/2/B"><num value="B">(B)</num><content> to any articles, materials, or supplies procured pursuant to a reciprocal defense procurement memorandum of understanding (as described in <ref href="/us/usc/t41/s8304">section 8304 of this title</ref>), or a trade agreement or least developed country designation described in subpart 25.400 of the Federal Acquisition Regulation; and</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I13" class="indent2" id="idb8f20cf2-fa34-11f1-92b0-d8e2a829747b" identifier="/us/usc/t41/s8302/a/2/C"><num value="C">(C)</num><content> to manufactured articles, materials, or supplies procured under any contract with an award value that is not more than the micro-purchase threshold under <ref href="/us/usc/t41/s1902">section 1902 of this title</ref>.</content>
+</subparagraph>
+</paragraph>
+</subsection>
+<sourceCredit id="idb8f20cf9-fa34-11f1-92b0-d8e2a829747b">(<ref href="/us/pl/111/350/s3">Pub. L. 111–350, § 3</ref>, <date date="2011-01-04">Jan. 4, 2011</date>, <ref href="/us/stat/124/3831">124 Stat. 3831</ref>; <ref href="/us/pl/117/58/dG/tIX/s70922/a">Pub. L. 117–58, div. G, title IX, § 70922(a)</ref>, (c), (e)(1), <date date="2021-11-15">Nov. 15, 2021</date>, <ref href="/us/stat/135/1303">135 Stat. 1303</ref>, 1304.)</sourceCredit>
+</section>
+</chapter>
+</subtitle>
+</title>
+</main>
+</uscDoc>

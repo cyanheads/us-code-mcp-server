@@ -46,11 +46,17 @@ export function toRoman(number: number): string | undefined {
   return ROMAN[number];
 }
 
-/** Reads `(a)(1)(B)`. */
-export function readPath(scanner: Scanner): string[] {
+/**
+ * Reads `(a)(1)(B)`.
+ *
+ * @param end matches, without taking it, a parenthesis that looks like a label and is none.
+ */
+export function readPath(scanner: Scanner, end?: RegExp): string[] {
   const path: string[] = [];
-  for (let label = scanner.take(LABEL); label; label = scanner.take(LABEL)) {
-    path.push(label[1] ?? '');
+  while (!(end && scanner.take(end))) {
+    const label = scanner.take(LABEL)?.[1];
+    if (label === undefined) break;
+    path.push(label);
   }
   return path;
 }

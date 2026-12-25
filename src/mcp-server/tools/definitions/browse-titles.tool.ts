@@ -6,7 +6,6 @@
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { escapeMarkdownInline } from '@cyanheads/mcp-ts-core/utils';
-import type { ResolvedUnit } from '../../../services/us-code/citation/resolved-citation.js';
 import { getIndexManager } from '../../../services/us-code/index-manager.js';
 import type { UnitSummary } from '../../../services/us-code/types.js';
 import type { UsCodeIndex } from '../../../services/us-code/us-code-index.js';
@@ -20,7 +19,7 @@ import {
   offsetField,
 } from '../shared/limits.js';
 import { formatRelease, ReleaseSchema, releaseOf, staleNotices } from '../shared/release.js';
-import { findUnits, given } from '../shared/scope.js';
+import { findUnits, given, type NamedUnit } from '../shared/scope.js';
 import {
   AncestorSchema,
   formatAncestor,
@@ -65,11 +64,11 @@ function toBrowsed(unit: UnitSummary): Browsed {
 /** What `unit` leads to: the unit to list, and what to say about the choice. */
 interface Choice {
   readonly notices: readonly string[];
-  readonly unit: ResolvedUnit;
+  readonly unit: NamedUnit;
 }
 
-/** Of units that share a number, the first that is current. */
-function choose(input: string, units: readonly ResolvedUnit[]): Choice | undefined {
+/** Of units that share a number or a name, the first that is current. */
+function choose(input: string, units: readonly NamedUnit[]): Choice | undefined {
   const unit = units.find((candidate) => candidate.unit.status === 'current') ?? units[0];
   if (!unit) return;
   const others = units
@@ -88,7 +87,7 @@ function choose(input: string, units: readonly ResolvedUnit[]): Choice | undefin
 }
 
 /** What to do with a unit that holds no others. */
-function leafNotice(index: UsCodeIndex, { subdivision, unit }: ResolvedUnit): string {
+function leafNotice(index: UsCodeIndex, { subdivision, unit }: NamedUnit): string {
   const key = subdivision?.key ?? unit.key;
   if (PROVISION_KINDS.has(unit.kind) || index.text(unit.id) !== '') {
     return `This is a single provision. Call uscode_get_section with ${key} to read it.`;
@@ -114,7 +113,7 @@ function formatBrowsed(unit: Browsed): readonly [name: string, facts: string] {
 export const browseTitlesTool = tool('uscode_browse_titles', {
   title: 'uscode_browse_titles',
   description:
-    'List the titles and appendices of the United States Code, or the next level down inside one: subtitles, chapters, subchapters, parts, and sections, with headings and status. With no unit, returns every title with its positive-law status and section count, plus the state of the index. unit takes "Title 42", "42 U.S.C. ch. 21", or a key from an earlier answer.',
+    'List the titles and appendices of the United States Code, or the next level down inside one: subtitles, chapters, subchapters, parts, and sections, with headings and status. With no unit, returns every title with its positive-law status and section count, plus the state of the index. unit takes "Title 42", "42 U.S.C. ch. 21", "Fed. R. Evid.", or a key from an earlier answer.',
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
 
   input: z.object({
@@ -122,7 +121,7 @@ export const browseTitlesTool = tool('uscode_browse_titles', {
       .string()
       .optional()
       .describe(
-        'Unit to look into: a title ("Title 42", "42", "18a" for the title 18 appendix), a chapter or a unit below it ("42 U.S.C. ch. 21", "42 U.S.C. ch. 21, subch. VI"), or a key. A chapter needs its title. Court rules are in appendix titles: 28a civil, appellate, and evidence, 18a criminal, 11a bankruptcy. Omit to list the titles.',
+        'Unit to look into: a title ("Title 42", "42", "18a" for the title 18 appendix), a chapter or a unit below it ("42 U.S.C. ch. 21", "42 U.S.C. ch. 21, subch. VI"), a set of court rules ("Fed. R. Evid."), or a key. A chapter needs its title. Court rules are in appendix titles: 28a civil, appellate, and evidence, 18a criminal, 11a bankruptcy. Omit to list the titles.',
       ),
     limit: limitField(DEFAULT_ROWS, MAX_ROWS),
     offset: offsetField(),
@@ -180,7 +179,7 @@ export const browseTitlesTool = tool('uscode_browse_titles', {
       code: JsonRpcErrorCode.NotFound,
       when: 'unit names nothing in the Code',
       recovery:
-        'Name the title with a chapter ("42 U.S.C. ch. 21"), or call uscode_browse_titles with no unit to list titles and their keys.',
+        'Name the title with a chapter ("42 U.S.C. ch. 21"), or call uscode_browse_titles with no unit to list titles and their keys. Court rules are in appendix titles: 28a civil, appellate, and evidence, 18a criminal, 11a bankruptcy.',
     },
     {
       reason: 'limit_too_large',

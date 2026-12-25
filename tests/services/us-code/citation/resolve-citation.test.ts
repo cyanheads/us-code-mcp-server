@@ -786,6 +786,11 @@ describe('court rules', () => {
     ['Fed. R. Bankr. P. 1001', '/us/usc/rule1001'],
     ['Fed. R. Bankr. P. 7012(b)', '/us/usc/ptVII/rule7012/b'],
     ['/us/usc/t28a/courtRules/App/1A', '/us/usc/t28a/courtRules/App/1A'],
+    ['Suppl. R. E(4)(f)', '/us/usc/t28a/courtRules/Civil/ruleE/4/f'],
+    ['the Federal Supplemental Rules, Rule 6', '/us/usc/t28a/courtRules/Civil/rule6~2'],
+    ['F.R.Civ.P. 12(b)(6)', '/us/usc/t28a/courtRules/Civil/rule12/b/6'],
+    ['Bankr. R. 1001', '/us/usc/rule1001'],
+    ['Rule 702 (Fed. R. Evid.)', '/us/usc/t28a/courtRules/Evid/rule702'],
   ])('are found from %j', (input, key) => {
     expect(answers(input)).toEqual([`found ${key}`]);
   });
@@ -809,6 +814,17 @@ describe('court rules', () => {
     expect(answers('Fed. R. Civ. P. 999')).toEqual(['not_found']);
     expect(answers('Fed. R. Crim. P. 702')).toEqual(['not_found']);
     expect(answers('Supplemental Rule 12')).toEqual(['not_found']);
+  });
+
+  it('are not found in one supplemental set when only the other has them', () => {
+    for (const input of ['Admiralty Rule 5', 'Supp. R. 5 (Admiralty)', 'Supp. R. Soc. Sec. C']) {
+      expect(only(input), input).toMatchObject({
+        outcome: 'not_found',
+        units: [],
+        guidance:
+          'Nothing in the Code has this address. Call uscode_browse_titles with unit /us/usc/t28a to see what it holds.',
+      });
+    }
   });
 });
 

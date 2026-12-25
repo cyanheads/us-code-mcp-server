@@ -9,6 +9,7 @@ import { citeCommitteeNote, splitCommitteeNote } from './committee-note.js';
 import { isNumbered } from './label-run.js';
 import { openingOfLast, trimClosing } from './normalize-citation.js';
 import type { CommitteeNote, SetAside } from './parsed-citation.js';
+import { RULE_SET_OPENING } from './rule-set-name.js';
 
 export const NOTHING_SET_ASIDE: SetAside = { etSeq: false, note: false };
 
@@ -49,6 +50,12 @@ const LABEL = /^[0-9A-Za-z]{1,7}(?:\u{2013}[0-9A-Za-z]{1,3})?$/u;
 const ACRONYM = /^[A-Z][A-Za-z]{2,6}$/;
 /** The Revised Statutes, whose short name has no word in it. `A.R.S.` is another code. */
 const REVISED_STATUTES = /(?<![0-9A-Za-z.])(?:r\. ?s\.|rs(?= ))(?![0-9A-Za-z])/i;
+/**
+ * `(CAA)`, `(the Act)`: a short form behind the name of an act, or before its year. In `No Electronic
+ * Theft (NET) Act` it is a part of the name.
+ */
+const SHORT_FORM = / \((?:the )?(Act|[A-Z]{3,10})\)(?![^,]*(?<![A-Za-z])Act(?![A-Za-z]))/;
+const INITIALS = /(?<![\p{L}\p{N}])\p{L}/gu;
 /** A section number with its mark and its labels, a list of them included, or any other number. */
 const ADDRESS =
   /(?:(?:\u{a7} ?\u{a7}?|sec(?:tions?|s?\.)?) ?)?\d{1,5}[A-Za-z]{0,3}(?:\u{2013}\d{1,5}[A-Za-z]{0,3})?(?:(?: |\u{2013}|,? (?:(?:and|or|to|through) )?)?\([0-9A-Za-z]{1,7}\))*/giu;
@@ -64,6 +71,29 @@ function namesAnother(words: string): boolean {
   return GOES_ON.test(words) || LEADS_ELSEWHERE.test(words) || TAX_CODE_OF_1939.test(words);
 }
 
+/** Whether letters are initials of words, in their order: `ADA`, `Americans with Disabilities Act`. */
+function areInitials(letters: string, words: string): boolean {
+  let found = 0;
+  for (const [initial] of words.matchAll(INITIALS)) {
+    if (initial.toUpperCase() === letters.charAt(found)) found++;
+  }
+  return found === letters.length;
+}
+
+/**
+ * Leaves out the short form that a brief gives an act behind its name: `Clean Air Act (CAA)`. Other
+ * words in parentheses stay, since they can say whose act it is: `Copyright Act (UK)`.
+ */
+export function withoutShortForm(words: string): string {
+  const match = SHORT_FORM.exec(words);
+  if (!match) return words;
+  const { 0: given, 1: form = '', index } = match;
+  const name = words.slice(0, index);
+  const isItsOwn =
+    form === 'Act' ? /(?<![A-Za-z])Act(?![A-Za-z])/.test(name) : areInitials(form, name);
+  return isItsOwn ? name + words.slice(index + given.length) : words;
+}
+
 /**
  * Whether the words in a parenthesis name something and cannot be read as a part of the citation.
  * `(ERISA \u{a7} 502(a)(1)(B))` and `(R.S. \u{a7} 1979)` do. `(c)(3)`, `(c and d)`, and `(section 502)` do not.
@@ -72,7 +102,7 @@ function isName(words: string): boolean {
   if (OTHER_SOURCE.test(words) || REGULATION.test(words)) return false;
   if (CHANGES_WHAT_IS_CITED.test(words)) return false;
   if (LABEL.test(words)) return ACRONYM.test(words) && !isNumbered(words);
-  const rest = words.replace(ADDRESS, ' ');
+  const rest = withoutShortForm(words).replace(ADDRESS, ' ');
   if (/[()]/.test(rest) || LONE_LETTER.test(rest)) return false;
   if (REVISED_STATUTES.test(rest)) return true;
   return (rest.match(/[A-Za-z]{3,}/g) ?? []).some(
@@ -80,9 +110,15 @@ function isName(words: string): boolean {
   );
 }
 
-/** `under Fed. R. Evid. 702`: the Code prints the court rules, so this is a second provision. */
-const COURT_RULE =
-  /(?<![a-z])(?:fed(?:eral|\.)? ?r(?:ules?|\.)|f\.? ?r\.? ?(?:(?:c|cr|crim|a|b)\.? ?p|e)(?![a-z]))/i;
+/**
+ * `under Fed. R. Evid. 702`, `Supp. R. G`: the Code prints the court rules, so this is a second
+ * provision.
+ */
+const COURT_RULE = new RegExp(
+  String.raw`(?<![a-z])(?:fed(?:eral|\.)? ?r(?:ules?|\.)|${RULE_SET_OPENING})`,
+  'iu',
+);
+
 /** Whether words beside a citation only name its law, so that they can be left out. */
 export function namesLaw(words: string): boolean {
   return (

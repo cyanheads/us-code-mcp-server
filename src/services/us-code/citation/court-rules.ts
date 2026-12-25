@@ -17,9 +17,9 @@ const SET_BY_SEGMENT = new Map<string, RuleSet>([
 ]);
 
 /**
- * Rule set of a `courtRule`. The two sets of supplemental rules share the civil rules' identifiers
- * (`…/Civil/rule5` names two rules), so only the heading of the enclosing level tells them apart.
- * Bankruptcy identifiers name no set at all.
+ * Rule set of a `courtRule`, or of the unit that holds a whole set. The two sets of supplemental
+ * rules share the civil rules' identifiers (`…/Civil/rule5` names two rules), so only the heading of
+ * the enclosing level tells them apart. Bankruptcy identifiers name no set at all.
  */
 export function ruleSetOf(
   unit: Pick<UnitAddress, 'ancestors' | 'identifier' | 'title'>,
@@ -30,7 +30,7 @@ export function ruleSetOf(
     if (/social security/i.test(heading)) return 'SocialSecurity';
     if (/admiralty/i.test(heading)) return 'Admiralty';
   }
-  const segment = /\/courtRules\/(\w+)\//.exec(unit.identifier ?? '')?.[1];
+  const segment = /\/courtRules\/(\w+)(?:\/|$)/.exec(unit.identifier ?? '')?.[1];
   return segment === undefined ? undefined : SET_BY_SEGMENT.get(segment);
 }
 

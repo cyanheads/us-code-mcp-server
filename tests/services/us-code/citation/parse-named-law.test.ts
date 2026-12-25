@@ -89,6 +89,57 @@ describe('the name of a law', () => {
     expect(read(input)).toEqual([...readings, section]);
   });
 
+  it.each<[input: string, readings: string[], section: string]>([
+    ['Clean Air Act (CAA) § 111', ['Clean Air Act (CAA)', 'Clean Air Act'], '111'],
+    ['section 111 of the Clean Air Act (“CAA”)', ['Clean Air Act (CAA)', 'Clean Air Act'], '111'],
+    ['Clean Air Act (the “Act”), § 111', ['Clean Air Act (the Act)', 'Clean Air Act'], '111'],
+    ['Clean Air Act (CAA)', ['Clean Air Act (CAA)', 'Clean Air Act'], '-'],
+    [
+      'Agricultural Adjustment Act (AAA) § 8',
+      ['Agricultural Adjustment Act (AAA)', 'Agricultural Adjustment Act'],
+      '8',
+    ],
+    [
+      'Employee Retirement Income Security Act of 1974 (ERISA) § 502(a)(1)(B)',
+      [
+        'Employee Retirement Income Security Act of 1974 (ERISA) | (a)(1)(B)',
+        'Employee Retirement Income Security Act of 1974 | (a)(1)(B)',
+      ],
+      '502',
+    ],
+    [
+      'Americans with Disabilities Act (ADA) of 1990 § 302',
+      ['Americans with Disabilities Act (ADA) of 1990', 'Americans with Disabilities Act of 1990'],
+      '302',
+    ],
+    [
+      'Civil Rights Act of 1964 (CRA), title VII, § 703',
+      [
+        'Civil Rights Act of 1964 (CRA), title VII',
+        'Civil Rights Act of 1964 (CRA) | title VII',
+        'Civil Rights Act of 1964, title VII',
+        'Civil Rights Act of 1964 | title VII',
+      ],
+      '703',
+    ],
+  ])('is also read without a short form behind it: %s', (input, readings, section) => {
+    expect(read(input)).toEqual([...readings, section]);
+  });
+
+  it.each([
+    // Of a country, a state, and a set of labels, and of another act.
+    'Copyright Act (UK)',
+    'Copyright Act (USA)',
+    'Clean Air Act (Cal.)',
+    'Clean Air Act (III)',
+    'Clean Air Act (CWA)',
+    // Here the letters are a part of the name.
+    'No Electronic Theft (NET) Act',
+    'Support for East European Democracy (SEED) Act of 1989',
+  ])('keeps a parenthesis that is no short form of it: %s', (name) => {
+    expect(read(`${name} § 2`)).toEqual([name, '2']);
+  });
+
   it.each([
     'Clean Air Act §§ 111, 112',
     'Clean Air Act § 111 et seq',

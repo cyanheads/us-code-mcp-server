@@ -227,6 +227,8 @@ function namesSection(reading: CitationReading): boolean {
   return reading.kind === 'sections' || reading.kind === 'articles' || reading.kind === 'key';
 }
 
+const isRule = ({ kind }: CitationReading) => kind === 'rule' || kind === 'rules';
+
 /**
  * Reads a citation of a section behind the name of its law. Undefined when there is none, or more
  * than its own words follow it.
@@ -252,11 +254,8 @@ function readNotedRule(input: string): ParsedCitation | undefined {
   const { body, setAside } = splitSetAside(input, 'committeeNote');
   if (!setAside.committeeNote) return;
   const reading = read(body);
-  const isRule =
-    reading.kind === 'rule' ||
-    reading.kind === 'rules' ||
-    (reading.kind === 'unparsed' && reading.reason === 'no_rule_set');
-  return isRule ? { ...reading, input, setAside } : undefined;
+  const isUnnamed = reading.kind === 'unparsed' && reading.reason === 'no_rule_set';
+  return isUnnamed || isRule(reading) ? { ...reading, input, setAside } : undefined;
 }
 
 /** Reads one normalized citation or list, without stripping a leading signal. */
@@ -264,9 +263,14 @@ function readWholeBody(input: string): ParsedCitation {
   const noted = readNotedRule(input);
   if (noted) return noted;
   const named = splitSetAside(input, 'names');
-  if (named.setAside.words) {
+  const { words } = named.setAside;
+  if (words) {
     const reading = read(named.body);
-    if (namesSection(reading)) return { ...reading, input, setAside: named.setAside };
+    // `as amended` says nothing of the rule that is meant, and a name in parentheses can.
+    const isRemarked = isRule(reading) && !words.some((each) => each.startsWith('('));
+    if (isRemarked || namesSection(reading)) {
+      return { ...reading, input, setAside: named.setAside };
+    }
   }
   const { body, setAside } = splitSetAside(input);
   const reading = read(body);

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="usctitle.css"?>
+<uscDoc xsi:schemaLocation="http://xml.house.gov/schemas/uslm/1.0 USLM-1.0.15.xsd" xml:lang="en" identifier="/us/usc/t5" xmlns="http://xml.house.gov/schemas/uslm/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
+<meta>
+  <dc:title>Title 5</dc:title>
+  <dc:type>USCTitle</dc:type>
+  <docNumber>5</docNumber>
+  <docPublicationName>Online@119-162not155</docPublicationName>
+  <property role="is-positive-law">yes</property>
+  <dc:publisher>OLRC</dc:publisher>
+  <dcterms:created>2026-09-09T11:00:03</dcterms:created>
+  <dc:creator>USCConverter 1.7.2</dc:creator>
+</meta>
+<main>
+<title id="id26da7eca-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5"><num value="5">Title 5—</num><heading>GOVERNMENT ORGANIZATION AND EMPLOYEES</heading>
+<part style="-uslm-lc:I52" id="id26e1aad5-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/ptI"><num value="I">PART I—</num><heading>THE AGENCIES GENERALLY</heading>
+<chapter style="-uslm-lc:I81" id="id2707d0d1-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/ptI/ch5"><num value="5">CHAPTER 5—</num><heading>ADMINISTRATIVE PROCEDURE</heading>
+<subchapter style="-uslm-lc:I81" id="id270a4134-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/ptI/ch5/schII"><num value="II">SUBCHAPTER II—</num><heading>ADMINISTRATIVE PROCEDURE</heading>
+<notes type="uscNote" id="id270a4135-ac5f-11f1-a76e-9d053fb5b48a">
+<note style="-uslm-lc:I74" topic="shortTitle" id="id270a4137-ac5f-11f1-a76e-9d053fb5b48a"><heading class="centered smallCaps">Short Title</heading><p style="-uslm-lc:I21" class="indent0">The provisions of this subchapter and chapter 7 of this title were originally enacted by <ref href="/us/act/1946-06-11/ch324">act June 11, 1946, ch. 324</ref>, <ref href="/us/stat/60/237">60 Stat. 237</ref>, popularly known as the “Administrative Procedure Act”. That Act was repealed as part of the general revision of this title by <ref href="/us/pl/89/554">Pub. L. 89–554</ref> and its provisions incorporated into this subchapter and chapter 7 hereof.</p>
+</note>
+</notes>
+<section style="-uslm-lc:I80" id="id271ae339-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/s559"><num value="559">§ 559.</num><heading> Effect on other laws; effect of subsequent statute</heading><content>
+<p style="-uslm-lc:I11" class="indent0">This subchapter, chapter 7, and sections 1305, 3105, 3344, 4301(2)(E), 5372, and 7521 of this title, and the provisions of <ref href="/us/usc/t5/s5335/a/B">section 5335(a)(B) of this title</ref> that relate to administrative law judges, do not limit or repeal additional requirements imposed by statute or otherwise recognized by law. Except as otherwise required by law, requirements or privileges relating to evidence or procedure apply equally to agencies and persons. Each agency is granted the authority necessary to comply with the requirements of this subchapter through the issuance of rules or otherwise. Subsequent statute may not be held to supersede or modify this subchapter, chapter 7, sections 1305, 3105, 3344, 4301(2)(E), 5372, or 7521 of this title, or the provisions of <ref href="/us/usc/t5/s5335/a/B">section 5335(a)(B) of this title</ref> that relate to administrative law judges, except to the extent that it does so expressly.</p>
+</content><sourceCredit id="id271ae33a-ac5f-11f1-a76e-9d053fb5b48a">(<ref href="/us/pl/89/554">Pub. L. 89–554</ref>, <date date="1966-09-06">Sept. 6, 1966</date>, <ref href="/us/stat/80/388">80 Stat. 388</ref>; <ref href="/us/pl/90/623/s1/1">Pub. L. 90–623, § 1(1)</ref>, <date date="1968-10-22">Oct. 22, 1968</date>, <ref href="/us/stat/82/1312">82 Stat. 1312</ref>; <ref href="/us/pl/95/251/s2/a/1">Pub. L. 95–251, § 2(a)(1)</ref>, <date date="1978-03-27">Mar. 27, 1978</date>, <ref href="/us/stat/92/183">92 Stat. 183</ref>; <ref href="/us/pl/95/454/tVIII/s801/a/3/B/iii">Pub. L. 95–454, title VIII, § 801(a)(3)(B)(iii)</ref>, <date date="1978-10-13">Oct. 13, 1978</date>, <ref href="/us/stat/92/1221">92 Stat. 1221</ref>.)</sourceCredit>
+</section>
+</subchapter>
+</chapter>
+<chapter style="-uslm-lc:I81" id="id273792c7-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/ptI/ch7"><num value="7">CHAPTER 7—</num><heading>JUDICIAL REVIEW</heading>
+<notes type="uscNote" id="id273792c9-ac5f-11f1-a76e-9d053fb5b48a">
+<note style="-uslm-lc:I74" topic="shortTitle" id="id273792cb-ac5f-11f1-a76e-9d053fb5b48a"><heading class="centered smallCaps">Short Title</heading><p style="-uslm-lc:I21" class="indent0">The provisions of sections 551 to 559 of this title and this chapter were originally enacted by <ref href="/us/act/1946-06-11/ch324">act June 11, 1946, ch. 324</ref>, <ref href="/us/stat/60/237">60 Stat. 237</ref>, popularly known as the “Administrative Procedure Act”. That Act was repealed as part of the general revision of this title by <ref href="/us/pl/89/554">Pub. L. 89–554</ref> and its provisions incorporated into sections 551 to 559 of this title and this chapter.</p>
+</note>
+</notes>
+<section style="-uslm-lc:I80" id="id273792e2-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/s702"><num value="702">§ 702.</num><heading> Right of review</heading><content>
+<p style="-uslm-lc:I11" class="indent0">A person suffering legal wrong because of agency action, or adversely affected or aggrieved by agency action within the meaning of a relevant statute, is entitled to judicial review thereof. An action in a court of the United States seeking relief other than money damages and stating a claim that an agency or an officer or employee thereof acted or failed to act in an official capacity or under color of legal authority shall not be dismissed nor relief therein be denied on the ground that it is against the United States or that the United States is an indispensable party. The United States may be named as a defendant in any such action, and a judgment or decree may be entered against the United States: <i>Provided,</i> That any mandatory or injunctive decree shall specify the Federal officer or officers (by name or by title), and their successors in office, personally responsible for compliance. Nothing herein (1) affects other limitations on judicial review or the power or duty of the court to dismiss any action or deny relief on any other appropriate legal or equitable ground; or (2) confers authority to grant relief if any other statute that grants consent to suit expressly or impliedly forbids the relief which is sought.</p>
+</content><sourceCredit id="id273792e3-ac5f-11f1-a76e-9d053fb5b48a">(<ref href="/us/pl/89/554">Pub. L. 89–554</ref>, <date date="1966-09-06">Sept. 6, 1966</date>, <ref href="/us/stat/80/392">80 Stat. 392</ref>; <ref href="/us/pl/94/574/s1">Pub. L. 94–574, § 1</ref>, <date date="1976-10-21">Oct. 21, 1976</date>, <ref href="/us/stat/90/2721">90 Stat. 2721</ref>.)</sourceCredit>
+</section>
+<section style="-uslm-lc:I80" id="id273792fa-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/s706"><num value="706">§ 706.</num><heading> Scope of review</heading>
+<chapeau style="-uslm-lc:I11" class="indent0">To the extent necessary to decision and when presented, the reviewing court shall decide all relevant questions of law, interpret constitutional and statutory provisions, and determine the meaning or applicability of the terms of an agency action. The reviewing court shall—</chapeau>
+<sourceCredit id="id27379303-ac5f-11f1-a76e-9d053fb5b48a">(<ref href="/us/pl/89/554">Pub. L. 89–554</ref>, <date date="1966-09-06">Sept. 6, 1966</date>, <ref href="/us/stat/80/393">80 Stat. 393</ref>.)</sourceCredit>
+</section>
+</chapter>
+<chapter style="-uslm-lc:I81" id="id27379309-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/ptI/ch8"><num value="8">CHAPTER 8—</num><heading>CONGRESSIONAL REVIEW OF AGENCY RULEMAKING</heading>
+<section style="-uslm-lc:I80" id="id2737930b-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/s801"><num value="801">§ 801.</num><heading> Congressional review</heading>
+<subsection style="-uslm-lc:I11" class="indent0" id="id27379341-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/s801/e"><num value="e">(e)</num><paragraph style="-uslm-lc:I11" class="indent0" id="id27379342-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/s801/e/1"><num value="1">(1)</num><content> For purposes of this subsection, section 802 shall also apply to any major rule promulgated between <date date="1996-03-01">March 1, 1996</date>, and the date of the enactment of this chapter.</content>
+</paragraph>
+<paragraph style="-uslm-lc:I11" class="indent0" id="id27379343-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/s801/e/2"><num value="2">(2)</num><chapeau> In applying section 802 for purposes of Congressional review, a rule described under paragraph (1) shall be treated as though—</chapeau><subparagraph style="-uslm-lc:I12" class="indent1" id="id27379344-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/s801/e/2/A"><num value="A">(A)</num><content> such rule were published in the Federal Register on the date of enactment of this chapter; and</content>
+</subparagraph>
+<subparagraph style="-uslm-lc:I12" class="indent1" id="id27379345-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/s801/e/2/B"><num value="B">(B)</num><content> a report on such rule were submitted to Congress under subsection (a)(1) on such date.</content>
+</subparagraph>
+</paragraph>
+<paragraph style="-uslm-lc:I11" class="indent0" id="id27379346-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/s801/e/3"><num value="3">(3)</num><content> The effectiveness of a rule described under paragraph (1) shall be as otherwise provided by law, unless the rule is made of no force or effect under section 802.</content>
+</paragraph>
+</subsection>
+<sourceCredit id="id27379349-ac5f-11f1-a76e-9d053fb5b48a">(Added <ref href="/us/pl/104/121/tII/s251">Pub. L. 104–121, title II, § 251</ref>, <date date="1996-03-29">Mar. 29, 1996</date>, <ref href="/us/stat/110/868">110 Stat. 868</ref>; amended <ref href="/us/pl/118/5/dB/tIII/s270">Pub. L. 118–5, div. B, title III, § 270</ref>, <date date="2023-06-03">June 3, 2023</date>, <ref href="/us/stat/137/33">137 Stat. 33</ref>; <ref href="/us/pl/118/97/s2">Pub. L. 118–97, § 2</ref>, <date date="2024-10-01">Oct. 1, 2024</date>, <ref href="/us/stat/138/1573">138 Stat. 1573</ref>.)</sourceCredit>
+<notes type="uscNote" id="id2737934a-ac5f-11f1-a76e-9d053fb5b48a">
+<note style="-uslm-lc:I74" topic="shortTitle" id="id27379353-ac5f-11f1-a76e-9d053fb5b48a"><heading class="centered smallCaps">Short Title</heading><p style="-uslm-lc:I21" class="indent0">This chapter is popularly known as the “Congressional Review Act”.</p>
+</note>
+</notes>
+</section>
+<section style="-uslm-lc:I80" id="id2739dd62-ac5f-11f1-a76e-9d053fb5b48a" identifier="/us/usc/t5/s804"><num value="804">§ 804.</num><heading> Definitions</heading>
+<chapeau style="-uslm-lc:I11" class="indent0">For purposes of this chapter—</chapeau>
+<sourceCredit id="id2739dd6c-ac5f-11f1-a76e-9d053fb5b48a">(Added <ref href="/us/pl/104/121/tII/s251">Pub. L. 104–121, title II, § 251</ref>, <date date="1996-03-29">Mar. 29, 1996</date>, <ref href="/us/stat/110/873">110 Stat. 873</ref>.)</sourceCredit>
+</section>
+</chapter>
+</part>
+</title>
+</main>
+</uscDoc>

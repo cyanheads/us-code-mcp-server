@@ -53,7 +53,7 @@ import {
   nextOffsetField,
   offsetField,
 } from '../shared/limits.js';
-import { isCredited, readNamedTarget, showName } from '../shared/named-target.js';
+import { isCredited, readNamedTarget, showName, suggestNames } from '../shared/named-target.js';
 import { formatRelease, ReleaseSchema, releaseOf, staleNotices } from '../shared/release.js';
 import { readScope, withinField } from '../shared/scope.js';
 import {
@@ -310,11 +310,12 @@ function sectionTarget(
 /** `§§`, a section sign for each of two numbers, or `sections` before a number. */
 const SEVERAL_SECTIONS = /\u{a7}[^\u{a7}]*\u{a7}|\b(?:sections|secs\.?) ?\d/iu;
 
-/** Refuses what is neither a section, a law, nor a name of one. */
+/** Refuses what is neither a section, a law, nor a name of one, with the names it can stand for. */
 function refuseUnread(
   input: string,
   reading: ParsedCitation,
   guidance: string | undefined,
+  index: UsCodeIndex,
 ): Target {
   let why = guidance;
   // The recovery says what the general guidance says, for this tool.
@@ -326,10 +327,16 @@ function refuseUnread(
     const named = parseNamedLaw(body);
     why = undefined;
     if (SEVERAL_SECTIONS.test(input)) why = 'A target is one section: ask for one at a time.';
-    else if (named?.kind === 'name_only' && named.section !== undefined) {
+    else if (named?.kind === 'name_only') {
       const name = named.readings.at(-1)?.name ?? '';
       // Words that cite a law are none: the `(b) of Pub. L. 93-112` of `section 504(a), (b) of ...`.
-      if (!citesLaw(name)) why = `OLRC gives no law the name "${showName(name, input)}".`;
+      if (!citesLaw(name)) {
+        const suggested = suggestNames(named, body, index);
+        if (suggested) return { kind: 'refused', reason: 'target_unparsed', ...suggested };
+        if (named.section !== undefined) {
+          why = `OLRC gives no law the name "${showName(name, input)}".`;
+        }
+      }
     }
   }
   return {
@@ -387,7 +394,7 @@ function readTarget(input: string, index: UsCodeIndex): Target {
       reading.kind === 'unparsed'
         ? readNamedTarget(signaled ? signaled.body : input, index)
         : undefined;
-    if (!named) return refuseUnread(input, reading, answer?.guidance);
+    if (!named) return refuseUnread(input, reading, answer?.guidance, index);
     if ('law' in named) {
       const setAside = [...(signaled ? [signaled.signal] : []), ...(named.setAside ?? [])];
       const notices = [
@@ -653,7 +660,7 @@ export const findReferencesTool = tool('uscode_find_references', {
       code: JsonRpcErrorCode.NotFound,
       when: 'within names no unit',
       recovery:
-        'Call uscode_browse_titles with no unit to list titles, then pass a key it returns as within.',
+        'Call uscode_browse_titles with no unit to list titles, then pass a key it returns as within. Court rules are in appendix titles: 28a civil, appellate, and evidence, 18a criminal, 11a bankruptcy.',
       thrownBy: 'service',
     },
     {
