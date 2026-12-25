@@ -10,6 +10,7 @@ import { parseCitation } from '../../../services/us-code/citation/parse-citation
 import { parseLawCitation } from '../../../services/us-code/citation/parse-law-citation.js';
 import {
   citesSectionOfAct,
+  type NameLookup,
   parseNamedLaw,
 } from '../../../services/us-code/citation/parse-named-law.js';
 import { getIndexManager } from '../../../services/us-code/index-manager.js';
@@ -20,7 +21,7 @@ import {
   readName,
   translateName,
 } from '../../../services/us-code/name-query.js';
-import { MAX_DEPTH, parseQuery } from '../../../services/us-code/query-syntax.js';
+import { MAX_DEPTH, type ParsedQuery, parseQuery } from '../../../services/us-code/query-syntax.js';
 import { translateQuery } from '../../../services/us-code/search-query.js';
 import type { SearchCorpus } from '../../../services/us-code/types.js';
 import {
@@ -84,9 +85,23 @@ const HitSchema = z
 
 type MatchCounts = Record<SearchCorpus, number>;
 
+/** What the query is a citation of. */
+interface CitedByQuery {
+  /** A section of an act, by the name of the act. */
+  readonly actSection: boolean;
+  readonly code: boolean;
+  readonly law: boolean;
+}
+
+function readCitation(query: string, names: NameLookup): CitedByQuery {
+  const code = parseCitation(query).kind !== 'unparsed';
+  const law = parseLawCitation(query) !== undefined;
+  const named = code || law ? undefined : parseNamedLaw(query);
+  return { actSection: named !== undefined && citesSectionOfAct(named, names), code, law };
+}
+
 interface SearchOutcome {
-  /** Whether the query is a section of an act, by the name of the act. */
-  readonly citesAct: boolean;
+  readonly cites: CitedByQuery;
   readonly corpus: SearchCorpus;
   /** Whether a hit gives a law. */
   readonly givesLaw: boolean;
@@ -102,13 +117,33 @@ interface SearchOutcome {
   readonly topics: GivenTopics | undefined;
 }
 
-/** What of the query was not searched as it was written. */
-function readingNotices(query: string, { yearLeftOut }: NameReading, hasRows: boolean): string[] {
+interface QueryReading {
+  /** Whether an `or` or `not` is a word of what was asked for: a heading, a name, or a citation. */
+  readonly keepsWords: boolean;
+  readonly parsed: ParsedQuery;
+  /** The year left out of a name. */
+  readonly yearLeftOut: string | undefined;
+}
+
+/** What of the query was not searched as it was written, or perhaps not as it was meant. */
+function readingNotices(
+  { keepsWords, parsed, yearLeftOut }: QueryReading,
+  hasRows: boolean,
+): string[] {
   const notices: string[] = [];
-  if (parseQuery(query).hasDeepGroups) {
+  if (parsed.hasDeepGroups) {
     notices.push(
       `Parentheses more than ${MAX_DEPTH} deep were left out, and the words in them are not grouped.`,
     );
+  }
+  if (parsed.hasLoneMark) notices.push('A quotation mark without a partner was left out.');
+  if (!keepsWords && parsed.operatorWords.has('or')) {
+    notices.push(
+      '"or" was searched as a word. Write OR to accept either side, with parentheses around a side of several words.',
+    );
+  }
+  if (!keepsWords && parsed.operatorWords.has('not')) {
+    notices.push('"not" was searched as a word. Write NOT or a leading minus to exclude.');
   }
   if (yearLeftOut !== undefined) {
     notices.push(`No name matches with the year ${yearLeftOut}, so it was left out.`);
@@ -167,7 +202,7 @@ function topicNotices(topics: GivenTopics | undefined, published: readonly strin
 
 /** What to call next, from what the query is and what it found. */
 function nextStepNotices(
-  { citesAct, corpus, givesLaw, matches, offset, query }: SearchOutcome,
+  { cites, corpus, givesLaw, matches, offset, query }: SearchOutcome,
   total: number,
 ): string[] {
   const notices: string[] = [];
@@ -183,15 +218,15 @@ function nextStepNotices(
     );
   }
   const citation = query.replaceAll('"', '').trim();
-  if (parseCitation(query).kind !== 'unparsed') {
+  if (cites.code) {
     notices.push(`This reads as a citation. Call uscode_get_section with "${citation}".`);
   }
-  if (parseLawCitation(query)) {
+  if (cites.law) {
     notices.push(
       `To list the sections this law enacted, amended, or repealed, call uscode_find_references with "${citation}".`,
     );
   }
-  if (citesAct) {
+  if (cites.actSection) {
     notices.push(
       `This names a section of an act. To find where it is codified, call uscode_find_references with "${citation}".`,
     );
@@ -202,7 +237,7 @@ function nextStepNotices(
 export const searchSectionsTool = tool('uscode_search_sections', {
   title: 'uscode_search_sections',
   description:
-    'Search the United States Code. in: "names" finds a law by its name, such as "Clean Air Act", and returns the section or other unit that prints the name, with the public law or act behind it where OLRC credits one. in: "text" searches section headings and statutory text. in: "notes" searches OLRC\'s notes: amendment history, effective dates, prior wording, and uncodified provisions. All words must appear; OR between two words accepts either; use "quotes" for a phrase, parentheses to group, as in marriage OR (civil action), a leading minus or NOT to exclude a word or a group, and a trailing * for a prefix. Word endings are matched loosely. Scope with within, for example "Title 42" or "42 U.S.C. ch. 21". Results are ordered by BM25 relevance, with headings weighted four times the text.',
+    'Search the United States Code. in: "names" finds a law by its name, such as "Clean Air Act", and returns the section or other unit that prints the name, with the public law or act behind it where OLRC credits one. in: "text" searches section headings and statutory text. in: "notes" searches OLRC\'s notes: amendment history, effective dates, prior wording, and uncodified provisions. All words must appear; OR between two words accepts either; use "quotes" for a phrase, parentheses to group, as in marriage OR (civil action), a leading minus or NOT to exclude a word or a group, and a trailing * for a prefix. OR and NOT are operators in upper case only. Word endings are matched loosely. Scope with within, for example "Title 42" or "42 U.S.C. ch. 21". Results are ordered by BM25 relevance, with headings weighted four times the text. In text, provisions whose heading is exactly the query come first; letter case and punctuation do not count.',
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
 
   input: z.object({
@@ -229,7 +264,7 @@ export const searchSectionsTool = tool('uscode_search_sections', {
       )
       .default([])
       .describe(
-        'With in: "notes", only notes with one of the given topics. Common ones: amendments, effectiveDate, effectiveDateOfAmendment, shortTitleOfAmendment, priorProvisions, historicalAndRevision, codification, removalDescription, referencesInText, transferOfFunctions, executiveOrder, prospectiveAmendment, which tells of changes that the text does not show, and miscellaneous, which holds most uncodified provisions. A topic that no note has is named in notice, with a list of all topics.',
+        'With in: "notes", only notes with one of the given topics. Common ones: amendments, effectiveDate, effectiveDateOfAmendment, shortTitleOfAmendment, priorProvisions, historicalAndRevision, codification, removalDescription, referencesInText, transferOfFunctions, executiveOrder, terminationDate, prospectiveAmendment, which tells of changes that the text does not show, and miscellaneous, which holds most uncodified provisions and the notes on adjusted dollar amounts. A topic that no note has is named in notice, with a list of all topics.',
       ),
     limit: limitField(DEFAULT_ROWS, MAX_ROWS),
     offset: offsetField(),
@@ -280,7 +315,7 @@ export const searchSectionsTool = tool('uscode_search_sections', {
       code: JsonRpcErrorCode.NotFound,
       when: 'within names no unit',
       recovery:
-        'Call uscode_browse_titles with no unit to list titles, then pass a key it returns as within.',
+        'Call uscode_browse_titles with no unit to list titles, then pass a key it returns as within. Court rules are in appendix titles: 28a civil, appellate, and evidence, 18a criminal, 11a bankruptcy.',
       thrownBy: 'service',
     },
     {
@@ -331,6 +366,7 @@ export const searchSectionsTool = tool('uscode_search_sections', {
       corpus === 'notes' && givenTopics.length > 0
         ? readTopics(givenTopics, index.noteTopics)
         : undefined;
+    const parsed = parseQuery(query);
     const everyNote = { match: read.match, ...inScope };
     const request = {
       ...everyNote,
@@ -345,18 +381,19 @@ export const searchSectionsTool = tool('uscode_search_sections', {
     let total = matches[corpus];
     // An empty list of topics would stand for all of them.
     if (topics) total = topics.known.length > 0 ? index.search.count(corpus, request) : 0;
-    const hits = total === 0 ? [] : index.search.hits(corpus, request, { limit: rows, offset });
+    // Decides the order in the text, and in every corpus whether an `or` is a word of a heading.
+    const mayBeHeading = read.isPlain && (corpus === 'text' || parsed.operatorWords.size > 0);
+    const headed = mayBeHeading ? index.search.headedBy(query, everyNote) : [];
+    const hits =
+      total === 0 ? [] : index.search.hits(corpus, request, { limit: rows, offset }, headed);
 
     ctx.enrich.total(total);
     ctx.enrich.echo(read.effectiveQuery);
     ctx.enrich({ matches });
     const { nextOffset, notices } = endPage(page, hits.length, total);
-    const named =
-      parseCitation(query).kind === 'unparsed' && !parseLawCitation(query)
-        ? parseNamedLaw(query)
-        : undefined;
+    const cites = readCitation(query, index.names);
     const outcome: SearchOutcome = {
-      citesAct: named !== undefined && citesSectionOfAct(named, index.names),
+      cites,
       corpus,
       givesLaw: hits.some(({ law }) => law !== undefined),
       hasQuotedPhrase: read.hasQuotedPhrase,
@@ -368,6 +405,16 @@ export const searchSectionsTool = tool('uscode_search_sections', {
       scope,
       topics,
     };
+    const reading: QueryReading = {
+      keepsWords:
+        headed.length > 0 ||
+        (corpus === 'names' && total > 0) ||
+        cites.actSection ||
+        cites.code ||
+        cites.law,
+      parsed,
+      yearLeftOut: name.yearLeftOut,
+    };
     const all = [
       ...staleNotices(),
       ...notices,
@@ -376,7 +423,7 @@ export const searchSectionsTool = tool('uscode_search_sections', {
         ? ['note_topics applies to in: "notes" only and was set aside.']
         : []),
       ...topicNotices(topics, index.noteTopics),
-      ...readingNotices(query, name, hits.length > 0),
+      ...readingNotices(reading, hits.length > 0),
       ...(total === 0 ? emptyNotices(outcome) : []),
       ...nextStepNotices(outcome, total),
     ];

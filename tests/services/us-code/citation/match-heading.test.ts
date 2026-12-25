@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { headingTest } from '@/services/us-code/citation/match-heading.js';
+import { foldHeading, headingTest } from '@/services/us-code/citation/match-heading.js';
 import { resolveCitations } from '@/services/us-code/citation/resolve-citation.js';
 import { CODE } from '../../../fixtures/citation/code.js';
 import { buildIndex } from '../../../helpers/citation-lookup.js';
@@ -235,6 +235,16 @@ describe('comparing words with a heading', () => {
     ['...', true, false],
   ])('takes letters and digits alone: %j, cut: %s', (words, isCut, expected) => {
     expect(headingTest(words, isCut)('Principals')).toBe(expected);
+  });
+
+  it.each([
+    ['\u{201c}Vessel\u{201d} as including all means', 'vesselasincludingallmeans'],
+    ['Attorney\u{2019}s fees', 'attorneysfees'],
+    ['Caf\u{e9}, \u{a7} 1395w\u{2013}4', 'cafe1395w4'],
+    ['Hawai\u{2bb}i', 'hawaii'],
+    ['\u{2014} ()', ''],
+  ])('keeps nothing else of one: %s', (heading, expected) => {
+    expect(foldHeading(heading)).toBe(expected);
   });
 
   it('takes the start of a heading from three words on, when it is cut', () => {

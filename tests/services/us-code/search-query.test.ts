@@ -713,6 +713,144 @@ describe('groups inside groups', () => {
   });
 });
 
+describe('a word that upper case would make an operator', () => {
+  const operatorWords = (query: string) => [...parseQuery(query).operatorWords].toSorted();
+
+  it.each([
+    ['clean or dirty', ['or']],
+    ['clean Or dirty', ['or']],
+    ['clean oR dirty', ['or']],
+    ['clean air or dirty water', ['or']],
+    ['clean or dirty or wet', ['or']],
+    ['(clean air) or (dirty water)', ['or']],
+    ['(clean or dirty) water', ['or']],
+    ['"clean air" or "dirty water"', ['or']],
+    ['clean or dirt*', ['or']],
+    ['water -(clean or dirty)', ['or']],
+    ['clean OR dirty or wet', ['or']],
+    ['clean or ((dirty -wet))', ['or']],
+    ['fire not smoke', ['not']],
+    ['fire Not smoke', ['not']],
+    ['not smoke', ['not']],
+    ['fire not (smoke ash)', ['not']],
+    ['fire not "smoke alarm"', ['not']],
+    ['fire (heat not smoke)', ['not']],
+    ['whether or not smoke', ['not', 'or']],
+    ['fire or not', ['or']],
+    ['fire or smoke not ash', ['not', 'or']],
+  ])('is found in %s', (query, expected) => {
+    expect(operatorWords(query)).toEqual(expected);
+  });
+
+  it.each([
+    'clean OR dirty',
+    'fire NOT smoke',
+    'clean and dirty',
+    '"clean or dirty"',
+    '"fire not smoke"',
+    'clean "or" dirty',
+    'fire "not" smoke',
+    'clean or',
+    'or clean',
+    'fire not',
+    'or',
+    'not',
+    'and/or',
+    'clean and/or dirty',
+    'clean, or, dirty',
+    'either-or choices',
+    'clean -or dirty',
+    'fire NOT not smoke',
+    'clean OR or dirty',
+    'clean or OR dirty',
+    'clean or -dirty',
+    'clean or NOT dirty',
+    '-clean or dirty',
+    'clean or (-dirty)',
+    '(clean or) dirty',
+    'clean (or dirty)',
+    '(fire not) smoke',
+    'oregon nothing order',
+  ])('is not found in %s', (query) => {
+    expect(operatorWords(query)).toEqual([]);
+  });
+
+  it('is searched as a word', () => {
+    const texts = indexTexts({
+      both: 'Clean or dirty, but not wet.',
+      one: 'Clean and dirty.',
+      other: 'Dirty.',
+    });
+    expect(find('clean or dirty', texts)).toEqual(['both']);
+    expect(find('clean OR dirty', texts)).toEqual(['both', 'one', 'other']);
+    expect(find('dirty not wet', texts)).toEqual(['both']);
+    expect(find('dirty NOT wet', texts)).toEqual(['one', 'other']);
+    expect(translate('clean or dirty').effectiveQuery).toBe('clean or dirty');
+  });
+});
+
+describe('a quotation mark without a partner', () => {
+  it.each([
+    '"clean air',
+    '\u{201c}clean air',
+    'clean air"',
+    'clean\u{201d} air',
+    '"clean air" "water',
+    '\u{ab}clean air',
+    '"',
+    'clean " air',
+  ])('is noticed in %s', (query) => {
+    expect(parseQuery(query).hasLoneMark).toBe(true);
+  });
+
+  it.each([
+    'clean air',
+    '"clean air"',
+    '\u{201c}clean air\u{201d}',
+    '\u{ab}clean\u{bb} "air"',
+    '"clean\u{201d} air',
+    '""',
+    'physicians\u{2019} services',
+    "the 'clean air",
+  ])('is not in %s', (query) => {
+    expect(parseQuery(query).hasLoneMark).toBe(false);
+  });
+});
+
+describe('a query of nothing but words and phrases that must appear', () => {
+  it.each([
+    'clean',
+    'clean air',
+    '"clean air"',
+    '"clean" air',
+    'clean AND air',
+    '((clean air))',
+    '(clean) (air)',
+    'clean clean',
+    '1395w-4',
+    'clean or air',
+    'clean -',
+    'clean *',
+    `${'('.repeat(25)}clean air${')'.repeat(25)}`,
+  ])('is %s', (query) => {
+    expect(translate(query).isPlain).toBe(true);
+  });
+
+  it.each([
+    'clean OR air',
+    'clean -air',
+    'clean NOT air',
+    'clean*',
+    '"clean air"*',
+    '(clean air) OR water',
+    'water (clean OR air)',
+    'water -(clean air)',
+    '(clean)*',
+  ])('is not %s', (query) => {
+    expect(translate(query).isPlain).toBe(false);
+  });
+});
+
 describe('the work of reading a query', () => {
   const nested = (open: string, close: string) => (length: number) => {
     const depth = Math.floor(length / (open.length + close.length));
@@ -743,6 +881,8 @@ describe('the work of reading a query', () => {
     ['operators in front of parentheses', repeated('OR(')],
     ['minus signs in front of parentheses', repeated('-(')],
     ['minus signs', repeated('-', '(', '(')],
+    ['words like operators', repeated('or not ')],
+    ['words like operators in groups', repeated('(a or b) not ')],
   ])('grows with its length: %s', (_, write) => {
     const work = (length: number) => countWork(() => parseQuery(write(length)));
     // Sixteen times the text.

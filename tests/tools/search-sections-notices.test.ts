@@ -12,9 +12,25 @@ import { searchSectionsTool } from '@/mcp-server/tools/definitions/search-sectio
 import { type SearchData, type SearchInput, search } from '../helpers/search-calls.js';
 import { serveIndex } from '../helpers/served-index.js';
 import { call } from '../helpers/tool-calls.js';
-import { packFixtures } from '../helpers/uslm-index.js';
+import { packFixtures, packTitles } from '../helpers/uslm-index.js';
+import { note, writeSection } from '../helpers/written-sections.js';
 
-serveIndex(() => packFixtures());
+/** A name with a word that is like an operator, which no name in the cut titles has. */
+const WRITTEN = writeSection({
+  title: '11',
+  number: '1',
+  heading: 'Quokkas',
+  words: 'A quokka rests.',
+  notes: [
+    note(
+      'miscellaneous',
+      '<ref href="/us/pl/108/10/s1">Pub. L. 108\u{2013}10, \u{a7} 1</ref>, provided that: \u{201c}This Act may be cited as the \u{2018}Do Not Quokka Act of 2003\u{2019}.\u{201d}',
+      'Short Title',
+    ),
+  ],
+});
+
+serveIndex(() => [...packFixtures(), ...packTitles([{ number: '11', content: WRITTEN }])]);
 
 type Case = [name: string, input: SearchInput, notice: string | undefined];
 
@@ -40,6 +56,10 @@ const CHANGES =
 const TWO_NAMES = '2 names of laws match. Call again with in: "names" to find the law itself.';
 const ONE_NAME = '1 name of a law matches. Call again with in: "names" to find the law itself.';
 const DROP_MARKS = 'Words in quotation marks must match as they stand. Send the name without them.';
+const OR_AS_WORD =
+  '"or" was searched as a word. Write OR to accept either side, with parentheses around a side of several words.';
+const NOT_AS_WORD = '"not" was searched as a word. Write NOT or a leading minus to exclude.';
+const LONE_MARK = 'A quotation mark without a partner was left out.';
 const DEEP = 'Parentheses more than 20 deep were left out, and the words in them are not grouped.';
 const withoutYear = (year: number) => `No name matches with the year ${year}, so it was left out.`;
 const OTHER_YEAR = 'These can be laws of another year.';
@@ -213,6 +233,29 @@ describe('an answer without rows', () => {
         'when it stands without its year outside within',
         { query: 'Respect for Marriage Act of 2022', in: 'names', within: '42' },
         `${NO_NAME} ${ONLY_TITLE_42}`,
+      ],
+    ]);
+  });
+
+  describe('says how it read the query', () => {
+    itSays('nothing', [
+      ['with or', { query: 'zyzzyva or marriage' }, `${OR_AS_WORD} ${NO_PROVISION}`],
+      ['with not', { query: 'zyzzyva not marriage' }, `${NOT_AS_WORD} ${NO_PROVISION}`],
+      [
+        'with or, for names',
+        { query: 'marriage act or securities act', in: 'names' },
+        `${OR_AS_WORD} ${NO_NAME}`,
+      ],
+      ['with a quotation mark', { query: '"zyzzyva' }, `${LONE_MARK} ${NOTHING}`],
+      [
+        'with three quotation marks, for names',
+        { query: '"Marriage Respect" "act', in: 'names' },
+        `${LONE_MARK} ${DROP_MARKS}`,
+      ],
+      [
+        'with or, and points to the text that has the heading, without a word on or',
+        { query: 'Statements or entries generally', in: 'names' },
+        `No matches in names. 2 in text; call again with in: "text". ${NO_NAME}`,
       ],
     ]);
   });
@@ -422,6 +465,78 @@ describe('an answer with rows', () => {
     ]);
   });
 
+  describe('says which words were not read as operators', () => {
+    itSays('found', [
+      ['or', { query: 'civil or action' }, OR_AS_WORD],
+      ['or with a capital', { query: 'civil Or action' }, OR_AS_WORD],
+      ['or between groups', { query: '(civil) or (suit equity)' }, OR_AS_WORD],
+      ['or that is there twice, once', { query: 'civil or action or suit' }, OR_AS_WORD],
+      ['not', { query: 'fraud not section' }, NOT_AS_WORD],
+      ['both', { query: 'fraud or not section' }, `${OR_AS_WORD} ${NOT_AS_WORD}`],
+      ['or in the notes', { query: 'marriage or act', in: 'notes' }, OR_AS_WORD],
+      ['or on a later page', { query: 'civil or action', offset: 1 }, OR_AS_WORD],
+      [
+        'or beside parentheses that were left out',
+        { query: `(civil or action) OR (${nested(20, 'zyzzyva act')})` },
+        `${DEEP} ${OR_AS_WORD} ${TWO_NAMES}`,
+      ],
+      ['not and', { query: 'civil and action' }, undefined],
+      ['not OR', { query: 'civil OR action' }, undefined],
+      ['not or in quotation marks', { query: '"State or Territory"' }, undefined],
+      ['not or at the end', { query: 'civil or' }, undefined],
+      ['not or at the start', { query: 'or civil' }, undefined],
+      ['not or beside OR', { query: 'civil OR or action' }, undefined],
+      ['not one at the end', { query: 'civil not' }, undefined],
+    ]);
+  });
+
+  describe('takes or and not as words of a heading or a name without a word', () => {
+    itSays('found', [
+      ['for a heading', { query: 'Statements or entries generally' }, undefined],
+      ['for a heading in capitals', { query: 'CONTRACT or GRANT SPECIFICATIONS' }, undefined],
+      [
+        'for a heading on a later page',
+        { query: 'Statements or entries generally', limit: 1, offset: 1 },
+        undefined,
+      ],
+      [
+        'but not for one outside within',
+        { query: 'Statements or entries generally', within: 'Title 11, Appendix' },
+        OR_AS_WORD,
+      ],
+      ['but not for a part of one', { query: 'statements or entries' }, OR_AS_WORD],
+      [
+        'but not for one with alternatives',
+        { query: 'statements or entries generally OR zyzzyva' },
+        OR_AS_WORD,
+      ],
+      ['for a name', { query: 'do not quokka', in: 'names' }, CHANGES],
+      [
+        'for a name without its year',
+        { query: 'Do Not Quokka Act of 2004', in: 'names' },
+        `${withoutYear(2004)} ${OTHER_YEAR} ${CHANGES}`,
+      ],
+      [
+        'but not for a name in the notes',
+        { query: 'do not quokka', in: 'notes' },
+        `${NOT_AS_WORD} ${ONE_NAME}`,
+      ],
+    ]);
+  });
+
+  describe('says that a quotation mark was left out', () => {
+    itSays('found', [
+      ['at the start', { query: '"suit in equity' }, LONE_MARK],
+      ['as a curly one', { query: '\u{201c}suit in equity' }, LONE_MARK],
+      ['at the end', { query: 'suit in equity"' }, LONE_MARK],
+      ['beside a phrase', { query: '"suit in equity" "law' }, LONE_MARK],
+      ['beside or', { query: '"law or equity' }, `${LONE_MARK} ${OR_AS_WORD}`],
+      ['of a heading', { query: '"Statements or entries generally' }, LONE_MARK],
+      ['in the names', { query: '"marriage act', in: 'names' }, `${LONE_MARK} ${CHANGES}`],
+      ['not with its partner', { query: '\u{201c}suit in equity"' }, undefined],
+    ]);
+  });
+
   describe('says how to follow a law', () => {
     itSays('found', [
       ['on the first page of names', { query: 'act', in: 'names' }, CHANGES],
@@ -521,12 +636,30 @@ describe('a query that reads as a citation', () => {
     },
   );
 
+  it('is not asked whether its or is an operator', async () => {
+    const notice = await noticeOf({ query: '5 U.S.C. \u{a7} 552 or 552a' });
+    expect(notice).toBe(
+      `${NO_PROVISION} This reads as a citation. Call uscode_get_section with "5 U.S.C. \u{a7} 552 or 552a".`,
+    );
+  });
+
   it('is said in every corpus, beside the rows it found', async () => {
     const reads = 'This reads as a citation. Call uscode_get_section with "Title 42".';
     const { hits, notice } = await search({ query: 'Title 42', in: 'notes' });
     expect(hits.length).toBeGreaterThan(0);
     expect(notice).toBe(reads);
     expect(await noticeOf({ query: 'Title 42', in: 'names' })).toContain(reads);
+  });
+});
+
+describe('a query that names a section of an act', () => {
+  it('is not asked whether a word of the name is an operator', async () => {
+    const query = 'Do Not Quokka Act of 2003 \u{a7} 1';
+    const { hits, notice } = await search({ query });
+    expect(hits).toEqual([]);
+    expect(notice).toBe(
+      `No matches in text. 1 in notes; call again with in: "notes". ${NO_PROVISION} This names a section of an act. To find where it is codified, call uscode_find_references with "${query}".`,
+    );
   });
 });
 

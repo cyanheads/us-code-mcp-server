@@ -34,7 +34,37 @@ const WRITTEN = Array.from({ length: ROWS }, (_, at) =>
   }),
 ).join('');
 
-serveIndex(() => [...packFixtures(), ...packTitles([{ number: '11', content: WRITTEN }])]);
+/** Words between the matches of each of these, which decide its rank among those with its heading. */
+const HEADED = [9, 3, 6, 9, 3, 6, 0];
+/** Provisions that say `pelican` often and have other headings, and so rank above most of those. */
+const MENTIONS = 8;
+/** Title 13: sections 1 to 7 are headed `Pelicans`, and 8 to 15 are not. */
+const PELICANS = [
+  ...HEADED.map((filler, at) =>
+    writeSection({
+      title: '13',
+      number: String(at + 1),
+      heading: 'Pelicans',
+      words: `A pelican. ${'Other matters are listed here. '.repeat(20 * (filler + 1))}`,
+    }),
+  ),
+  ...Array.from({ length: MENTIONS }, (_, at) =>
+    writeSection({
+      title: '13',
+      number: String(HEADED.length + at + 1),
+      heading: at === 0 ? 'Pelicans and other birds' : 'Birds',
+      words: `${'Pelicans. '.repeat(9)}${'And more. '.repeat((at * 3) % 5)}`,
+    }),
+  ),
+].join('');
+
+serveIndex(() => [
+  ...packFixtures(),
+  ...packTitles([
+    { number: '11', content: WRITTEN },
+    { number: '13', content: PELICANS },
+  ]),
+]);
 
 const rowOf = (hit: Hit): string => `${placeOf(hit)} ${hit.name ?? ''}`;
 
@@ -202,5 +232,47 @@ describe('a walk to the end', () => {
     const walked = (await Promise.all(pages)).flatMap(({ keys }) => keys);
     expect(walked).toEqual((await rowans({ limit: 300 })).keys);
     expect(new Set(walked).size).toBe(300);
+  });
+});
+
+describe('a list that begins with the provisions whose heading is the query', () => {
+  const numbersOf = (hits: readonly Hit[]): string[] =>
+    hits.map(({ key }) => key.replace('/us/usc/t13/s', ''));
+
+  it('has those by rank among themselves, and then the rest by rank', async () => {
+    const { hits, totalCount } = await search({ query: 'pelicans', limit: CAP });
+    // Shorter texts rank higher, and equal ones stand in the order of the Code.
+    expect(numbersOf(hits).slice(0, 7)).toEqual(['7', '2', '5', '3', '6', '1', '4']);
+    expect(totalCount).toBe(15);
+    // The same words in another form find the same provisions, by rank alone.
+    const ranked = numbersOf((await search({ query: 'pelican', limit: CAP })).hits);
+    expect(ranked.toSorted()).toEqual(numbersOf(hits).toSorted());
+    expect(ranked.slice(0, 7)).not.toEqual(['7', '2', '5', '3', '6', '1', '4']);
+    expect(numbersOf(hits).slice(7)).toEqual(ranked.filter((number) => Number(number) > 7));
+  });
+
+  it.each([1, 2, 6, 7, 8, 14, 15])('is the same in pages of %d', async (limit) => {
+    const input = { query: 'pelicans', limit };
+    const { rows } = await walk(input);
+    expect(rows).toEqual((await search({ ...input, limit: CAP })).hits);
+    expect(new Set(rows.map(rowOf)).size).toBe(15);
+  });
+
+  it('is the same in pages inside within', async () => {
+    const input = { query: 'pelicans', within: 'Title 13', limit: 4 };
+    const { pages, rows } = await walk(input);
+    expect(pages).toEqual([4, 4, 4, 3]);
+    expect(numbersOf(rows)).toEqual(
+      numbersOf((await search({ query: 'pelicans', limit: CAP })).hits),
+    );
+  });
+
+  it('ends where any list ends', async () => {
+    const { hits, nextOffset, notice, totalCount } = await search({
+      query: 'pelicans',
+      offset: 15,
+    });
+    expect({ hits, nextOffset, totalCount }).toEqual({ hits: [], totalCount: 15 });
+    expect(notice).toBe('offset 15 is past the end of the list, which has 15 rows.');
   });
 });

@@ -7,6 +7,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { readName } from '@/services/us-code/name-query.js';
+import { type Group, isGroup, parseQuery } from '@/services/us-code/query-syntax.js';
 import { translateQuery } from '@/services/us-code/search-query.js';
 import { indexTexts } from '../helpers/text-index.js';
 import { countWork } from '../helpers/work-meter.js';
@@ -260,6 +261,78 @@ describe('translateQuery', () => {
         expect(work(1000)).toBeLessThanOrEqual(work(250) * 6 + 1000);
       }),
       { numRuns: 100 },
+    );
+  });
+});
+
+describe('parseQuery', () => {
+  /** How many things OR joins to the one before, and how many are excluded. */
+  function countOperators({ excluded, required }: Group): { joined: number; left: number } {
+    const items = [...required.flat(), ...excluded];
+    const inner = items.filter(isGroup).map(countOperators);
+    return {
+      joined: inner.reduce(
+        (total, { joined }) => total + joined,
+        items.length - excluded.length - required.length,
+      ),
+      left: inner.reduce((total, { left }) => total + left, excluded.length),
+    };
+  }
+
+  it('names or and not where upper case would make one of them join or exclude', () => {
+    const plain = fc.constantFrom('tax', 'air', '"land ship"', 'and', 'or', 'not', 'Or', 'NoT');
+    const group = fc
+      .tuple(
+        fc.constantFrom('tax', 'air'),
+        fc.array(fc.oneof(plain, fc.constant('OR')), { maxLength: 4 }),
+      )
+      .map(([first, rest]) => `(${[first, ...rest].join(' ')})`);
+    const query = fc
+      .array(
+        fc.oneof(
+          { weight: 6, arbitrary: plain },
+          { weight: 2, arbitrary: group },
+          fc.constantFrom('OR', 'AND', '-bank', 'NOT', '"or"', 'and/or', '"not"'),
+        ),
+        { minLength: 1, maxLength: 9 },
+      )
+      .map((pieces) => pieces.join(' '))
+      // In front of an operator, `not` would change what that one does. An AND does nothing.
+      .filter((written) => {
+        const read = written.replaceAll('"', '').replaceAll('AND ', '');
+        return !/\b[Nn][Oo][Tt] (?:OR|NOT|-)/.test(read);
+      });
+    let named = 0;
+    fc.assert(
+      fc.property(query, (written) => {
+        const { operatorWords, query: read } = parseQuery(written);
+        const before = countOperators(read);
+        const expected = new Set<string>();
+        for (const { 0: found, index } of written.matchAll(/(?<=^|[ (])(?:or|not)(?=$|[ )])/gi)) {
+          if (found === found.toUpperCase()) continue;
+          const raised = `${written.slice(0, index)}${found.toUpperCase()}${written.slice(index + found.length)}`;
+          const after = countOperators(parseQuery(raised).query);
+          const isOr = found.toLowerCase() === 'or';
+          if (isOr ? after.joined > before.joined : after.left > before.left) {
+            expected.add(found.toLowerCase());
+          }
+        }
+        if (expected.size > 0) named++;
+        expect([...operatorWords].toSorted()).toEqual([...expected].toSorted());
+      }),
+      { numRuns: 5000 },
+    );
+    expect(named).toBeGreaterThan(500);
+  });
+
+  it('notices a lone quotation mark by their number alone', () => {
+    fc.assert(
+      fc.property(messy, (query) => {
+        const marks =
+          query.match(/["\u{ab}\u{bb}\u{201c}-\u{201f}\u{2033}\u{ff02}]/gu)?.length ?? 0;
+        expect(parseQuery(query).hasLoneMark).toBe(marks % 2 === 1);
+      }),
+      { numRuns: 3000 },
     );
   });
 });

@@ -11,7 +11,7 @@ import { browseTitlesTool } from '@/mcp-server/tools/definitions/browse-titles.t
 import { findReferencesTool } from '@/mcp-server/tools/definitions/find-references.tool.js';
 import { getSectionTool } from '@/mcp-server/tools/definitions/get-section.tool.js';
 import { searchSectionsTool } from '@/mcp-server/tools/definitions/search-sections.tool.js';
-import { CORPORA, type Hit, placeOf, search } from '../helpers/search-calls.js';
+import { CORPORA, type Hit, placeOf, type SearchInput, search } from '../helpers/search-calls.js';
 import { serveIndex } from '../helpers/served-index.js';
 import { call, fail } from '../helpers/tool-calls.js';
 import { packFixtures, packTitles } from '../helpers/uslm-index.js';
@@ -35,7 +35,54 @@ const WRITTEN = [
   }),
 ].join('');
 
-serveIndex(() => [...packFixtures(), ...packTitles([{ number: '11', content: WRITTEN }])]);
+/** Words that make a text long, which BM25 lowers. */
+const FILLER = 'Other matters are listed here. '.repeat(150);
+
+/**
+ * Two sections of title 13 for each heading: a long one that has it, and a short one that says the
+ * same words three times under another heading. Notes with the same words stand on a third.
+ */
+const HEADED = [
+  { heading: 'Art. 7. Wombats', words: 'Art. 7. Wombats dig.' },
+  { heading: 'Anti-bilby fences', words: 'Anti-bilby fences stand.' },
+  { heading: '\u{201c}Dingo\u{201d} as including each pup', words: 'Dingo as including each pup.' },
+  { heading: 'Caf\u{e9} of quolls', words: 'Cafe of quolls.' },
+  { heading: 'Potoroos and other potoroos', words: 'Potoroos and other potoroos.' },
+  { heading: 'Recordkeeping by wardens', words: 'Record keeping by wardens.' },
+  { heading: 'Bandicoot', words: '' },
+];
+const HEADED_TITLE = [
+  ...HEADED.flatMap(({ heading, words }, at) => {
+    const mention = words || `${heading}.`;
+    return [
+      writeSection({ title: '13', number: `${at + 1}a`, heading, words: `${words} ${FILLER}` }),
+      writeSection({
+        title: '13',
+        number: `${at + 1}b`,
+        heading: 'Keeping of animals',
+        words: `${mention} `.repeat(3),
+      }),
+    ];
+  }),
+  writeSection({
+    title: '13',
+    number: '20',
+    heading: 'Notes',
+    words: 'None of them is named here.',
+    notes: [
+      note('miscellaneous', `A gudgeon. ${FILLER}`, 'Gudgeons'),
+      note('miscellaneous', 'Gudgeons, gudgeons, and gudgeons.', 'Fish'),
+    ],
+  }),
+].join('');
+
+serveIndex(() => [
+  ...packFixtures(),
+  ...packTitles([
+    { number: '11', content: WRITTEN },
+    { number: '13', content: HEADED_TITLE },
+  ]),
+]);
 
 const RELEASE_LINE =
   'Source: Office of the Law Revision Counsel, U.S. House of Representatives, release point 119-162not155, current through Public Law 119-162, except for Public Law 119-155.';
@@ -137,6 +184,98 @@ describe('a hit in the text', () => {
     const { hits, matches } = await search({ query, within });
     expect(hits).toEqual([]);
     expect(matches.text).toBe(0);
+  });
+});
+
+describe('a provision whose heading is the query', () => {
+  /** Sections of title 13, in the order found: `1a` has the heading, `1b` only says it. */
+  const order = async (input: SearchInput): Promise<string[]> =>
+    (await search(input)).hits.map(({ key }) => key.replace('/us/usc/t13/s', ''));
+
+  it('comes first, and the other hits follow as before', async () => {
+    const { hits, totalCount } = await search({ query: 'Definitions' });
+    expect(hits.map(({ heading, key }) => [key, heading])).toEqual([
+      ['/us/usc/t15/s6402', 'Definitions'],
+      ['/us/usc/t54/s308401', 'Definition of network'],
+      ['/us/usc/t42/s1395w\u{2013}4', 'Payment for physicians\u{2019} services'],
+      ['/us/usc/ptVII/rule7012', expect.stringMatching(/^Defenses; Effect of a Motion/)],
+    ]);
+    expect(totalCount).toBe(4);
+    const [first] = (await search({ query: 'Scope of rules' })).hits;
+    expect(first).toMatchObject({
+      key: '/us/usc/t28a/courtRules/Civil/ruleA',
+      heading: 'Scope of Rules',
+    });
+  });
+
+  it.each([
+    ['as printed', 'Art. 7. Wombats', '1'],
+    ['without its article', 'Wombats', '1'],
+    ['in capitals', 'WOMBATS', '1'],
+    ['in quotation marks', '"wombats"', '1'],
+    ['with a period', 'wombats.', '1'],
+    ['in parentheses', '((wombats))', '1'],
+    ['with a hyphen in a word', 'Anti-bilby fences', '2'],
+    ['with a dash in the place of the hyphen', 'anti\u{2013}bilby fences', '2'],
+    ['with a space in the place of the hyphen', 'anti bilby fences', '2'],
+    ['with its own quotation marks', '\u{201c}Dingo\u{201d} as including each pup', '3'],
+    ['with straight quotation marks', '"Dingo" as including each pup', '3'],
+    ['without its quotation marks', 'dingo as including each pup', '3'],
+    ['with one of its quotation marks', '\u{201c}Dingo as including each pup', '3'],
+    ['with its accent', 'Caf\u{e9} of quolls', '4'],
+    ['with the accent as a character of its own', 'Cafe\u{301} of quolls', '4'],
+    ['without its accent', 'cafe of quolls', '4'],
+    ['with a word that it has twice', 'Potoroos and other potoroos', '5'],
+    ['with its "and" in capitals', 'Potoroos AND other potoroos', '5'],
+    ['with other breaks between its words', 'Record keeping by wardens', '6'],
+    ['of one word that its text lacks', 'bandicoot', '7'],
+  ])('is found %s', async (_, query, pair) => {
+    expect(await order({ query })).toEqual([`${pair}a`, `${pair}b`]);
+  });
+
+  it.each([
+    ['another ending of a word', 'wombat'],
+    ['a word that is there twice', 'wombats wombats'],
+    ['an alternative', 'wombats OR zyzzyva'],
+    ['an excluded word', 'wombats -zyzzyva'],
+    ['an excluded word behind NOT', 'wombats NOT zyzzyva'],
+    ['a prefix', 'wombats*'],
+    ['a prefix in quotation marks', '"wombats"*'],
+    ['a group with alternatives', '(wombats) (zyzzyva OR wombats)'],
+  ])('is not one with %s', async (_, query) => {
+    expect(await order({ query })).toEqual(['1b', '1a']);
+  });
+
+  it('is not one with an AND that the heading lacks', async () => {
+    expect(await order({ query: 'anti-bilby AND fences' })).toEqual(['2b', '2a']);
+  });
+
+  it('comes first inside within, and only there', async () => {
+    expect(await order({ query: 'wombats', within: 'Title 13' })).toEqual(['1a', '1b']);
+    expect(await order({ query: 'wombats', within: '13 U.S.C. § 1b' })).toEqual(['1b']);
+    expect(await order({ query: 'wombats', within: 'Title 11' })).toEqual([]);
+  });
+
+  it('has a snippet as any other hit: around the matches, or the start of the text', async () => {
+    const snippets = async (query: string) =>
+      (await search({ query })).hits.map((hit) => hit.snippet);
+    expect((await snippets('Wombats'))[0]).toMatch(
+      /^Art\. 7\. \u{ab}Wombats\u{bb} dig\. Other matters/u,
+    );
+    expect((await snippets('bandicoot'))[0]).toMatch(
+      /^Other matters are listed here\..*\u{2026}$/u,
+    );
+  });
+
+  it('keeps the query as it was read', async () => {
+    const { effectiveQuery, matches } = await search({ query: '"Wombats".' });
+    expect(effectiveQuery).toBe('Wombats');
+    expect(matches).toEqual({ text: 2, notes: 0, names: 0 });
+  });
+
+  it('does not change the order of notes, whatever their headings are', async () => {
+    const { hits } = await search({ query: 'gudgeons', in: 'notes' });
+    expect(hits.map(({ note: of }) => of?.heading)).toEqual(['Fish', 'Gudgeons']);
   });
 });
 

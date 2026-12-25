@@ -27,6 +27,8 @@ export interface SearchQuery {
   readonly effectiveQuery: string;
   /** Whether a phrase must appear because the caller put it in quotation marks. */
   readonly hasQuotedPhrase: boolean;
+  /** Whether it is nothing but words and phrases that must all appear, as in a heading. */
+  readonly isPlain: boolean;
   /** FTS5 expression, parenthesized so that a column filter can go in front of it. */
   readonly match: string;
   /**
@@ -138,6 +140,13 @@ function writeMatch(query: Group, writeTerm: (term: Term) => string): string {
   return query.excluded.length > 0 ? `(${writeGroup(query)})` : writeGroup(query);
 }
 
+/** Whether a simplified query has no alternatives, exclusions, or prefixes. */
+const isPlain = ({ excluded, required }: Group): boolean =>
+  excluded.length === 0 &&
+  required.every(
+    (clause) => clause.length === 1 && clause.every((item) => !isGroup(item) && !item.isPrefix),
+  );
+
 /** Terms that must appear, those that a group only excludes left out. */
 const wantedTerms = ({ required }: Group): Term[] =>
   required.flat().flatMap((item) => (isGroup(item) ? wantedTerms(item) : [item]));
@@ -187,6 +196,7 @@ export function compileQuery(query: Group, words: WordList): SearchQuery {
   return {
     effectiveQuery: printQuery(query),
     hasQuotedPhrase: wanted.some(isQuotedPhrase),
+    isPlain: isPlain(query),
     match: writeMatch(query, writeTerm),
     ...(isLong && { ranking: `(${unique(wanted).map(writeTerm).join(' OR ')})` }),
     requiredCount: mostTogether(query),

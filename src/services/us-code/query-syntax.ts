@@ -32,10 +32,17 @@ export interface Group {
 export type Item = Group | Term;
 export type Clause = readonly Item[];
 
+/** An operator when it is written in upper case, and a word like any other when it is not. */
+export type OperatorWord = 'not' | 'or';
+
 /** A query as it was written: no group is dissolved, and nothing that is there twice is left out. */
 export interface ParsedQuery {
   /** Whether parentheses were left out because they stand more than {@link MAX_DEPTH} deep. */
   readonly hasDeepGroups: boolean;
+  /** Whether a quotation mark was left out because it has no partner. */
+  readonly hasLoneMark: boolean;
+  /** Words that would have joined or excluded what stands beside them if they were in upper case. */
+  readonly operatorWords: ReadonlySet<OperatorWord>;
   readonly query: Group;
 }
 
@@ -52,6 +59,10 @@ const LEADING_LONG_DASH = /(?<!\S)[\u{2014}\u{2015}]+/gu;
 
 /** Read as operators in upper case, unless quoted. */
 const OPERATORS: ReadonlySet<string> = new Set(['AND', 'NOT', 'OR']);
+const OPERATOR_WORDS: ReadonlyMap<string, OperatorWord> = new Map([
+  ['not', 'not'],
+  ['or', 'or'],
+]);
 
 /** A quoted phrase or a run without spaces, with an exclusion mark before it. A phrase can have its star inside. */
 const PIECE = /(-?)(?:"([^"]*)"(\*?)|([^\s"]+)|")/gu;
@@ -66,7 +77,13 @@ export const isQuotedPhrase = ({ isQuoted, words }: Term): boolean =>
   isQuoted && words.includes(' ');
 
 type Piece =
-  | { readonly kind: 'term'; readonly isExcluded: boolean; readonly term: Term }
+  | {
+      readonly kind: 'term';
+      readonly isExcluded: boolean;
+      /** Set where the term is such a word, without quotation marks and not excluded. */
+      readonly operatorWord?: OperatorWord;
+      readonly term: Term;
+    }
   | { readonly kind: 'open'; readonly isExcluded: boolean }
   | { readonly kind: 'close' | 'or' };
 
@@ -90,14 +107,16 @@ interface Mark {
 }
 
 /** The query with one kind of dash and quotation mark, and without a mark that has no partner. */
-function normalize(query: string): string {
+function normalize(query: string): { readonly hasLoneMark: boolean; readonly text: string } {
   const text = composeText(query)
     .replace(DOUBLE_QUOTES, '"')
     .replace(LEADING_LONG_DASH, ' ')
     .replace(DASHES, '-');
   // A quotation mark without a partner is left out, so its words stay separate terms.
-  const lastQuote = (text.match(/"/g)?.length ?? 0) % 2 === 1 ? text.lastIndexOf('"') : -1;
-  return lastQuote < 0 ? text : `${text.slice(0, lastQuote)} ${text.slice(lastQuote + 1)}`;
+  const hasLoneMark = (text.match(/"/g)?.length ?? 0) % 2 === 1;
+  if (!hasLoneMark) return { hasLoneMark, text };
+  const last = text.lastIndexOf('"');
+  return { hasLoneMark, text: `${text.slice(0, last)} ${text.slice(last + 1)}` };
 }
 
 /** Splits a text and matches its parentheses, those in quotation marks aside. */
@@ -184,8 +203,12 @@ function findMarks(text: string): { readonly hasDeepGroups: boolean; readonly ma
   return { hasDeepGroups, marks };
 }
 
-function readPieces(query: string): { readonly hasDeepGroups: boolean; readonly pieces: Piece[] } {
-  const text = normalize(query);
+interface ReadPieces extends Pick<ParsedQuery, 'hasDeepGroups' | 'hasLoneMark'> {
+  readonly pieces: readonly Piece[];
+}
+
+function readPieces(query: string): ReadPieces {
+  const { hasLoneMark, text } = normalize(query);
   const { hasDeepGroups, marks } = findMarks(text);
   const pieces: Piece[] = [];
   let isNegated = false;
@@ -206,10 +229,13 @@ function readPieces(query: string): { readonly hasDeepGroups: boolean; readonly 
       const words = given.match(TOKEN)?.join(' ');
       if (words === undefined) continue;
       const isPrefix = phraseStar === '*' || (isQuoted ? given.trimEnd() : given).endsWith('*');
+      const isExcluded = minus === '-' || isNegated;
+      const operatorWord = isExcluded ? undefined : OPERATOR_WORDS.get(word?.toLowerCase() ?? '');
       lastTerm = pieces.length;
       pieces.push({
         kind: 'term',
-        isExcluded: minus === '-' || isNegated,
+        isExcluded,
+        ...(operatorWord && { operatorWord }),
         term: { isPrefix, isQuoted, words },
       });
       isNegated = false;
@@ -235,19 +261,24 @@ function readPieces(query: string): { readonly hasDeepGroups: boolean; readonly 
     isNegated = false;
   }
   readWords(text.slice(from));
-  return { hasDeepGroups, pieces };
+  return { hasDeepGroups, hasLoneMark, pieces };
 }
 
 interface OpenGroup {
+  /** An `or` behind an item or a `not`, until something stands behind it. */
+  awaiting?: OperatorWord | undefined;
   readonly excluded: Item[];
   followsItem: boolean;
   readonly isExcluded: boolean;
   joinsPrevious: boolean;
+  /** One set for the whole query. */
+  readonly operatorWords: Set<OperatorWord>;
   readonly required: Item[][];
 }
 
-const openGroup = (isExcluded: boolean): OpenGroup => ({
+const openGroup = (isExcluded: boolean, operatorWords: Set<OperatorWord>): OpenGroup => ({
   excluded: [],
+  operatorWords,
   required: [],
   followsItem: false,
   isExcluded,
@@ -255,6 +286,10 @@ const openGroup = (isExcluded: boolean): OpenGroup => ({
 });
 
 function add(into: OpenGroup, item: Item, isExcluded: boolean): void {
+  const { awaiting } = into;
+  // An OR in front of an exclusion joins nothing.
+  if (awaiting && !(awaiting === 'or' && isExcluded)) into.operatorWords.add(awaiting);
+  into.awaiting = undefined;
   if (isExcluded) into.excluded.push(item);
   else if (into.joinsPrevious) into.required.at(-1)?.push(item);
   else into.required.push([item]);
@@ -279,21 +314,27 @@ function close({ excluded, isExcluded, required }: OpenGroup, outer: OpenGroup):
  * around it.
  */
 export function parseQuery(query: string): ParsedQuery {
-  const { hasDeepGroups, pieces } = readPieces(query);
-  const whole = openGroup(false);
+  const { hasDeepGroups, hasLoneMark, pieces } = readPieces(query);
+  const operatorWords = new Set<OperatorWord>();
+  const whole = openGroup(false, operatorWords);
   const around: OpenGroup[] = [];
   let into = whole;
   for (const piece of pieces) {
     switch (piece.kind) {
-      case 'term':
-        add(into, piece.term, piece.isExcluded);
+      case 'term': {
+        const { isExcluded, operatorWord, term } = piece;
+        const isBetween = into.followsItem && !into.joinsPrevious;
+        add(into, term, isExcluded);
+        if (operatorWord === 'not' || isBetween) into.awaiting = operatorWord;
         break;
+      }
       case 'or':
         into.joinsPrevious = into.followsItem;
+        into.awaiting = undefined;
         break;
       case 'open':
         around.push(into);
-        into = openGroup(piece.isExcluded);
+        into = openGroup(piece.isExcluded, operatorWords);
         break;
       case 'close': {
         const outer = around.pop() ?? whole;
@@ -305,7 +346,8 @@ export function parseQuery(query: string): ParsedQuery {
         piece satisfies never;
     }
   }
-  return { hasDeepGroups, query: { excluded: whole.excluded, required: whole.required } };
+  const { excluded, required } = whole;
+  return { hasDeepGroups, hasLoneMark, operatorWords, query: { excluded, required } };
 }
 
 const sameTerm = ({ isPrefix, keepsMarks, words }: Term): string =>
