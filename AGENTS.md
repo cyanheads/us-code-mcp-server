@@ -152,7 +152,9 @@ src/
     index-update.ts              # Page, download, build, checks, publication
     index-builder.ts             # Zip to SQLite; schema.ts holds the DDL and SCHEMA_VERSION
     us-code-index.ts             # Units, texts, notes; .search and .references hold the rest
+    change-notes.ts              # Which notes record adjusted amounts or an end
     code-search.ts               # Full-text search; code-references.ts lists citations
+    provision-headings.ts        # Headings that put a hit first
     index-reader.ts              # Every SQL statement on an open index runs here
     index-fault.ts               # What a failed read says: a damaged file is built again
     query-syntax.ts              # Query to terms and groups; search-query.ts, name-query.ts

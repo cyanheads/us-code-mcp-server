@@ -86,7 +86,7 @@ export const ReleaseSchema = z.object({
 
 ### Scope inputs
 
-`within` (search, references) and `unit` (browse) take a title, a chapter, or a key. A bare title number (`42`, `18a`) means the title in these two inputs only. Blank is unset. A citation can have its heading behind it (`42 U.S.C. ch. 21: Civil rights`). A `within` that names two units covers both, and the notice names them. A list, a range, or a name that is no unit is refused. A subdivision in `within` covers its whole section, with a notice. Among titles and chapters the only such case is `26 U.S.C. ch. 38`, a repealed and a live chapter.
+`within` (search, references) and `unit` (browse) take a title, a chapter, a set of court rules, or a key. A set is named by any name that `uscode_get_section` reads in front of a rule number, as long as it has `Rules`, `Rule`, or `R.`, or is initials: `Fed. R. Evid.`, `FRCP`, `Federal Rules of Evidence (FRE)`, `Supplemental Admiralty Rules`, or the heading as printed. `Supp. R.` and `Supplemental Rules` mean both supplemental sets: `within` covers both and names them, and `unit` lists the admiralty set and names the key of the other. `Social Security`, `Admiralty`, and `Civil` alone are refused. A bare title number (`42`, `18a`) means the title in these two inputs only. Blank is unset. A citation can have its heading behind it (`42 U.S.C. ch. 21: Civil rights`). A `within` that names two units covers both, and the notice names them. A list, a range, or a name that is no unit is refused. A subdivision in `within` covers its whole section, with a notice. Among titles and chapters the only such case is `26 U.S.C. ch. 38`, a repealed and a live chapter.
 
 ### Rendering in `format()`
 
@@ -108,7 +108,7 @@ Rows in search, browse, and reference results share these fields:
 | `location` | string | Ancestors joined with ` › `, title first |
 | `sourceUrl` | string, optional | Official page on uscode.house.gov |
 
-`current` does not rule out a repeal, an end, or an amendment that the text does not show. OLRC tells of those in notes with topic `prospectiveAmendment`, which `guidance` of `uscode_get_section` names.
+`current` does not rule out a repeal, an end, an amendment, or an adjusted amount that the text does not show. OLRC tells of those in notes, mostly with topic `prospectiveAmendment`, and `guidance` of `uscode_get_section` names the ones it can tell by topic and heading.
 
 ### Errors from shared code
 
@@ -147,7 +147,7 @@ The last two have their own recovery hint in place of the declared one: `Call th
 
 ### `uscode_get_section`
 
-**Description:** `Read provisions of the United States Code by citation: text, source credit, and notes. Accepts forms such as "42 U.S.C. § 1983", "26 USC 501(c)(3)", "section 552(a) of title 5", "42 U.S.C. §§ 1981-1983", "5 U.S.C. § 552(b)(6), (7)(C)", "Fed. R. Civ. P. 12(b)(6)", "Fed. R. Evid. 702 advisory committee’s note to 2000 amendment", "UCMJ art. 120", "18 U.S.C. App. 3 § 4", a statute URL from uscode.house.gov, law.cornell.edu, or govinfo.gov, or a key returned by another tool. Repealed, transferred, and omitted sections resolve to their placeholder and what it points to. A citation can have the heading of its provision behind it, as in "18 U.S.C. § 2: Principals". A citation that names two provisions returns both. A provision over 40,000 characters returns an outline whose keys can be passed back. Notes (amendments, effective dates, short titles, prior text) are listed by number and topic, and returned in full when selected with notes.`
+**Description:** `Read provisions of the United States Code by citation: text, source credit, and notes. Accepts forms such as "42 U.S.C. § 1983", "26 USC 501(c)(3)", "section 552(a) of title 5", "42 U.S.C. §§ 1981-1983", "5 U.S.C. § 552(b)(6), (7)(C)", "Fed. R. Civ. P. 12(b)(6)", "Fed. R. Evid. 702 advisory committee’s note to 2000 amendment", "UCMJ art. 120", "18 U.S.C. App. 3 § 4", a statute URL from uscode.house.gov, law.cornell.edu, or govinfo.gov, or a key returned by another tool. Repealed, transferred, and omitted sections resolve to their placeholder and what it points to. A citation can have the heading of its provision behind it, as in "18 U.S.C. § 2: Principals". A citation that names two provisions returns both. A provision over 40,000 characters returns an outline whose keys can be passed back. Notes (amendments, effective dates, short titles, prior text) are listed by number and topic, and returned in full when selected with notes. detail: "text" leaves out the source credit and the list of notes.`
 
 **Input:**
 
@@ -155,10 +155,10 @@ The last two have their own recovery hint in place of the declared one: `Call th
 z.object({
   citations: z.array(z.string()).min(1)
     .describe('Citations, keys, or statute URLs, any number of them. One call returns up to 25 provisions, or answers up to 200 citations; the rest come back in deferred, in order.'),
-  detail: z.enum(['auto', 'outline', 'full']).default('auto')
-    .describe('auto: text inline up to 40,000 characters per provision, an outline above that. outline: structure, status, and the number of notes, for checking that citations exist. full: the whole text and every selected note whatever the size, one provision per call. In each of them, guidance names the notes that tell of a change the text does not show.'),
+  detail: z.enum(['auto', 'text', 'outline', 'full']).default('auto')
+    .describe('auto: text inline up to 40,000 characters per provision, an outline above that, with the source credit and a list of the notes. text: the same without the source credit and the list, for pinpoints and batches. outline: structure, status, and the number of notes, for checking that citations exist. full: the whole text and every selected note whatever the size, one provision per call. In each of them, guidance names the notes on a change the text does not show, on adjusted amounts, or on a termination date that it can tell by topic and heading.'),
   notes: z.array(z.string().max(200)).max(100).default([])
-    .describe('Notes to return in full: "all", note numbers from a previous answer, or topics such as amendments, effectiveDate, effectiveDateOfAmendment, shortTitleOfAmendment, codification, priorProvisions, prospectiveAmendment, or miscellaneous. prospectiveAmendment tells of a repeal, an end, an amendment, or an adjusted amount that the text does not show. An effective date can be under either of its two topics. The notes of an advisory committee under a court rule are all miscellaneous, so pass their numbers. Omitted, notes are only listed, and with detail outline only counted.'),
+    .describe('Notes to return in full: "all", note numbers from a previous answer, or topics such as amendments, effectiveDate, effectiveDateOfAmendment, shortTitleOfAmendment, codification, priorProvisions, prospectiveAmendment, or miscellaneous. prospectiveAmendment tells of a repeal, an end, an amendment, or an adjusted amount that the text does not show. Other adjusted amounts are under miscellaneous, and other ends under terminationDate or miscellaneous. An effective date can be under either of its two topics. The notes of an advisory committee under a court rule are all miscellaneous, so pass their numbers. Omitted, notes are only listed, and with detail text or outline only counted.'),
 })
 ```
 
@@ -171,7 +171,7 @@ z.object({
     input: z.string().describe('The citation this entry answers. A list, a range, or several citations in one string yield one entry per provision, each with a citation that gives the same answer alone.'),
     outcome: z.enum(['found', 'ambiguous', 'enclosing_provision', 'subdivision_not_found', 'not_found', 'unparsed'])
       .describe('found: one provision. ambiguous: the citation names more than one, all returned. enclosing_provision: the label is printed inside the returned provision, where OLRC does not mark it separately or marks it in another place. subdivision_not_found: the section exists and the label does not; the closest level that exists is returned. not_found: no such unit. unparsed: not read as a citation, or followed by words that are not the heading of what it names.'),
-    guidance: z.string().optional().describe('What to do next when the outcome is not found, what was set aside or left out of the citation, where an earlier section with this number is now, which notes of an advisory committee are meant, or which notes tell of a change that the text does not show.'),
+    guidance: z.string().optional().describe('What to do next when the outcome is not found, what was set aside or left out of the citation, where an earlier section with this number is now, which notes of an advisory committee are meant, or which notes tell of a change that the text does not show, of adjusted amounts, or of a termination date.'),
     units: z.array(UnitSchema.describe('One provision')).describe('Provisions returned. Empty for not_found and unparsed.'),
   }).describe('Answer to one citation')).describe('One entry per cited provision, in input order.'),
   deferred: z.array(z.string()).describe('Citations not processed in this call. Pass them as citations in the next one. The unread part of a range stays one range.'),
@@ -192,23 +192,24 @@ z.object({
 | `text?` | string | Statutory text. Absent when an outline is returned or the unit has none (`characters` is then 0) |
 | `outline?` | `[{ key, label, heading?, characters }]` | Direct children of the selected level |
 | `footnotes?` | `[{ marker, note?, text }]` | OLRC's editorial footnotes to the text and notes returned. `[^11]` in the text matches marker `11`; `note` is the number of the note a footnote belongs to |
-| `sourceCredit?` | string | The source credit as printed: enactment and amendment history |
-| `sourceCreditLaws?` | `[{ law?, provision?, date?, url?, statutesAtLarge: string[], statutesAtLargeUrl? }]` | Its laws, in OLRC's order. `law` is `Pub. L. 111–203`, `June 6, 1934, ch. 404`, or `R.S.` (no date), and `uscode_find_references` accepts it as a target. The URL opens the first page. Reorganization plans, executive orders, and resolutions are named only in `sourceCredit`. Absent when the credit names no law, as for most court rules |
+| `sourceCredit?` | string | The source credit as printed: enactment and amendment history. Absent with `detail` `text` or `outline` |
+| `sourceCreditLaws?` | `[{ law?, provision?, date?, url?, statutesAtLarge: string[], statutesAtLargeUrl? }]` | Its laws, in OLRC's order. `law` is `Pub. L. 111–203`, `June 6, 1934, ch. 404`, or `R.S.` (no date), and `uscode_find_references` accepts it as a target. The URL opens the first page. Reorganization plans, executive orders, and resolutions are named only in `sourceCredit`. Absent without `sourceCredit`, and when the credit names no law, as for most court rules |
 | `pointsTo?` | `[{ citation, key?, from: 'heading' \| 'codification_note' }]` | On placeholders: where OLRC's own heading or note points |
 | `noteCount` | integer | Notes under the unit |
-| `notes?` | `[{ number, topic?, group?, heading?, characters, text? }]` | Every note, listed. `text` only on selected notes. Absent with `outline` unless `notes` asks for some: a list of 167 notes is 50 KB, and an outline checks up to 25 citations |
+| `notes?` | `[{ number, topic?, group?, heading?, characters, text? }]` | Every note, listed. `text` only on selected notes. Absent with `outline` unless `notes` asks for some: a list of 167 notes is 50 KB, and an outline checks up to 25 citations. With `text`, only the entries that `notes` selects, and absent when it selects none. A selected note that does not fit keeps its entry without `text` |
 | `unmatchedNotes?` | string[] | Selectors that matched nothing |
 
 **Selection and size rules:**
 
 1. `citations` takes any number. Expand them in order until 25 provisions are taken (1 with `detail: 'full'`), or 200 citations are answered, which stops a long list of numbers that do not exist. An empty citation is `unparsed` and is one of the 200. The rest go to `deferred` as given, and the rest of a list or of a range of subdivisions stays one citation, and a range stops where the page fills: its remainder is deferred as one range, `42 U.S.C. §§ 81 to 20000`, never as a list. `42 U.S.C. §§ 1 to 20000` alone names 8,482 records. An ambiguous citation is never split; one that would pass the limit is deferred whole, unless it comes first. What is deferred resolves to what the original would have: a single `§` stays single, an edition goes with every piece, per-item `et seq.` or `ff.` stays with its own section, and a trailing `note` or `et seq.` goes with the last.
-2. With `auto`, a provision's inline text and selected notes together hold at most 40,000 characters. Text is placed first; text over the budget becomes `outline` and uses none of it. Selected notes then take what is left, in order, each whole. A note that does not fit keeps `characters` without `text`, with guidance to select fewer by number. 25 provisions therefore hold at most 1,000,000 characters. A note is selected by `"all"`, by its number, or by its topic, where letter case, spaces, `_`, `-`, and a closing `s` do not count.
+2. With `auto` and `text`, a provision's inline text and selected notes together hold at most 40,000 characters. Text is placed first; text over the budget becomes `outline` and uses none of it. Selected notes then take what is left, in order, each whole. A note that does not fit keeps `characters` without `text`, with guidance to select fewer by number. 25 provisions therefore hold at most 1,000,000 characters. A note is selected by `"all"`, by its number, or by its topic, where letter case, spaces, `_`, `-`, and a closing `s` do not count.
 3. A part with no smaller part is returned whole when it is the call's only provision: an unlabelled section (3 exceed 40,000; the largest is Reorganization Plan No. 3 of 1967, 105,419), a subdivision without children (largest 7 U.S.C. 136w–8(b)(3)(B), 120,505), or one selected note (largest 26 U.S.C. 141 note 7, 171,989). In a larger batch, such a part returns `characters` only, with guidance to request it alone.
 4. `context` is outside the budget. It holds the levels above one selected subdivision, 13,961 characters at the largest sampled.
 5. `full` ignores the budget. Its largest real answer is 42 U.S.C. 1395ww with all notes, 840,865 characters.
-6. `outline` omits `text`, `context`, `sourceCredit`, and footnotes to the text, lists direct children, and counts the notes. When `notes` selects some, all are listed and those are returned. `guidance` names the changes the text does not show, as in the other two.
-7. Hierarchy units (title, chapter, …) are accepted. They return heading, status, and notes, and guidance naming `uscode_browse_titles`. Eleven of them print text of their own, such as the appellate forms (`/us/usc/t28a/courtRules/App/1A`), and return it like any provision.
-8. `subdivision_not_found` returns the closest level that exists: its outline when it has labelled children, its text when it has none.
+6. `outline` omits `text`, `context`, `sourceCredit`, and footnotes to the text, lists direct children, and counts the notes. When `notes` selects some, all are listed and those are returned. `guidance` names the changes the text does not show, adjusted amounts, and termination dates, as in the others.
+7. `text` is `auto` without `sourceCredit`, `sourceCreditLaws`, and the entries of notes that were not selected. `noteCount`, `unmatchedNotes`, sizes, outcomes, `deferred`, and `guidance` are those of `auto`. It serves pinpoints and lists over one section, where `auto` repeats the credit and the list of notes for every item.
+8. Hierarchy units (title, chapter, …) are accepted. They return heading, status, and notes, and guidance naming `uscode_browse_titles`. Eleven of them print text of their own, such as the appellate forms (`/us/usc/t28a/courtRules/App/1A`), and return it like any provision.
+9. `subdivision_not_found` returns the closest level that exists: its outline when it has labelled children, its text when it has none.
 
 245 of 51,596 units with text exceed 40,000 characters. The median is 1,283, the 99th percentile 27,806, the largest 379,201.
 
@@ -237,7 +238,8 @@ z.object({
 | appendix of a title without one | For title 46, that the appendix was eliminated when the title was enacted into positive law; otherwise `The current Code has no appendix to title <t>.` Either adds the revision-note search when that finds the old number |
 | no such chapter, rule, plan, or key; a hierarchy unit | Names `uscode_browse_titles` with the unit to look in |
 | other appendix item | `That appendix item cannot be addressed by number. Call uscode_browse_titles with unit <appendix key>.` |
-| note citation | `The citation points to a note under this section. Notes are listed; pass notes with a topic or number to read one.` |
+| note citation | `The citation points to a note under this section. Pass notes with a topic or number to read one; detail: "auto" lists them.` |
+| note citation, and no unit it names has a note | `The citation points to a note, and <unit> has none. To search the notes of the whole Code, call uscode_search_sections with in: "notes".` 8,252 of 51,013 current sections have none |
 | et seq. | `Only the first section is returned. Call uscode_browse_titles with unit <parent key> for what follows.` |
 | `ff.` after a number that also exists with those letters | `"ff." can mean what follows § <n>, or be part of § <n>ff. Write <t> U.S.C. § <n> et seq. or <t> U.S.C. § <n>ff.` The outcome is `unparsed` |
 | edition, name, or remark | `<parenthetical> was set aside. The text is current through the release point.` Several are listed in one sentence, and one without parentheses is quoted: `(Title IX), "as amended", and (2018) were set aside.` |
@@ -264,10 +266,20 @@ z.object({
 | range of subdivisions with an unmarked end | `A range is listed only when OLRC marks both of its ends.` |
 | UCMJ article that no heading prints | `No heading in 10 U.S.C. ch. 47 prints article <n>. Nearest: art. <a> (<citation>), art. <b> (<citation>).` plus, for sections between them, `<citation> stands between them and names no article: the heading of a repealed section has none.` |
 | change that the text does not show | `OLRC marks a change to <unit> that the text does not show: note <n> (<heading>). Read it before quoting: pass notes: ["prospectiveAmendment"].` With several notes, `changes` and `Read them`. See below |
+| note on adjusted amounts | `OLRC has a note on adjusted amounts under <unit>: note <n> (<heading>). Amounts in force can differ from the text. Read it before quoting: pass notes: ["<n>"].` With several, `notes on` and `Read them`. See below |
+| note on a termination date | `OLRC has a note on a termination date under <unit>: note <n> (<heading>). Read it before quoting: pass notes: ["terminationDate"].` With several, `notes on` and `Read them`. See below |
 
 "Section of an act" covers any law form that `uscode_find_references` accepts, and the name of an act with a section when that tool answers it or lists targets for it. A name with its law and no section gets "law without a section". A sentence that two subdivisions of one section share is given once.
 
-**Changes the text does not show.** A live provision with `prospectiveAmendment` notes of its own, or inside a unit with them, says so in `guidance`, with any `detail`. A note headed `Amendment of Analysis` on a unit around the provision is not named. A placeholder gets none. When the notes are on a unit around it, the sentence reads `… to <unit>, which holds <citation>, …: call uscode_get_section with citations: ["<key of unit>"], notes: ["prospectiveAmendment"].` When the notes do not fit beside the text, the call is `pass detail: "outline", notes: ["prospectiveAmendment"].` When the answer has the text of every one of them, no call is given. Two units with one citation are named by key. The revision-note row is given only when that search has at least one hit. The search rows hand over calls that work: `"41:5"` leads to 41 U.S.C. § 6101, `"40:276a"` to 40 U.S.C. § 3142, `"section 501 of the former Appendix"` to 50 U.S.C. § 3901, and `"FACA § 10"` to 5 U.S.C. § 1009. Of 6,593 `priorProvisions` notes, 3,665 say that the number was another section's; the others tell where similar provisions stood, or speak of a section of an act, so the text of the note decides which of the two rows applies.
+**Changes the text does not show.** A live provision with `prospectiveAmendment` notes of its own, or inside a unit with them, says so in `guidance`, with any `detail`. A note headed `Amendment of Analysis` on a unit around the provision is not named. A placeholder gets none. When the notes are on a unit around it, the sentence reads `… to <unit>, which holds <citation>, …: call uscode_get_section with citations: ["<key of unit>"], notes: ["prospectiveAmendment"].` When the notes do not fit beside the text, the call is `pass detail: "outline", notes: ["prospectiveAmendment"].` When the answer has the text of every one of them, no call is given. Two units with one citation are named by key.
+
+**Adjusted amounts and termination dates.** OLRC records these in notes too. Only the unit's own notes count, a placeholder gets none, and `change-notes.ts` tells them by topic and heading:
+
+- Adjusted amounts: `miscellaneous` notes headed `Adjustment of Dollar Amounts`, `Adjustments for Inflation`, `Adjustment of Registration Fee Rate`, `Adjustment of Transaction Fee Rate`, or `Adjustment Based on Consumer Price Index`. 21 sections have one. A section that also has a `prospectiveAmendment` note gets both sentences (11 U.S.C. §§ 101, 507, 541, 707).
+- Ends: `terminationDate` notes whose heading has no `of <year> Amendment`, and `miscellaneous` notes headed `Sunset Provision` (28 U.S.C. § 1491) or `Expiration of Subsection (d)` (16 U.S.C. § 590z–2). They are named only when no `prospectiveAmendment` note is, on the unit or around it. 19 sections and three parts of 19 U.S.C. ch. 12 get the sentence.
+- Calls: amounts, and ends under `miscellaneous`, pass note numbers. An end passes `terminationDate` when the notes named are all those of that topic under the unit, and numbers otherwise (`/us/usc/t19/ch12/schII/pt2` also has `Termination Date of 2009 Amendment`, and gets `notes: ["7"]`). As for changes, `detail: "outline"` is added when the notes do not fit beside the text, and no call is given once the answer has them.
+
+The revision-note row is given only when that search has at least one hit. The search rows hand over calls that work: `"41:5"` leads to 41 U.S.C. § 6101, `"40:276a"` to 40 U.S.C. § 3142, `"section 501 of the former Appendix"` to 50 U.S.C. § 3901, and `"FACA § 10"` to 5 U.S.C. § 1009. Of 6,593 `priorProvisions` notes, 3,665 say that the number was another section's; the others tell where similar provisions stood, or speak of a section of an act, so the text of the note decides which of the two rows applies.
 
 **Errors:** `index_building`, `index_unavailable`.
 
@@ -275,7 +287,7 @@ z.object({
 
 ### `uscode_search_sections`
 
-**Description:** `Search the United States Code. in: "names" finds a law by its name, such as "Clean Air Act", and returns the section or other unit that prints the name, with the public law or act behind it where OLRC credits one. in: "text" searches section headings and statutory text. in: "notes" searches OLRC's notes: amendment history, effective dates, prior wording, and uncodified provisions. All words must appear; OR between two words accepts either; use "quotes" for a phrase, parentheses to group, as in marriage OR (civil action), a leading minus or NOT to exclude a word or a group, and a trailing * for a prefix. Word endings are matched loosely. Scope with within, for example "Title 42" or "42 U.S.C. ch. 21". Results are ordered by BM25 relevance, with headings weighted four times the text.`
+**Description:** `Search the United States Code. in: "names" finds a law by its name, such as "Clean Air Act", and returns the section or other unit that prints the name, with the public law or act behind it where OLRC credits one. in: "text" searches section headings and statutory text. in: "notes" searches OLRC's notes: amendment history, effective dates, prior wording, and uncodified provisions. All words must appear; OR between two words accepts either; use "quotes" for a phrase, parentheses to group, as in marriage OR (civil action), a leading minus or NOT to exclude a word or a group, and a trailing * for a prefix. OR and NOT are operators in upper case only. Word endings are matched loosely. Scope with within, for example "Title 42" or "42 U.S.C. ch. 21". Results are ordered by BM25 relevance, with headings weighted four times the text. In text, provisions whose heading is exactly the query come first; letter case and punctuation do not count.`
 
 **Input:**
 
@@ -284,7 +296,7 @@ z.object({
 | `query` | string, min 1 | | `Words to find, for example whistleblower OR (retaliation employee) -military. For a law, its name with in: "names": the article in front of it is left out, and so is a year at its end that no name has.` |
 | `in` | `text` \| `notes` \| `names` | `text` | One corpus per call: BM25 values from different indexes do not compare |
 | `within` | string, optional | | See Scope inputs |
-| `note_topics` | string[] | `[]` | Only with `in: 'notes'`; otherwise it is set aside and the notice says so. Letter case, spaces, `_`, `-`, and a closing `s` do not count. A topic that no note has is named in `notice`, with the list of all, and with no known topic left nothing is searched. The description names the common topics: `amendments`, `effectiveDate`, `effectiveDateOfAmendment`, `shortTitleOfAmendment`, `priorProvisions`, `historicalAndRevision`, `codification`, `removalDescription`, `referencesInText`, `transferOfFunctions`, `executiveOrder`, `prospectiveAmendment`, which tells of changes that the text does not show, and `miscellaneous`, which holds most uncodified provisions |
+| `note_topics` | string[] | `[]` | Only with `in: 'notes'`; otherwise it is set aside and the notice says so. Letter case, spaces, `_`, `-`, and a closing `s` do not count. A topic that no note has is named in `notice`, with the list of all, and with no known topic left nothing is searched. The description names the common topics: `amendments`, `effectiveDate`, `effectiveDateOfAmendment`, `shortTitleOfAmendment`, `priorProvisions`, `historicalAndRevision`, `codification`, `removalDescription`, `referencesInText`, `transferOfFunctions`, `executiveOrder`, `terminationDate`, `prospectiveAmendment`, which tells of changes that the text does not show, and `miscellaneous`, which holds most uncodified provisions and the notes on adjusted dollar amounts |
 | `limit`, `offset` | | 10, 0 | |
 
 `text` leaves out repealed, transferred, and other placeholders, which hold no statutory text. `notes` and `names` cover them, since 6% of short-title notes sit on a placeholder. Each row carries `status`.
@@ -301,12 +313,14 @@ clause = item (OR item)*  |  (- | NOT) item
 item   = word | word* | "phrase" | "phrase"* | ( query )
 ```
 
-- An upper-case `AND` is dropped. An upper-case `OR` joins only the two things right beside it, so `clean air OR water` is `clean` and either `air` or `water`, and in `clean -air OR water` it joins nothing.
+- An upper-case `AND` is dropped. An upper-case `OR` joins only the two things right beside it, so `clean air OR water` is `clean` and either `air` or `water`, and in `clean -air OR water` it joins nothing. In lower case, `or` and `not` are words like any other, and the notice says so where upper case would have made them an operator.
 - A minus or `NOT` excludes the thing behind it from the group it stands in: `-(a b)` excludes texts with both, `-(a OR b)` texts with either. A group of nothing but exclusions gives them to the group around it.
-- A parenthesis behind a word is part of it (`501(c)(3)`, `(re)-entry`). One without a partner is left out. Parentheses are read 20 deep; deeper ones are left out and the notice says so.
+- A parenthesis behind a word is part of it (`501(c)(3)`, `(re)-entry`). One without a partner is left out. Parentheses are read 20 deep; deeper ones are left out and the notice says so. A quotation mark without a partner is left out, and the notice says so.
 - `1395w-4` becomes the phrase `"1395w 4"`. The star of a phrase counts on either side of its closing mark: `"tax fra*"` is `"tax fra"*`.
 
 `search-query.ts` quotes every term for FTS5, so no caller character reaches the FTS grammar. `effectiveQuery` gives the same query when it is sent again.
+
+**Order.** In `text`, provisions whose heading is the query come before all other hits, and BM25 orders each of the two groups, before `limit` and `offset` apply. The heading is the query when both have the same letters and digits in the same order. Letter case, accents, spaces, and punctuation do not count, quotation marks included, nor does the `Art. N.` in front of a heading in 10 U.S.C. ch. 47. Word endings count: `New drug` is not the heading `New drugs`. An upper-case `AND` is a word of the query here. A query with `OR`, an exclusion, or a prefix is never a heading. Only hits are moved: `rulemaking` does not bring up 5 U.S.C. § 553 (`Rule making`), which does not have that word. `notes` and `names` are ordered by BM25 alone.
 
 **Names** (`name-query.ts`): a `the` in front of the query, or of a group in it, is left out. A year at the end is left out when no name in the Code has it with these words and one in the part searched matches without it. Words in quotation marks stay as they are.
 
@@ -327,6 +341,9 @@ A trailing `*` needs three characters before it. The search indexes hold stems (
 | Zero hits and none of the above | `Nothing in the Code matches. Try other words, or the official name of the law.` |
 | A topic that no note has | `No note in the Code has the topic <a or b>. OLRC's topics: <all, most frequent first>.` When no given topic is known, the last five rows about the query, `within`, and topics are left out |
 | Parentheses over 20 deep | `Parentheses more than 20 deep were left out, and the words in them are not grouped.` |
+| A quotation mark without a partner | `A quotation mark without a partner was left out.` |
+| Lower-case `or` between two things that `OR` would join | `"or" was searched as a word. Write OR to accept either side, with parentheses around a side of several words.` |
+| Lower-case `not` in front of something that `NOT` would exclude | `"not" was searched as a word. Write NOT or a leading minus to exclude.` |
 | A year left out of a name | `No name matches with the year <year>, so it was left out.` and, with rows, `These can be laws of another year.` |
 | `note_topics` with another `in` | `note_topics applies to in: "notes" only and was set aside.` |
 | Rows, `in` is not `names`, and names match | `<n> names of laws match` or `1 name of a law matches`, then `. Call again with in: "names" to find the law itself.` |
@@ -335,19 +352,21 @@ A trailing `*` needs three characters before it. The search indexes hold stems (
 | Query parses as a citation | `This reads as a citation. Call uscode_get_section with "<query>".` |
 | Query parses as a law | `To list the sections this law enacted, amended, or repealed, call uscode_find_references with "<query>".` |
 
+The notices on `or` and `not` are given once each. They are left out when the query is the heading of a provision it finds (see Order), when `in` is `names` and a name matches, and when the query reads as a citation of the Code, a law, or a section of an act, for which another notice names the tool to call.
+
 **Errors:**
 
 | reason | code | when | recovery |
 |:--|:--|:--|:--|
 | `invalid_query` | ValidationError | No searchable word, a prefix under three characters, too many terms (over 50, or over 10 with a `*`), over 100 words with those in phrases and those a prefix stands for, or over 1,000 words with repeats | `Give 1 to 50 words to match, at most 10 of them with a * after three or more letters, or call uscode_browse_titles to look through a title.` |
-| `within_not_found` | NotFound | `within` names no unit | `Call uscode_browse_titles with no unit to list titles, then pass a key it returns as within.` |
+| `within_not_found` | NotFound | `within` names no unit | `Call uscode_browse_titles with no unit to list titles, then pass a key it returns as within. Court rules are in appendix titles: 28a civil, appellate, and evidence, 18a criminal, 11a bankruptcy.` |
 | `limit_too_large` | ValidationError | Above the cap with clamping off | `Ask for 500 rows or fewer and continue with offset.` |
 
 Plus the two index errors.
 
 ### `uscode_browse_titles`
 
-**Description:** `List the titles and appendices of the United States Code, or the next level down inside one: subtitles, chapters, subchapters, parts, and sections, with headings and status. With no unit, returns every title with its positive-law status and section count, plus the state of the index. unit takes "Title 42", "42 U.S.C. ch. 21", or a key from an earlier answer.`
+**Description:** `List the titles and appendices of the United States Code, or the next level down inside one: subtitles, chapters, subchapters, parts, and sections, with headings and status. With no unit, returns every title with its positive-law status and section count, plus the state of the index. unit takes "Title 42", "42 U.S.C. ch. 21", "Fed. R. Evid.", or a key from an earlier answer.`
 
 **Input:** `unit?: string`, `limit` (100), `offset` (0).
 
@@ -366,7 +385,7 @@ At the root the notice reads `Title 53 is reserved and is not listed.` A section
 
 **Enrichment:** `totalCount`, `notice?`.
 
-**Errors:** `unit_not_found` (NotFound; `Name the title with a chapter ("42 U.S.C. ch. 21"), or call uscode_browse_titles with no unit to list titles and their keys.`), `limit_too_large` (`Ask for 500 rows or fewer and continue with offset.`), the two index errors.
+**Errors:** `unit_not_found` (NotFound; `Name the title with a chapter ("42 U.S.C. ch. 21"), or call uscode_browse_titles with no unit to list titles and their keys. Court rules are in appendix titles: 28a civil, appellate, and evidence, 18a criminal, 11a bankruptcy.`), `limit_too_large` (`Ask for 500 rows or fewer and continue with offset.`), the two index errors.
 
 ### `uscode_find_references`
 
@@ -408,7 +427,7 @@ At the root the notice reads `Title 53 is reserved and is not listed.` A section
 
 Each takes `, § 504` after it or `section 504 of` before it, parts of the law on either side (`title VII of Pub. L. 88-352, § 703`, including abbreviated divisions `tit.`, `subtit.`, `pt.`, `subpt.`, `div.`, `subdiv.`, `ch.`, `chap.`, `subch.`, `subchap.`, `art.` with a required period), and may end with its date, Statutes at Large pages, year, and `as amended`: `Pub. L. 93-112, § 504, Sept. 26, 1973, 87 Stat. 394 (1973)`. A leading signal (`See`, `cf.`, `accord`, …) is set aside and reported in `notice`. A section of the Revised Statutes can go without a mark (`R.S. 1979`, `section 1979, Revised Statutes`). Bare `117-228`, several sections, and the statutes of a state (`Colo. Rev. Stat. § 18-1-101`, `R.S. 14:30`) are refused.
 
-**A law by its name.** `Clean Air Act § 111`, `section 504 of the Rehabilitation Act of 1973`, or a name with its section and no other law. The name is matched as a whole against the names index: letter case, dashes, quotation marks, commas, `&` for `and`, a leading `the`, and a closing `as amended` do not count. A name without its year also stands for those that add one, when none is as given. Words that are no name (`this Act`, `special court`) match nothing. A law written beside its name (`Rehabilitation Act of 1973, Pub. L. 93-112, § 504`) is what is looked up, and the name is set aside. The answer says how the name was read, and an ambiguous name is refused with targets to copy.
+**A law by its name.** `Clean Air Act § 111`, `section 504 of the Rehabilitation Act of 1973`, or a name with its section and no other law. The name is matched as a whole against the names index: letter case, dashes, quotation marks, commas, `&` for `and`, a leading `the`, and a closing `as amended` do not count. A name without its year also stands for those that add one, when none is as given. When nothing has the whole name, it is compared again without a short form in parentheses behind it: `Clean Air Act (CAA) § 111`, `Americans with Disabilities Act (ADA) of 1990 § 302`, `Clean Air Act (the "Act") § 111`. A short form is `Act`, `the Act`, or 3 to 10 capitals that are initials of the name's words in their order, so `Copyright Act (UK)` and `Clean Air Act (CWA)` keep their parentheses and are refused. The whole name goes first because OLRC prints an `Uninterrupted Scholars Act (USA)`. When no whole name matches in any year, the refusal gives the laws whose names hold all the words (below). Words that are no name (`this Act`, `special court`) match nothing. A law written beside its name (`Rehabilitation Act of 1973, Pub. L. 93-112, § 504`) is what is looked up, and the name is set aside. The answer says how the name was read, and an ambiguous name is refused with targets to copy.
 
 | Case | Notice, or the refusal's message |
 |:--|:--|
@@ -419,10 +438,27 @@ Each takes `, § 504` after it or `section 504 of` before it, parts of the law o
 | A law beside its name | Notice: `"<name>" was set aside: only <target> is looked up.` |
 | One law, no section | Refused: `"<name>" is a name given with <law>, which can hold more than the act. Add a section to the name, or ask for "<law>".` |
 | Several laws | Refused: `"<name>" is the name of <n> laws. <k> of them have a § <s> in a source credit: <targets>.`, or `No source credit has a § <s> of any of them: …`, or without a section `Ask for one of them: …` |
-| Positive-law act section | Refused: `"<input>" can mean "<Code target>" (<heading>), or "<law target>" (<act name>).` (or `or one of these laws: …`) whenever a section with that number stands in a positive-law title where the matched name stands and a matched law appears in that section's source credit or in the title's `enacting` note |
-| A name that OLRC gives without a law | Refused: `OLRC gives no law with the name "<name>". It stands in <places>.`, plus `With a year it is the name of <targets>.` The recovery names the call that reads the note when there is no such target |
-| A name that exists only in other years | Refused: `OLRC gives no law the name "<name>". With another year or without one: <targets>.` |
-| No such name, several sections | Refused: `"<input>" was not read as a section or a law.` plus `OLRC gives no law the name "<name>".` or `A target is one section: ask for one at a time.` |
+| Positive-law act section | Refused: `"<input>" can mean "<Code target>" (<heading>), or "<law target>" (<act name>).` (or `or one of these laws: …`), when a positive-law title where the name stands has a section with that number and either a law with the name is in the section's source credit or the title's `enacting` note, or the name stands without a law and the section is in the unit that OLRC's note calls by the name. For a name without a law, the laws offered are those that have the name with a year; with none, the message ends after the Code target. The recovery is `Call again with one of the targets in the message, or read the Code section with uscode_get_section.` |
+| A name that OLRC gives without a law, when the number is in no such unit or no section is given | Refused: `OLRC gives no law with the name "<name>". It stands in <places>.`, plus `With a year it is the name of <targets>.` The recovery names the call that reads the note when there is no such target |
+| A name that exists only in other years | Refused: `OLRC gives no law the name "<name>". With another year or without one: <targets>.` A Code section found as above comes first, with the name that leads to it (`"5 U.S.C. § 706" (Administrative Procedure Act: Scope of review)`), and the recovery then names `uscode_get_section` too |
+| A shortened name | Refused: `OLRC gives no law the name "<name>". Names with these words: <targets>.` See below |
+| No name holds the words, or the target lists several sections | Refused: `"<input>" was not read as a section or a law.` plus `OLRC gives no law the name "<name>".` or `A target is one section: ask for one at a time.` |
+
+**The unit a name without a law is about.** The note has topic `shortTitle`. On a chapter or subchapter it covers that unit. On a section, its opening words (`This section`, `This subchapter`, `This chapter`, …) name the kind of unit, and the nearest unit of that kind around the section is the one. Any other opening gives no unit: `Chapter 35 of this title is popularly known as` (44 U.S.C. § 101), or an act that the note quotes (41 U.S.C. § 8301). 29 names stand without a law in positive-law titles, and 21 of them lead to Code sections.
+
+**A shortened name.** Words are compared whole, in any order and without regard to case, and `&` is `and`. Small words, single letters and digits, `act`, and a year alone are not looked for. A year counts where a name with the other words has it, and is left out otherwise. Nothing is answered from such a match.
+
+One word alone can be an acronym. A name that prints it in capitals counts only when the acronym closes it: `Credit CARD Act of 2009` and `Cuban Liberty and Democratic Solidarity (LIBERTAD) Act`, but not `ADA Amendments Act`, where it is another act. A word typed in capitals finds only names that have it in capitals (`RICO` is not in `Puerto Rico`), unless `ACT` is typed so too. For an acronym with a section, only a Code section or a law with that section in a source credit is offered. With neither, the target is refused as one that no name holds.
+
+| Laws with the words | The message has |
+|:--|:--|
+| 1 to 5 | Each law as a target, those with the section in a source credit first. When some have no such credit, then `Only <laws> has a § <s> in a source credit.`, `No source credit has a § <s> of this law.`, or `… of any of these laws.` |
+| 6 to 20 | Those with the section in a source credit when they are five or fewer, then `<n> laws have names with these words, <k> of them with a § <s> in a source credit.` or `…, and no source credit has a § <s> of any of them.`, and `To list them all, call uscode_search_sections with in: "names", query: "<words>".` |
+| More than 20 | The count and the call. No section is looked up: among so many, one with the number is chance |
+
+Up to five names that OLRC gives without a law stand at the end with their places, when no Code section found leads to them and 20 laws or fewer have names with the words: `Without a law: Federal Tort Claims Act (note 1 of 28 U.S.C. § 2671).` They are no targets, and an acronym lists none.
+
+Without a section in the target, more than 5 laws give the count and the call. Up to 20 laws, a Code section found as above comes first, as `"28 U.S.C. § 2680(a)" (Federal Tort Claims Act: Exceptions)`. The query in the call is the words in lower case, so that none is read as an operator. The recovery is `If one of the names in the message is the act you mean, call again with its target. Otherwise give the full name of the act or its law.`, with `, or read its Code section with uscode_get_section` behind `its target` when there is one. A message without a target has the general recovery.
 
 **Notices** (joined into one string; the first is always present):
 
@@ -447,7 +483,7 @@ The laws left out are the numbers after `except for` in `currentThrough`. A law 
 
 **Enrichment:** `totalCount`, `citingUnitCount`, `selfReferenceCount?`, `notice`.
 
-**Errors:** `target_unparsed` (ValidationError, `target is neither one section nor a law, or is a name that leads to no one law`; also for a list or a range: `target names more than one section. Ask for one at a time.`, or `subdivision` or `provision` for what the list holds; `Give a section such as 47 U.S.C. § 230, a law such as Pub. L. 117-228, or a section of a law, by the full name of the act or by its law: "Clean Air Act § 111", "Pub. L. 93-112, § 504". To find the name or the law of an act, call uscode_search_sections with in: "names".`; a refused name with targets says `Call again with one of the targets in the message.`), `target_not_citable` (ValidationError, for titles, chapters, court rules, and plans, which OLRC does not link; `For a title or chapter, call uscode_browse_titles on it and ask for one of its sections. Court rules and plans have no list of references; search for their wording with uscode_search_sections, for example "rule 12" "Civil Procedure".`; a placeholder for several numbers has its own message and recovery, `Ask for one of its numbers alone, for example <citation>.`), `within_not_found` and `limit_too_large` as in search, the two index errors.
+**Errors:** `target_unparsed` (ValidationError, `target is neither one section nor a law, or is a name that leads to no one law`; also for a list or a range: `target names more than one section. Ask for one at a time.`, or `subdivision` or `provision` for what the list holds; `Give a section such as 47 U.S.C. § 230, a law such as Pub. L. 117-228, or a section of a law, by the full name of the act or by its law: "Clean Air Act § 111", "Pub. L. 93-112, § 504". To find the name or the law of an act, call uscode_search_sections with in: "names".`; a refused name with targets has the recovery given under A law by its name, or else `Call again with one of the targets in the message.`), `target_not_citable` (ValidationError, for titles, chapters, court rules, and plans, which OLRC does not link; `For a title or chapter, call uscode_browse_titles on it and ask for one of its sections. Court rules and plans have no list of references; search for their wording with uscode_search_sections, for example "rule 12" "Civil Procedure".`; a placeholder for several numbers has its own message and recovery, `Ask for one of its numbers alone, for example <citation>.`), `within_not_found` and `limit_too_large` as in search, the two index errors.
 
 ## Citation Resolver
 
@@ -457,10 +493,10 @@ A pure parser and a resolver over a small reader interface, all under `src/servi
 
 1. NFC, with at most 30 combining marks on one letter, the limit of Unicode's Stream-Safe Text Format. Every space character (U+00A0, U+2000 to U+200B, U+202F) becomes one space.
 2. `-`, U+2010 to U+2015, and U+2212 become `–`, the form OLRC's identifiers use.
-3. Quotation marks are dropped. Trailing `,`, `;`, `…`, and sentence periods are dropped, and so are parentheses around a whole citation, and the name of a web site behind a `|` (`| U.S. Code | US Law | LII`). What stands there is kept, and refuses the citation, when it holds a digit, `(`, a section sign, or words that can say which provision is meant (`subchapter XVIII`, `App. III`, `Social Security`). A message that quotes words of the citation has them with the apostrophes and dashes of the caller.
+3. Quotation marks are dropped. Trailing `,`, `;`, `…`, and sentence periods are dropped, and so are parentheses around a whole citation, and the name of a web site behind a `|` (`| U.S. Code | US Law | LII`). What stands there is kept, and refuses the citation, when it holds a digit, `(`, a section sign, or words that can say which provision is meant (`subchapter XVIII`, `App. III`, any spelling of `Supplemental` such as `Supp.`, `Suppl.`, or `Supp'l`, `Social Security` or `Soc. Sec.`, `Admiralty`). A message that quotes words of the citation has them with the apostrophes and dashes of the caller.
 4. Set aside, and reported in guidance: `et seq.` (also `et. seq.`, `et seqq.`, `ff.`), a trailing `note` (also `nt.`), and a trailing edition. An edition goes with every item of a list, a trailing `note` or `et seq.` with the last, and a per-item `et seq.` or `ff.` inside a section list (`42 U.S.C. 1395 et seq., 1396 et seq.`, `sections 4401 et seq. and 5121 et seq. of title 42`) with its own item; each of several citations keeps its own. After a rule, the words for an advisory committee's note are read too. An edition is a parenthetical after a space that holds a year from 1925 to 2099, `ed.`, `Supp.` with a number, or `West`, and cites no section: `(2018)`, `(2018 ed.)`, `(2018 & Supp. IV 2022)`, `(West 2020)`.
-5. Set aside after a section or a key only: the name of an act and remarks, such as `(Title IX)`, `(ERISA § 502(a)(1)(B))`, `(FISA)`, `as amended`, `et al.` After a title, a chapter, or a rule such words can be what tells the unit that is meant (`Title 29 (ERISA § 502)`, `Fed. R. Civ. P. 5 (Social Security)`), so the citation is refused.
-6. Set aside in front of any citation form: the signals `See`, `see also`, `see generally`, `See, e.g.,`, `but see`, `cf.`, and `accord` (including before court rules, `section 552 of title 5`, named codes, UCMJ articles, plans, appendices, chapters, titles, URLs, keys, and law-name leads). Set aside in front of a section: the name of its law, with or without a section of that law, when a comma or a parenthesis joins the two (`Clean Air Act, 42 U.S.C. § 7401`, `section 504 of the Rehabilitation Act of 1973 (29 U.S.C. 794)`). This is the usual form in briefs and bills, and the Code citation in it says all that is needed. A law-name lead is tried only when nothing else reads the whole text, by the rules for a name below. Other words in front of a section (`former 42 U.S.C. § 1973`) are refused and quoted, and so is a court rule (`under Fed. R. Evid. 702, 28 U.S.C. § 1331`), which is a second provision of the Code; other words in front of a non-`U.S.C.` form (`former Supp. R. Soc. Sec. 6`) are refused as unread. What is deferred goes without these words.
+5. Set aside after a section or a key only: the name of an act and remarks, such as `(Title IX)`, `(ERISA § 502(a)(1)(B))`, `(FISA)`, `as amended`, `et al.` After a title, a chapter, or a rule such words can be what tells the unit that is meant (`Title 29 (ERISA § 502)`, `Fed. R. Civ. P. 5 (Social Security)`), so the citation is refused. After a rule, the remarks `as amended`, `as added`, and `et al.` are set aside too, and a name in parentheses still refuses it unless it names the rule's own set.
+6. Set aside in front of any citation form: the signals `See`, `see also`, `see generally`, `See, e.g.,`, `but see`, `cf.`, and `accord` (including before court rules, `section 552 of title 5`, named codes, UCMJ articles, plans, appendices, chapters, titles, URLs, keys, and law-name leads). Set aside in front of a section: the name of its law, with or without a section of that law, when a comma or a parenthesis joins the two (`Clean Air Act, 42 U.S.C. § 7401`, `section 504 of the Rehabilitation Act of 1973 (29 U.S.C. 794)`). This is the usual form in briefs and bills, and the Code citation in it says all that is needed. A law-name lead is tried only when nothing else reads the whole text, by the rules for a name below. A short form behind the name of an act counts as part of the name, so `Administrative Procedure Act (APA), 5 U.S.C. § 706` gives the section and says that the words were set aside. Other words in front of a section (`former 42 U.S.C. § 1973`) are refused and quoted, and so is a court rule (`under Fed. R. Evid. 702, 28 U.S.C. § 1331`), which is a second provision of the Code (a rule that reads alone is given beside the section: `Supp. R. G, 28 U.S.C. § 1331` gives both); other words in front of a non-`U.S.C.` form (`former Supp. R. Soc. Sec. 6`) are refused as unread. What is deferred goes without these words.
 
 A parenthetical is a name when it holds a word of three letters or more that is no label and no connective. It is not one when it cites the Code or a regulation, speaks of a part of the provision (`subsection`, `paragraph`, `sentence`, `note`, `App.`) or of another time (`former`, `repealed`), or holds a label outside the citation of an act's section. A single word of up to seven letters has the shape of a label, so it counts only when it opens with a capital and belongs to no numbering: `(FOIA)` does, `(XIII)` and `(AAA)` do not. No label in OLRC's markup has that form.
 
@@ -483,9 +519,9 @@ Otherwise the text is refused. The forms of one citation, first match first:
 1. URLs. `https://uscode.house.gov/us/usc/…`: look the path up in `units.url_path`. `https://uscode.house.gov/view.xhtml?req=granuleid:USC-prelim-title42-section1983…` and `…req=(title:42 section:1983 edition:prelim)`: that title and section. The site answers 404 to this form today, but documents are full of it. `https://www.law.cornell.edu/uscode/text/42/1983` and `https://www.govinfo.gov/link/uscode/42/1983`: the same. `https://www.govinfo.gov/content/pkg/USCODE-2022-title42/html/USCODE-2022-title42-chap21-subchapI-sec1983.htm`: the section, with the year as its edition. `https://www.law.cornell.edu/rules/frcp/rule_12`: the rule, also for `fre`, `frap`, `frcrmp`, and `frbp`. These three sites are read without a scheme too. A fragment that holds labels selects a subdivision (`#c_3`, `#substructure-location_c_3`, `#rule_12_b_6`), and any other fragment is named in guidance. Any other URL is `unparsed`.
 2. `/us/usc/…`: a key (with or without `~n`), then an OLRC identifier, then a section or rule identifier plus a subdivision path.
 3. Regulation forms (`C.F.R.`, `Fed. Reg.`) and law forms (`Pub. L. 93-112, § 504`): `unparsed`, each with its own guidance. The appendix-act citation `Pub. L. 96–456, § 4 (18 U.S.C. App.)` is the exception and resolves.
-4. Reorganization plans: `Reorganization Plan No. 2 of 1970`. Arabic and Roman numbers both match, since 1939 and 1940 plans use Roman. A section, `Reorg. Plan No. 3 of 1970, § 2(a)`, is looked for in the plan's text, because OLRC marks up none of the 107 plans. Then the rules for habeas cases, which have no unit: `Rule 11 of the Rules Governing Section 2255 Proceedings`, `28 U.S.C. § 2254 Rule 9`, `28 U.S.C. foll. § 2254`.
-5. Supplemental rules: any form containing `Supp`, `Social Security`, `Soc. Sec.`, or `Admiralty` that ends in a label after `Rule`, `R.`, or the set's name (`Supp. R. Soc. Sec. 6`), or that starts with it (`Rule 6 of the Supplemental Rules for Social Security Actions`). A letter A to G selects the admiralty set, a number the Social Security set. With another citation or number beside it the text is not read this way.
-6. Rule sets: `Fed. R. Civ. P.`/`FRCP`, `Fed. R. Crim. P.`/`FRCrP`, `Fed. R. Evid.`/`FRE`, `Fed. R. App. P.`/`FRAP`, `Fed. R. Bankr. P.`/`FRBP`, and the spelled-out names. A civil rule lettered A to G is an admiralty rule. A numbered civil rule is never a supplemental rule. Then articles of the Uniform Code of Military Justice, with the Code named: `UCMJ art. 120(b)(1)`, `Articles 133 and 134, UCMJ`. They are found in the headings of 10 U.S.C. ch. 47. `Article 120, UCMJ, 10 U.S.C. § 920` is the citation of the section.
+4. Reorganization plans: `Reorganization Plan No. 2 of 1970`. Arabic and Roman numbers both match, since 1939 and 1940 plans use Roman. A section, `Reorg. Plan No. 3 of 1970, § 2(a)`, is looked for in the plan's text, because OLRC marks up none of the 107 plans. Then the rules for habeas cases, which have no unit: `Rule 11 of the Rules Governing Section 2255 Proceedings`, `28 U.S.C. § 2254 Rule 9`, `28 U.S.C. foll. § 2254`. In front of `Rules Governing`, `the`, the civil rules by name, `Fed.`/`Federal`, `U.S.`/`United States`, and `Habeas` are read. Between a rule and the name stand `of`, `in`, `under`, `from`, a comma, colon, semicolon, dash, space, or parenthesis. `Rule 4, 28 U.S.C. foll. § 2254` is read with or without the name.
+5. Court rules, with the name of their set in front, behind, in a closing parenthesis (`Rule 702 (Fed. R. Evid.)`), or in more than one place when the names agree. Every word of a name must be known. A letter A to G after the name of the civil or the supplemental rules is an admiralty rule, and a number after a supplemental name that says neither subject, or both, is a Social Security rule. A name that says admiralty or Social Security means that set alone, whatever the label: `Admiralty Rule 5` is `not_found`. A numbered civil rule is never a supplemental rule. With another citation or number beside it the text is not read this way.
+6. The names of the sets: `Fed. R. Civ. P.`/`FRCP`, `Fed. R. Crim. P.`/`FRCrP`, `Fed. R. Evid.`/`FRE`, `Fed. R. App. P.`/`FRAP`, `Fed. R. Bankr. P.`/`FRBP`, the spelled-out names, `Fed. R. Civ. Pro.` (also Crim., App., Bankr.), `F.R.Civ.P.`, `F.R.App.P.`, `F.R.Bankr.P.`, `F.R.Evid.`, `Fed. R. Bank. P.`, `Bankr. R.`, `Federal Civil Rule` and its like, each with or without a leading `the`. `Civ. R.`, `Crim. R.`, `Evid. R.`, `App. R.`, `Fed. R. Bank` without `P.`, and `Bankr. R. 3007-1` are not read. Then articles of the Uniform Code of Military Justice, with the Code named: `UCMJ art. 120(b)(1)`, `Articles 133 and 134, UCMJ`. They are found in the headings of 10 U.S.C. ch. 47. `Article 120, UCMJ, 10 U.S.C. § 920` is the citation of the section.
 7. Appendices: `18 U.S.C. App.`, `5a`, `Title 50 Appendix`, and for title 18 an item number, `App. 2` or `App. III`, optionally with `§ n`.
 8. Chapters: `42 U.S.C. ch. 21`, `chapter 21 of title 42`, and the divisions, subchapters, parts, and subparts below them: `42 U.S.C. ch. 7, subch. XVIII, pt. A`, `part A of subchapter XVIII of chapter 7 of title 42`. When a level is left out the nearest units with the number count, which can be several. Titles: `Title 42`, `42 U.S.C.`
 9. Sections: `42 U.S.C. § 1983`, `42 USC 1983`, `42 U. S. C. 1983`, `42 U.S. Code § 1983`, `U.S.C.A.` and `U.S.C.S.`, `Title 5 section 552`, `Title 42, United States Code, Section 1983`, `section 552(a) of title 5`, `section 1983 of title 42, United States Code`, `I.R.C. § 501` and `Internal Revenue Code § 501` (title 26), `Bankruptcy Code § 362` (title 11), `42USC1983`. `§`, `§§`, `sec.`, and `section(s)` are interchangeable and optional after a title number. A list takes commas, `and`, `or`. A range takes `to`, `through`, or a dash.
@@ -496,7 +532,7 @@ A list goes through sections, rules, or articles, and through further subdivisio
 
 ### Several citations
 
-A text that nothing reads as one citation is divided at `;`, `and`, `or`, and commas where a whole citation opens: `42 U.S.C. § 1983 and 28 U.S.C. § 1343`, `28 U.S.C. § 1331; Clean Air Act, 42 U.S.C. § 7401`. A segment between semicolons is read whole first. Every part must be a citation and one of them of the Code; a regulation, a law, or a law by date beside it keeps its own answer. A text that is one citation is never divided.
+A text that nothing reads as one citation is divided at `;`, `and`, `or`, and commas where a whole citation opens: `42 U.S.C. § 1983 and 28 U.S.C. § 1343`, `28 U.S.C. § 1331; Clean Air Act, 42 U.S.C. § 7401`. A segment between semicolons is read whole first. Every part must be a citation and one of them of the Code; a regulation, a law, or a law by date beside it keeps its own answer. The name of a law in front of a Code citation can stand behind such a joint too, and goes with that citation: `Rule C of the Supplemental Rules & Clean Air Act, 42 U.S.C. § 7401`. A text that is one citation is never divided.
 
 ### Headings
 
@@ -622,6 +658,9 @@ Each is a test. The units and labels they name were checked against the data of 
 | 52 | `18 U.S.C. § 2: Principals`; `18 U.S.C. § 1514: Civil action to protect against retaliation in fraud cases` | found; unparsed | The second quotes the heading of § 1514 |
 | 53 | `Fed. R. Evid. 702 advisory committee’s note to 2000 amendment`; `Fed. R. Civ. P. 19 advisory committee's note to 1966 amendment` | found | Note 2; notes 2 to 5 |
 | 54 | `R.S. § 1979`; `Clean Air Act § 111` | unparsed | Section of an act |
+| 55 | `Admiralty Rule 5` | not_found | A name that says admiralty gives no Social Security rule |
+| 56 | `Suppl. R. G` | found | Admiralty Rule G |
+| 57 | `Supp. R. G, 28 U.S.C. § 1331` | 2 × found | |
 
 ## USLM Parser
 
@@ -783,7 +822,7 @@ Raise `SCHEMA_VERSION` for any change to what a build writes, parser fixes inclu
 
 `laws` holds one row per distinct provision at a place. `uscode_find_references` groups them by unit, place, and note and keeps the row with the lowest `at` among those with a provision, or among all when none has one; with a section it first keeps rows where `sections` contains `,<n>,`.
 
-Search selects the page of rowids by `bm25(fts, 4.0, 1.0)` (`bm25(name_fts)` for names), ties broken by rowid, and only then reads the texts of that page, in one more scan filtered by those rowids. `highlight()` marks the matches, and `search-snippet.ts` picks up to 32 words around the first place where the different words weigh the most, starting at a sentence when one begins close by. A word weighs `ln((N + 1) / d)`, where `d` of the `N` rows searched have its stem (`word-weight.ts`, through `fts5vocab` tables in `temp`), a phrase as its rarest word. SQLite's own `snippet()` is not used, and the page is not joined to the FTS table by rowid, so that each text is read once and the query is opened once. Counting is a separate query.
+Search selects the page of rowids by `bm25(fts, 4.0, 1.0)` (`bm25(name_fts)` for names), ties broken by rowid, with the hits whose heading is the query ahead of the others in `text`, and only then reads the texts of that page, in one more scan filtered by those rowids. `highlight()` marks the matches, and `search-snippet.ts` picks up to 32 words around the first place where the different words weigh the most, starting at a sentence when one begins close by. A word weighs `ln((N + 1) / d)`, where `d` of the `N` rows searched have its stem (`word-weight.ts`, through `fts5vocab` tables in `temp`), a phrase as its rarest word. SQLite's own `snippet()` is not used, and the page is not joined to the FTS table by rowid, so that each text is read once and the query is opened once. Counting is a separate query.
 
 Building opens the file with `defensive: false`, since SQLite otherwise ignores `journal_mode=OFF`, and uses `page_size=8192`, `journal_mode=OFF`, `synchronous=OFF`, `cache_size=-65536`, `temp_store=MEMORY`, `locking_mode=EXCLUSIVE`, and one transaction per file. Each index is created by its own statement, because a worker can only stop between two. Readers open with `readOnly: true`.
 
@@ -829,6 +868,8 @@ The rows of the most-cited recent law (Pub. L. 111-148, 1,531 grouped) take 3 ms
 | Largest section row | 0.7 ms | not measured |
 
 The machine was busy during the query runs (load average 26 on 12 cores).
+
+The table of headings that orders the text search is read once per open index, when first asked for: the 61,000 headings take about 0.09 s of CPU time on Bun and 0.16 s on Node, and 8 MB of heap.
 
 | Parsing title 42 (114 MB) | Bun | Node |
 |:--|--:|--:|
@@ -940,7 +981,9 @@ The download takes from 3 seconds to a few minutes with the connection, the buil
 | `index-build.worker.ts`, `build-in-worker.ts` | Runs `buildIndex` and posts `progress`, `done`, or `failed`; starts and stops the worker |
 | `us-code-index.ts` | `UsCodeIndex`: opens and closes an index, and reads its units with their texts and notes |
 | `code-search.ts`, `code-references.ts` | `CodeSearch` and `CodeReferences`, reached as `index.search` and `index.references`. They share `condition.ts` and `note-reference.ts` |
-| `named-laws.ts` | `NamedLaws`: the names table looked up by name, reached as `index.names` |
+| `provision-headings.ts` | `ProvisionHeadings`: the headings of the provisions in the text search, looked up by their letters and digits |
+| `named-laws.ts` | `NamedLaws`: the names table looked up by name or by the words of one, and the Code sections a section number can mean with a name. Reached as `index.names` |
+| `change-notes.ts` | Tells notes on adjusted amounts and on termination dates from the other notes of a unit, by topic and heading |
 | `index-reader.ts` | `IndexReader`: the one place that runs SQL on an open index and parses its JSON columns |
 | `index-fault.ts` | What a failed read says about the file |
 | `schema.ts` | DDL and `SCHEMA_VERSION` |
@@ -950,8 +993,9 @@ The download takes from 3 seconds to a few minutes with the connection, the buil
 | `uslm/render-text.ts`, `uslm/render-table.ts`, `uslm/text-writer.ts`, `uslm/unit-heading.ts`, `uslm/source-credit.ts`, `uslm/notes.ts` | Trees to text, outline, headings, credits, and notes |
 | `uslm/text-citations.ts`, `uslm/law-names.ts`, `uslm/law-links.ts`, `uslm/revised-statutes.ts` | Citations, names of laws, provisions of laws, and the Revised Statutes read from wording |
 | `citation/parse-article-citation.ts`, `citation/parse-named-law.ts`, `citation/read-list.ts`, `citation/divide-citation.ts`, `citation/headed-citation.ts`, `citation/committee-note.ts` | UCMJ articles, laws by name, lists, several citations, headings, and committee notes |
-| `citation/unit-finder.ts`, `citation/settle-list.ts`, `citation/list-levels.ts`, `citation/match-heading.ts`, `citation/military-code.ts`, `citation/range-key.ts` | Units by part of a citation, the level of a listed label, heading comparison, article headings, and the keys of cited ranges |
-| `citation/parse-citation.ts`, `citation/set-aside.ts`, `citation/parse-chapter.ts`, `citation/parse-plan-citation.ts`, `citation/parse-habeas-rule.ts`, `citation/parse-rule-citation.ts`, `citation/parse-code-url.ts`, `citation/parse-law-citation.ts` | Input to a parsed citation. They share `citation-grammar.ts`, `normalize-citation.ts`, `scanner.ts`, `label-run.ts`, and `court-rules.ts` |
+| `citation/unit-finder.ts`, `citation/settle-list.ts`, `citation/list-levels.ts`, `citation/match-heading.ts`, `citation/military-code.ts`, `citation/range-key.ts` | Units by part of a citation, the level of a listed label, heading comparison (`foldHeading()`, which the search order uses too), article headings, and the keys of cited ranges |
+| `citation/parse-citation.ts`, `citation/set-aside.ts`, `citation/parse-chapter.ts`, `citation/parse-plan-citation.ts`, `citation/parse-habeas-rule.ts`, `citation/parse-rule-citation.ts`, `citation/parse-code-url.ts`, `citation/parse-law-citation.ts` | Input to a parsed citation. They share `citation-grammar.ts`, `normalize-citation.ts`, `scanner.ts`, `label-run.ts`, `court-rules.ts`, and `rule-set-name.ts`, the one definition of the names of the rule sets |
+| `citation/resolve-rule-set.ts` | The units of a set of court rules named on its own, for `within` and `unit` |
 | `citation/resolve-citation.ts`, `citation/select-provision.ts`, `citation/section-table.ts`, `citation/section-number.ts`, `citation/subdivision.ts`, `citation/printed-labels.ts`, `citation/plan-section.ts`, `citation/guidance.ts` | Parsed citation to units, and what to do when there are none. `citation-lookup.ts` declares what they read, `parsed-citation.ts` what the parser returns, `resolved-citation.ts` what they answer |
 | `citation/format-citation.ts`, `citation/source-url.ts`, `citation/unit-address.ts` | Unit to its citation and page |
 | `compose-text.ts` | NFC for the words of a caller, in time that grows with their length |
@@ -988,9 +1032,9 @@ One paragraph, under 2,048 characters:
 `skills/us-code-guide/SKILL.md` carries what the tool descriptions cannot:
 
 - From a law's name to every section it touched: search `names`, then `uscode_find_references` with the `law` it returns. Rows in `source_credit` were enacted or amended, rows in `heading` were repealed, and rows in notes may be freestanding provisions of the act.
-- From a section of an act to the Code ("section 10(b) of the Securities Exchange Act of 1934"): one `uscode_find_references` call with the act's full name and section, and the subdivision usually keeps its letter. When a law amended an act, its own section number and the act's differ.
+- From a section of an act to the Code ("section 10(b) of the Securities Exchange Act of 1934"): one `uscode_find_references` call with the act's full name and section, and the subdivision usually keeps its letter. A shortened name is refused with the laws whose names hold its words. When a law amended an act, its own section number and the act's differ.
 - Tracing an old citation: placeholder, `pointsTo`, then the new section's amendments note for redesignated labels, before giving a pinpoint. For numbers with no placeholder, the revision-note and former-appendix searches that guidance hands over.
-- Quoting: which words are statutory and which are OLRC's (footnotes, brackets, notes), and what `positiveLaw: false` means.
+- Quoting: which words are statutory and which are OLRC's (footnotes, brackets, notes), the notes on changes, adjusted amounts, and termination dates that `guidance` names, what `positiveLaw: false` means, and `detail: "text"` for pinpoints and lists.
 - Prior wording: `amendments` and `priorProvisions` notes, and why a missing "prior to amendment" text means going to the Statutes at Large.
 - Numbered traps: repeated sections and subsections, Civil Rules against Supplemental Rules, an effective date that lives in a note.
 - When a reference list supports "nothing else cites this": what `link` and `wording` cover, and what neither does.
@@ -1040,7 +1084,8 @@ Fixtures are cut from the published zip of `119-162not155` into `tests/fixtures/
 | `usc54-heading-footnote.xml` | 54 U.S.C. 308401, 308402 | Footnote on a heading |
 | `cited-ranges/usc50-rulemaking.xml` | 50 U.S.C. § 4559(a), (b)(1) | Cited ranges |
 | `committee-notes/usc28a-civil-rule-19.xml` | Civil Rule 19, the first paragraph of each note | A divided committee note |
-| `unshown-changes/` | Cuts of titles 5, 21, 26, and 50 | Changes the text does not show |
+| `unshown-changes/` | Cuts of titles 5, 11, 12, 15, 19, 21, 26, 28, and 50 | Changes the text does not show, adjusted amounts, and termination dates |
+| `named-units/` | Cuts of titles 5, 12, 28, 31, 41, and 44 | Names without a law, and the units their notes call by them |
 | `../olrc/download.html`, `download-no-link.html`, `download-no-sentence.html` | The page, and edited copies | Discovery and its failures |
 
 | Suite | Asserts |
@@ -1051,7 +1096,10 @@ Fixtures are cut from the published zip of `119-162not155` into `tests/fixtures/
 | `render-text`, `render-table`, `source-credit`, `notes` | Exact strings, outline slices equal to their text, `context` with flush text |
 | `text-citations` | Lists, `of this title`, bare citations only in positive-law titles and 26, and each exclusion in References |
 | `law-names` | Each source of a name, several names in one sentence, the law of the paragraph above, a name with no law, the law of an act that another law named |
-| `search-query`, `name-query` | FTS metacharacters, unbalanced quotes, `OR` between two words of several, exclusions, groups against a separate evaluator, limits; the article and year of a name |
+| `search-query`, `name-query` | FTS metacharacters, unbalanced quotes, `OR` between two words of several, words that upper case would make operators, exclusions, groups against a separate evaluator, limits; the article and year of a name |
+| `provision-headings` | What counts in a heading, placeholders, one read |
+| `change-notes` | Each heading on both sides of the rule |
+| `rule-set-names` | The names of the rule sets, those not read, and a set as `within` and `unit` |
 | `list-levels`, `committee-note`, `match-heading`, `parse-named-law`, `named-laws`, `range-key`, `revised-statutes` | The module of that name; growth with input length where it reads caller or Code text |
 | `index-fault`, `index-reader` | Each result code, and a read of a damaged file |
 | `zip-reader` | A small zip made in the test; corrupt CRC, truncated file, ZIP64 |
@@ -1112,12 +1160,30 @@ Checked against the XML and the live site.
 | A source URL only where a request confirmed the form | A dead official link is worse than none |
 | No point-in-time tool | Each past release point is another 672 MB index, and OLRC lists only the current Congress's. Amendment and prior-provision notes carry the history |
 | Changes the text does not show are told in `guidance`, not a field or a computed `status` | A status read from dates would be the server's own claim; OLRC's note says what it says |
+| Notes on adjusted amounts and termination dates get neutral sentences, which do not say that the text is outdated | The same headings stand over amounts equal to those of the text (11 U.S.C. § 1326), over notes older than the text (§ 109), and over ends that were repealed (5 U.S.C. § 571) |
+| Those notes are told by exact headings, over the notes the answer reads anyway | Of some 260 headings that speak of adjustment, inflation, or cost of living, five record amounts that the text does not follow, and a pattern would name pay rates, boundaries, and the adjustment of an alien's status. No query is added, and an index already built serves it |
+| `detail: "text"` is a value of its own; the default keeps the credit and the list | Leaving them out by default would take away fields that clients read today |
 | A topic that no note has is named with the list of all | A guess at the closest one is often another topic |
 | Ranges are rows of a table of their own, not a count | A caller asks who cites a section, and a section inside a range is cited. One row per range stores no section twice |
 | A subdivision inside a cited range of subdivisions gets the range as a row | Otherwise it would read as cited by nothing |
 | The Revised Statutes are one law key, `rs`, read from the wording, titles included | OLRC links none. A mention without a section or a title names nothing to look up |
 | Names are compared as a whole, and only after every other reading of a target | A name must never take the place of a citation, or answer for a longer name |
 | An ambiguous name is refused with targets to copy | Choosing one of several laws would be a guess |
+| A shortened name is refused with the names that hold its words, and never answered | One hit can be another act |
+| An acronym alone counts only where it closes a name, and with a section only where that section is known | Elsewhere it is an act that the law is about: `ERISA § 502` is no section of the acts that amended ERISA |
+| Sections are looked up for at most 20 laws of a shortened name | Above that, a section with the number is chance: 256 laws have `federal` and `act` in their names |
+| A parenthesis behind an act's name is left out only when its letters are the name's own initials, or it says `Act` | Other words there can say whose act it is: `Copyright Act (UK)` |
+| A name without a law leads to the sections of the unit that OLRC's note calls by it, not of the unit that holds the note | The note stands on the first section of the chapter it is about, and a rule by title would name 44 U.S.C. § 101 for the Paperwork Reduction Act |
+| The Code section is also offered when only another year of the name matches | OLRC prints these names without a year, and people cite the Administrative Procedure Act of 1946 |
+| The names of the rule sets have one definition, and a name is read only when all its words are known | States, agencies, and other courts have rules under names that share most of the words |
+| A name that says one supplemental set never gives a rule of the other | Cases before 1966 cite numbered Admiralty Rules, which are not Social Security rules |
+| `Civ. R.`, `Crim. R.`, `Evid. R.`, and `App. R.` are not read | They are how Ohio cites its own rules |
+| A set of rules is found by kind and heading, never by a stored key | A key such as `~13` counts positions and can change with a release point |
+| Provisions whose heading is the query come before all other hits in `text` | BM25 takes the length from the whole row, so the weight of the heading does not make up for a long text, and the best-known sections are the longest |
+| A heading is compared by its letters and digits, not by its stems | The stems of `Universal service` also match headings about a university |
+| Headings are looked up in a table in memory, not with a column filter of FTS5 | A filter on the heading misses a hit whose heading breaks its words otherwise: `Record keeping requirements` and `Recordkeeping requirements` |
+| Lower-case `or` and `not` stay words, and the notice says so | Both occur in statutes and in 2,852 headings, so reading them as operators would change what those searches find |
+| The notice on `or` names parentheses | `OR` joins only the two things beside it: `wire fraud OR mail fraud` finds what `wire fraud` does |
 | A heading behind a citation is compared, not ignored | A heading that does not fit can mean a wrong number or an older edition |
 | Parentheses group in searches | Callers write boolean queries that way, and dropping the marks changed what they asked for |
 | An article in front of a name is always dropped, a year only when no name has it | The year can be part of the name that tells two laws apart |
@@ -1129,7 +1195,8 @@ Checked against the XML and the live site.
 
 - A citation that OLRC did not link and that names no title (`section 5 of such Act`) is not found by `uscode_find_references`.
 - Also not found there: the section of `subsection (a) or (b) of section 401 of title 26` is listed under § 401 alone; shortened ends (`16 U.S.C. 461–7`) and `§§ 551 to 559 of title 5` without `section` or `U.S.C.` are not read.
-- A change the text does not show is pointed out only from `prospectiveAmendment` notes. Ends of sections that OLRC records under `terminationDate` or `miscellaneous` are not.
+- Ends under other headings of `miscellaneous`, such as `Effective and Termination Dates` (56 live units), are not pointed out unless a `prospectiveAmendment` note is there too, and neither is the end of an amendment (`Termination Date of 2006 Amendment`, 78 notes).
+- A note that gives a name to a second unit in passing leads to the first only: `Anti-Deficiency Act § 1517` and `Federal Tort Claims Act § 1346(b)` point to the note.
 - Under a law whose divisions number their sections anew, a section number lists the sections of every division; `cites` shows which.
 - A name of a part of a law leads to the whole law. `subtitle A of the Internal Revenue Code of 1986, § 501` is looked up as the act of 1954 and finds nothing; without the subtitle it is a citation of the Code.
 - A law and its provision in one string are refused when the provision has several sections or `formerly` (`R.S. § 5136B, formerly § 5136A`).
@@ -1139,7 +1206,7 @@ Checked against the XML and the live site.
 - A section of an act named after a coordinate part (`section 4041(b), 4062, or part 1 of subtitle E of title IV of the Employee Retirement Income Security Act`) is read as a section of the title it stands in. Four such references are known.
 - Citations read from wording can be wrong where a bare `section N` means another act.
 - Where a section of a law went is known only from the source credits, headings, and notes that print it. A section number that an act uses in two titles returns both.
-- Acronyms, short forms, and nicknames that OLRC does not print as names (`HIPAA`, `ERISA`, `Exchange Act`, `Obamacare`) are not in the names index.
+- Acronyms and nicknames that OLRC does not print as names (`HIPAA`, `ERISA`, `Obamacare`) are not in the names index. An acronym that closes a longer name leads to it, which can still be another act than the one meant.
 - A damaged index can hold altered words that nothing reports. One altered byte in a key of a JSON column can end as an internal error. An idle second process keeps a deleted file's disk space until its next call.
 - 51 images in the Code are file names in the XML. The official page shows them.
 - `sourceUrl` opens OLRC's current text, which may be a newer release point than the index.
