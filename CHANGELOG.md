@@ -2,6 +2,10 @@
 
 All notable changes to this project. Each entry links to its full per-version file in [changelog/](changelog/).
 
+## [0.2.2](changelog/0.2.x/0.2.2.md) — 2026-12-31
+
+Section and law lookups now show changes outside the indexed edition. Find acts by popular name and narrow references to a division or title.
+
 ## [0.2.1](changelog/0.2.x/0.2.1.md) — 2026-12-24
 
 Reads more names of court-rule sets and acts, returns the text of a provision alone, and lists heading matches first in text search.
