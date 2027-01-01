@@ -2,9 +2,9 @@
 
 **Server:** us-code-mcp-server
 **Version:** 0.2.1
-**Framework:** [@cyanheads/mcp-ts-core](https://www.npmjs.com/package/@cyanheads/mcp-ts-core) `^0.13.27`
-**Engines:** Bun ≥1.4.4, Node ≥24.0.0
-**MCP SDK:** `@modelcontextprotocol/server` ^2.5.0
+**Framework:** [@cyanheads/mcp-ts-core](https://www.npmjs.com/package/@cyanheads/mcp-ts-core) `^0.13.29`
+**Engines:** Bun ≥1.5.0, Node ≥24.0.0
+**MCP SDK:** `@modelcontextprotocol/server` ^2.6.0
 **Zod:** ^4.6.7
 
 > **Read the framework docs first:** `node_modules/@cyanheads/mcp-ts-core/CLAUDE.md` contains the full API reference — builders, Context, error codes, exports, patterns. This file covers server-specific conventions only.
@@ -13,7 +13,7 @@
 
 ## The Server
 
-Four read-only tools over the United States Code: `uscode_get_section`, `uscode_search_sections`, `uscode_browse_titles`, `uscode_find_references`. No resources, prompts, auth scopes, or API key. `IndexManager` downloads one OLRC release point and builds a local SQLite index in a worker thread; tools answer only from that index. `docs/design.md` records the behavior and the decisions behind it; `skills/us-code-guide/SKILL.md` is what installing agents read. Update both when a tool's behavior changes.
+Four read-only tools over the United States Code: `uscode_get_section`, `uscode_search_sections`, `uscode_browse_titles`, `uscode_find_references`. One published skill resource, no prompts, auth scopes, or API key. `IndexManager` downloads one OLRC release point and builds a local SQLite index in a worker thread; tools read the index and locally cached OLRC classification and popular name tables. `docs/design.md` records the behavior and the decisions behind it; `skills/us-code-guide/SKILL.md` is what installing agents read. Update both when a tool's behavior changes.
 
 ---
 
@@ -150,6 +150,7 @@ src/
   services/us-code/
     index-manager.ts             # Lifecycle and acquire()
     index-update.ts              # Page, download, build, checks, publication
+    olrc-tables.ts               # Classification and popular name tables cached beside the index
     index-builder.ts             # Zip to SQLite; schema.ts holds the DDL and SCHEMA_VERSION
     us-code-index.ts             # Units, texts, notes; .search and .references hold the rest
     change-notes.ts              # Which notes record adjusted amounts or an end
@@ -289,7 +290,7 @@ When you complete a skill's checklist, check the boxes and add a completion time
 | `bun run audit:fix` | `bun audit fix` — upgrade vulnerable packages to the lowest safe version within existing ranges (`--dry-run` previews, `--latest` rewrites ranges). First response when `devcheck` flags a transitive advisory; then `bun update <name>`, then `bun dedupe` |
 | `bun run audit:refresh` | Delete `bun.lock` and reinstall. Last resort after `audit:fix`, `bun update <name>`, and `bun dedupe` — re-resolves every ranged dep (the framework pin included) and rewrites the lockfile as `lockfileVersion: 2` |
 | `bun run lint:mcp` | Run the MCP definition linter standalone (rule catalog: `api-linter` skill) |
-| `bun run lint:packaging` | Packaging surface checks — `package.json` `author`, `server.json`/`manifest.json` env-var parity, `.mcpbignore` coverage, plugin manifests, the published `skills/` tree (run by devcheck) |
+| `bun run lint:packaging` | Packaging surface checks — `package.json` `author`, `server.json`/`manifest.json` env-var parity, `.mcpbignore` coverage, plugin manifests, the published `skills/` tree, one `@opentelemetry/api` version for the framework and the OTel SDK (run by devcheck) |
 | `bun run list-skills` | Print the skill registry |
 | `bun run tree` | Generate directory structure doc |
 | `bun run format` | Auto-fix formatting (safe fixes only) |
