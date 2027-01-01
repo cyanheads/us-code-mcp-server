@@ -1,6 +1,6 @@
 # us-code-mcp-server - Directory Structure
 
-Generated on: 2026-12-25 05:00:50
+Generated on: 2027-01-01 06:29:38
 
 ```text
 us-code-mcp-server/
@@ -133,7 +133,6 @@ us-code-mcp-server/
 │   ├── lint-mcp.ts
 │   ├── lint-packaging.ts
 │   ├── list-skills.ts
-│   ├── prune-musl-packages.ts
 │   ├── release-github.ts
 │   └── tree.ts
 ├── skills/
@@ -150,6 +149,7 @@ us-code-mcp-server/
 │   │       │   ├── get-section.tool.ts
 │   │       │   └── search-sections.tool.ts
 │   │       └── shared/
+│   │           ├── later-changes.ts
 │   │           ├── limits.ts
 │   │           ├── named-target.ts
 │   │           ├── note-topics.ts
@@ -189,6 +189,7 @@ us-code-mcp-server/
 │   │       │   ├── resolve-citation.ts
 │   │       │   ├── resolve-rule-set.ts
 │   │       │   ├── resolved-citation.ts
+│   │       │   ├── revision-source.ts
 │   │       │   ├── rule-set-name.ts
 │   │       │   ├── scanner.ts
 │   │       │   ├── section-number.ts
@@ -203,6 +204,7 @@ us-code-mcp-server/
 │   │       ├── uslm/
 │   │       │   ├── law-links.ts
 │   │       │   ├── law-names.ts
+│   │       │   ├── law-scope.ts
 │   │       │   ├── notes.ts
 │   │       │   ├── render-table.ts
 │   │       │   ├── render-text.ts
@@ -215,6 +217,7 @@ us-code-mcp-server/
 │   │       │   └── uslm-reader.ts
 │   │       ├── build-in-worker.ts
 │   │       ├── change-notes.ts
+│   │       ├── classification-table.ts
 │   │       ├── code-references.ts
 │   │       ├── code-search.ts
 │   │       ├── compose-text.ts
@@ -230,6 +233,8 @@ us-code-mcp-server/
 │   │       ├── name-query.ts
 │   │       ├── named-laws.ts
 │   │       ├── note-reference.ts
+│   │       ├── olrc-tables.ts
+│   │       ├── popular-names.ts
 │   │       ├── provision-headings.ts
 │   │       ├── query-syntax.ts
 │   │       ├── release-point.ts
@@ -356,6 +361,7 @@ us-code-mcp-server/
 │   │       │   ├── reorganization-plan.test.ts
 │   │       │   ├── resolve-citation.test.ts
 │   │       │   ├── reused-number.test.ts
+│   │       │   ├── revision-source.test.ts
 │   │       │   ├── rule-set-names.test.ts
 │   │       │   ├── section-number.test.ts
 │   │       │   ├── set-aside.test.ts
@@ -373,6 +379,7 @@ us-code-mcp-server/
 │   │       │   └── uslm-reader.test.ts
 │   │       ├── build-in-worker.test.ts
 │   │       ├── change-notes.test.ts
+│   │       ├── classification-table.test.ts
 │   │       ├── compose-text.test.ts
 │   │       ├── index-builder.test.ts
 │   │       ├── index-directory.test.ts
@@ -401,6 +408,7 @@ us-code-mcp-server/
 │       ├── find-references-names.test.ts
 │       ├── find-references-pages.test.ts
 │       ├── find-references-ranges.test.ts
+│       ├── find-references-scope.test.ts
 │       ├── find-references-tables.test.ts
 │       ├── find-references.tool.test.ts
 │       ├── get-section-changes.test.ts
@@ -408,9 +416,11 @@ us-code-mcp-server/
 │       ├── get-section.tool.test.ts
 │       ├── guidance-searches.tool.test.ts
 │       ├── index-state.tool.test.ts
+│       ├── later-changes.test.ts
 │       ├── limits-strict.tool.test.ts
 │       ├── limits.tool.test.ts
 │       ├── note-topics.test.ts
+│       ├── popular-names.test.ts
 │       ├── rendering.tool.test.ts
 │       ├── search-sections-notices.test.ts
 │       ├── search-sections-paging.test.ts

@@ -7,7 +7,7 @@
 
 <div align="center">
 
-[![Version](https://img.shields.io/badge/Version-0.2.1-blue.svg?style=flat-square)](./CHANGELOG.md) [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg?style=flat-square)](./LICENSE) [![Docker](https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=flat-square&logo=docker&logoColor=white)](https://github.com/users/cyanheads/packages/container/package/us-code-mcp-server) [![MCP SDK](https://img.shields.io/badge/MCP%20SDK-^2.5.0-green.svg?style=flat-square)](https://modelcontextprotocol.io/) [![npm](https://img.shields.io/npm/v/@cyanheads/us-code-mcp-server?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/@cyanheads/us-code-mcp-server) [![TypeScript](https://img.shields.io/badge/TypeScript-^7.1.2-3178C6.svg?style=flat-square)](https://www.typescriptlang.org/) [![Bun](https://img.shields.io/badge/Bun-v1.4.4-blueviolet.svg?style=flat-square)](https://bun.sh/)
+[![Version](https://img.shields.io/badge/Version-0.2.1-blue.svg?style=flat-square)](./CHANGELOG.md) [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg?style=flat-square)](./LICENSE) [![Docker](https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=flat-square&logo=docker&logoColor=white)](https://github.com/users/cyanheads/packages/container/package/us-code-mcp-server) [![MCP SDK](https://img.shields.io/badge/MCP%20SDK-^2.6.0-green.svg?style=flat-square)](https://modelcontextprotocol.io/) [![npm](https://img.shields.io/npm/v/@cyanheads/us-code-mcp-server?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/@cyanheads/us-code-mcp-server) [![TypeScript](https://img.shields.io/badge/TypeScript-^7.1.2-3178C6.svg?style=flat-square)](https://www.typescriptlang.org/) [![Bun](https://img.shields.io/badge/Bun-v1.5.0-blueviolet.svg?style=flat-square)](https://bun.sh/)
 
 </div>
 
@@ -48,17 +48,18 @@ Ships the [`us-code-guide`](./skills/us-code-guide/SKILL.md) agent skill (`skill
 
 - Titles 1 to 54 (53 is reserved and empty), reorganization plans, and the federal rules of evidence and of civil, criminal, appellate, and bankruptcy procedure
 - Notes from the publisher, the Office of the Law Revision Counsel (OLRC): amendments, effective dates, earlier wording, and provisions that were never codified
-- One edition, OLRC's current release point, with no text as of a past date
+- One edition of the text, supplemented by OLRC’s [classification tables](https://uscode.house.gov/classification/tables.html) and [Popular Name Table](https://uscode.house.gov/popularnames/popularnames.html). Earlier editions are unavailable
 - No regulations, case law, bills, or full text of public laws
 
 ## Capability reference
 
 ### `uscode_get_section` <sub>tool</sub>
 
-- `citations` takes them as people write them, such as `26 USC 501(c)(3)`, `42 U.S.C. §§ 1981-1983`, `section 552(a) of title 5`, `Fed. R. Civ. P. 12(b)(6)`, or `UCMJ art. 120`. Statute URLs from uscode.house.gov, law.cornell.edu, and govinfo.gov work too
+- `citations` takes them as people write them, such as `26 USC 501(c)(3)`, `42 U.S.C. §§ 1981-1983`, `section 552(a) of title 5`, `Fed. R. Civ. P. 12(b)(6)`, or `UCMJ art. 120`. Cornell rule page titles and statute URLs from uscode.house.gov, law.cornell.edu, and govinfo.gov work too
 - One call answers up to 200 citations with up to 25 provisions, and returns the rest in `deferred`
 - `outcome` is `found`, `ambiguous`, `enclosing_provision`, `subdivision_not_found`, `not_found`, or `unparsed`. `28 U.S.C. § 1932`, a number Congress used twice, is `ambiguous` and returns both sections
 - A repealed, transferred, or omitted section returns its placeholder, with `pointsTo` when OLRC names another provision. `guidance` says what to try next, and names notes on changes the text does not show, adjusted amounts, and termination dates
+- `laterChanges` lists changes outside the release point, including additions that still return `not_found`. For an old number, `guidance` can name the sections whose revision notes list it
 - `detail` is `auto` (default), `text` (no source credit or list of notes, for pinpoints and batches), `outline`, or `full` (one provision per call). With `auto` and `text`, a provision over 40,000 characters returns an outline of keys to read it by
 - Notes are listed by default. `notes` returns them in full by number, by topic, or all with `"all"`
 - What a section said before: `{ "citations": ["1 U.S.C. § 7"], "notes": ["amendments"] }` returns the federal definition of marriage and the wording it had until 2022
@@ -69,10 +70,11 @@ Ships the [`us-code-guide`](./skills/us-code-guide/SKILL.md) agent skill (`skill
 
 - `in` is `text` (default), `notes`, or `names` (names of laws). `matches` counts the hits in all three
 - All words must appear. `OR`, `"phrases"`, parentheses, `-word` or `NOT`, and a trailing `*` work (`OR` and `NOT` in upper case only): `whistleblower OR (retaliation employee) -military`
+- Unquoted `non-profit` also finds `nonprofit`, and `worker’s` matches the base word. Quoted phrases and exclusions keep their literal word boundaries
 - In `text`, provisions whose heading is the query come first: `Automatic stay` gives 11 U.S.C. § 362
 - `within` limits the search to a title, a chapter, or a set of court rules (`Fed. R. Evid.`), and `note_topics` narrows a notes search. `limit` goes up to 500 hits (default 10), continued with `offset`
 - From an act to its law: `{ "query": "Respect for Marriage Act", "in": "names" }` returns `Pub. L. 117–228`, which `uscode_find_references` takes as `target`
-- Use an act's full name. `names` lacks most acronyms, such as `HIPAA`
+- Check `notice` for names found only in the Popular Name Table. It can identify the law even when no hit in the Code carries that name
 
 ---
 
@@ -93,12 +95,13 @@ Ships the [`us-code-guide`](./skills/us-code-guide/SKILL.md) agent skill (`skill
 | A section or subdivision | `47 U.S.C. § 230` | The sections and notes that cite it |
 | A law | `Pub. L. 117-228` | The sections it enacted, amended, or repealed, and the places that mention it |
 | A section of a law | `Clean Air Act § 111` | Where it is codified (42 U.S.C. § 7411), and the places that mention it |
+| A title or division of a law | `Title VII of the Civil Rights Act of 1964` | Places that explicitly name that part |
 
 - Narrow with `in`, `within`, and `current_only`. For a law, `in: "source_credit"` keeps the sections it enacted or amended. `limit` goes up to 1,500 rows (default 25), continued with `offset`
 - `foundIn` is `text`, `note`, `source_credit`, or `heading`. `heading` marks a repealed section, usually one that the law repealed
 - `basis` is `link` for a citation OLRC linked and `wording` for one read from the words. A section inside a cited range is listed with the range in `cites`
-- Covers citations inside the Code only, and misses wording such as `section 5 of such Act`
-- A title, chapter, court rule, or reorganization plan fails with `target_not_citable`
+- For a law outside the edition, `laterChanges` pages separately with the same `offset` and `limit`. Counts and reference filters describe `references` only. Citations cover the Code and can miss wording such as `section 5 of such Act`
+- A Code title, chapter, court rule, or reorganization plan fails with `target_not_citable`
 
 ## Features
 
@@ -106,7 +109,7 @@ Built on [`@cyanheads/mcp-ts-core`](https://github.com/cyanheads/mcp-ts-core): s
 
 US Code-specific:
 
-- Tool calls are answered from a SQLite index built from OLRC's XML. A local server sends no query to OLRC or any other service
+- Tool calls read the local SQLite index and cached OLRC tables. A local server sends no query to OLRC or any other service
 - Checks for a new release point every 24 hours by default, and serves the old index until the new one is built and checked
 - Lists the laws that enacted and amended a section, with govinfo.gov links to public laws from the 104th Congress on and to Statutes at Large pages up to volume 138
 - `sourceUrl` links sections and court rules to their official pages on uscode.house.gov
@@ -198,7 +201,7 @@ When on, the server sends a summary to `https://telemetry.cyanheads.com/v1/repor
 
 ### Local development
 
-Requires [Bun v1.4.4](https://bun.sh/) or higher (or Node.js v24+).
+Requires [Bun v1.5.0](https://bun.sh/) or higher (or Node.js v24+).
 
 - **Clone and install**:
 
