@@ -5,13 +5,14 @@
  */
 
 import { REVISED_STATUTES } from '../schema.js';
-import { MAX_NAME_LENGTH } from '../uslm/law-names.js';
+import type { LawScope } from '../types.js';
 import { normalizeCitation, openingOfLast } from './normalize-citation.js';
 import {
   citeLaw,
   citesLaw,
   type LawCitation,
   type LawParts,
+  lawParts,
   OF,
   readClosing,
   readLaw,
@@ -29,7 +30,8 @@ import { namesLaw, withoutShortForm } from './set-aside.js';
 export interface NameReading {
   /** As written, without the article: `Rehabilitation Act of 1973`. */
   readonly name: string;
-  /** Parts of the law the index does not address, as written: `title VII`, `(b)`. */
+  readonly scope?: LawScope;
+  /** Parts of the law the index does not address, as written: `subtitle A`, `(b)`. */
   readonly setAside: readonly string[];
 }
 
@@ -66,6 +68,9 @@ export interface NameLookup {
    */
   leadsOn(readings: readonly NameReading[], section: string): boolean;
 }
+
+/** The Popular Name Table includes names up to 293 characters, longer than the Code's short titles. */
+const MAX_NAME_LENGTH = 300;
 
 /** Where a name can end. */
 const BREAK = /[ ,]/g;
@@ -166,18 +171,17 @@ function readFromName(text: string): NamedLaw | undefined {
   const name = text.slice(start, end);
   if (!name || name.length > MAX_NAME_LENGTH) return;
   const { firstPartEnd, law, section, setAside }: Tail = tail ?? { ...lead, setAside: [] };
-  const around = [...lead.setAside, ...setAside];
+  const around = lawParts([...lead.setAside, ...setAside]);
+  if (!around) return;
   if (law) {
     if (!canBeLeftOut(name)) return;
-    const parts = { setAside: around, ...(section !== undefined && { section }) };
+    const parts = { ...around, ...(section !== undefined && { section }) };
     return { kind: 'with_law', name, law: citeLaw(law, parts) };
   }
-  const readings: NameReading[] = [{ name, setAside: around }];
+  const readings: NameReading[] = [{ name, ...around }];
   if (firstPartEnd !== undefined) {
-    readings.unshift({
-      name: text.slice(start, firstPartEnd),
-      setAside: [...lead.setAside, ...setAside.slice(1)],
-    });
+    const rest = lawParts([...lead.setAside, ...setAside.slice(1)]);
+    if (rest) readings.unshift({ name: text.slice(start, firstPartEnd), ...rest });
   }
   for (const reading of [...readings]) {
     const shorter = withoutShortForm(reading.name);

@@ -592,7 +592,7 @@ describe('the query', () => {
   it.each([
     ['civil AND action', 'civil action'],
     ['“suit in equity”', '"suit in equity"'],
-    ['self\u{2013}injury', '"self injury"'],
+    ['self\u{2013}injury', 'self-injury'],
     ['retaliation OR  equity  -foreign', 'retaliation OR equity -foreign'],
     ['TeleMarket*', 'TeleMarket*'],
     ['civil NOT rights', 'civil -rights'],

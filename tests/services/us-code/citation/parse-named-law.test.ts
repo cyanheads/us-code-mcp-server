@@ -13,10 +13,18 @@ function read(input: string): string[] | undefined {
   const named = parseNamedLaw(input);
   if (!named) return;
   if (named.kind === 'with_law') {
-    const { law, section = '-', setAside } = named.law;
-    return [named.name, law, section, ...setAside];
+    const { law, section = '-', setAside, scope } = named.law;
+    return [
+      named.name,
+      law,
+      section,
+      ...(scope?.title ? [`title ${scope.title}`] : []),
+      ...setAside,
+    ];
   }
-  const readings = named.readings.map(({ name, setAside }) => [name, ...setAside].join(' | '));
+  const readings = named.readings.map(({ name, setAside, scope }) =>
+    [name, ...(scope?.title ? [`title ${scope.title}`] : []), ...setAside].join(' | '),
+  );
   return [...readings, named.section ?? '-'];
 }
 
@@ -30,12 +38,12 @@ describe('the name of a law', () => {
     ['title I of the Clean Air Act, § 111', ['Clean Air Act | title I'], '111'],
     [
       'tit. VII of the Civil Rights Act of 1964, § 703',
-      ['Civil Rights Act of 1964 | tit. VII'],
+      ['Civil Rights Act of 1964 | title VII'],
       '703',
     ],
     [
       'section 703 of tit. VII of the Civil Rights Act of 1964',
-      ['Civil Rights Act of 1964 | tit. VII'],
+      ['Civil Rights Act of 1964 | title VII'],
       '703',
     ],
     ['Clean Air Act § 111, 69 Stat. 322 (1955)', ['Clean Air Act'], '111'],
@@ -67,7 +75,7 @@ describe('the name of a law', () => {
     ],
     [
       'Civil Rights Act of 1964, tit. VII, § 703',
-      ['Civil Rights Act of 1964, tit. VII', 'Civil Rights Act of 1964 | tit. VII'],
+      ['Civil Rights Act of 1964, tit. VII', 'Civil Rights Act of 1964 | title VII'],
       '703',
     ],
     ['Quiet Title Act § 5', ['Quiet Title Act', 'Quiet | Title Act'], '5'],
@@ -264,7 +272,8 @@ describe('the work on a long citation', () => {
   it('stops where no name is that long', () => {
     const name = (length: number) => `${'Air '.repeat(length / 4 - 1)}Act.`.slice(0, -1);
     expect(read(`${name(216)} § 5`)?.at(-1)).toBe('5');
-    expect(parseNamedLaw(`${name(224)} § 5`)).toBeUndefined();
-    expect(parseNamedLaw(name(224))).toBeUndefined();
+    expect(read(`${name(296)} § 5`)?.at(-1)).toBe('5');
+    expect(parseNamedLaw(`${name(304)} § 5`)).toBeUndefined();
+    expect(parseNamedLaw(name(304))).toBeUndefined();
   });
 });

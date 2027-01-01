@@ -5,7 +5,7 @@
  */
 
 import { DatabaseSync } from 'node:sqlite';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterAll, describe, expect, it } from 'vitest';
 import { formatLaw } from '@/services/us-code/citation/format-citation.js';
 import { parseCitation } from '@/services/us-code/citation/parse-citation.js';
@@ -89,6 +89,8 @@ const FRAGMENTS = [
   'Civ. P. ',
   'FRCP ',
   'Rule 12',
+  'Rule 702. Testimony by Expert Witnesses',
+  ' | Federal Rules of Evidence | US Law | LII',
   'Supp. ',
   'Suppl. ',
   'Supplemental Rules ',
@@ -119,6 +121,8 @@ const FRAGMENTS = [
   'Aug. 14, 1935, ch. 531',
   ', § 504',
   'title IX, ',
+  'div. BB, title I, ',
+  'title I of division FF of ',
   'tit. VII, ',
   'subtit. B, ',
   'pt. III, ',
@@ -253,8 +257,8 @@ describe('the work meter', () => {
 });
 
 describe('parseCitation', () => {
-  it('reads every string without an error, and gives it back', () => {
-    fc.assert(
+  it('reads every string without an error, and gives it back', async () => {
+    await fc.assert(
       fc.property(anyText, (input) => {
         expect(parseCitation(input).input).toBe(input);
       }),
@@ -262,15 +266,15 @@ describe('parseCitation', () => {
     );
   });
 
-  it('takes work in proportion to the length of the string', () => {
-    fc.assert(
+  it('takes work in proportion to the length of the string', async () => {
+    await fc.assert(
       fc.property(stretchable, (text) => expectLinear(parseCitation, text)),
       { numRuns: 100 },
     );
   });
 
   // One long run of each piece, alone and in the places where citations repeat things.
-  it.each([
+  describe.each([
     ['alone', '', ''],
     ['after a section', '42 U.S.C. § 1983', ''],
     ['inside a parenthesis', '42 U.S.C. § 1983 (', ')'],
@@ -286,8 +290,10 @@ describe('parseCitation', () => {
     ['after the name of the habeas rules', 'Rules Governing ', ' Section 2254'],
     ['in parentheses around it all', '(', ')'],
     ['before a title', 'section 1983 ', ' of title 42'],
-  ])('takes work in proportion to a long run of anything %s', (_where, head, tail) => {
-    for (const repeated of FRAGMENTS) expectLinear(parseCitation, { head, repeated, tail });
+  ])('long runs %s', (_where, head, tail) => {
+    it.each(FRAGMENTS)('takes linear work for fragment %# (%j)', (repeated) => {
+      expectLinear(parseCitation, { head, repeated, tail });
+    });
   });
 });
 
@@ -341,8 +347,8 @@ describe('lists and several citations', () => {
 });
 
 describe('parseLawCitation', () => {
-  it('reads every string without an error', () => {
-    fc.assert(
+  it('reads every string without an error', async () => {
+    await fc.assert(
       fc.property(anyText, (input) => {
         const read = parseLawCitation(input);
         expect(read === undefined || /^(?:\d+-\d+|\d{4}-\d\d-\d\d\/\w+|rs)$/.test(read.law)).toBe(
@@ -353,14 +359,14 @@ describe('parseLawCitation', () => {
     );
   });
 
-  it('takes work in proportion to the length of the string', () => {
-    fc.assert(
+  it('takes work in proportion to the length of the string', async () => {
+    await fc.assert(
       fc.property(stretchable, (text) => expectLinear(parseLawCitation, text)),
       { numRuns: 100 },
     );
   });
 
-  it('reads back every law it prints, with a section before or after it', () => {
+  it('reads back every law it prints, with a section before or after it', async () => {
     const law = fc.oneof(
       fc.constant('rs'),
       fc
@@ -378,7 +384,7 @@ describe('parseLawCitation', () => {
           return `${year}-${mm}-${dd}/${chapter}`;
         }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(law, fc.integer({ min: 1, max: 9999 }), (key, section) => {
         const citation = formatLaw(key);
         const expected = { citation, law: key, section: String(section), setAside: [] };
@@ -391,8 +397,8 @@ describe('parseLawCitation', () => {
 });
 
 describe('parseNamedLaw', () => {
-  it('takes work in proportion to the length of the string', () => {
-    fc.assert(
+  it('takes work in proportion to the length of the string', async () => {
+    await fc.assert(
       fc.property(stretchable, (text) => expectLinear(parseNamedLaw, text)),
       { numRuns: 100 },
     );
@@ -401,7 +407,7 @@ describe('parseNamedLaw', () => {
     }
   });
 
-  it('finds the name, the section, and the parts in every order they are written in', () => {
+  it('finds the name, the section, and the parts in every order they are written in', async () => {
     const name = fc
       .tuple(
         fc.array(fc.constantFrom('Clean', 'Air,', 'and', 'Water', 'Safe-Harbor', '(NET)', '7(a)'), {
@@ -419,7 +425,7 @@ describe('parseNamedLaw', () => {
       order: fc.constantFrom('before', 'after', 'around'),
       law: fc.option(fc.constantFrom('93-112', '104-1'), { nil: undefined }),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(cited, ({ law, name: given, order, section, title, titleWord }) => {
         const inTitle = title === undefined ? '' : `${titleWord} ${title}`;
         const named = law === undefined ? given : `${given}, Pub. L. ${law}`;
@@ -436,7 +442,8 @@ describe('parseNamedLaw', () => {
             law,
             String(section),
           ]);
-          expect(read.law.setAside).toEqual(inTitle ? [inTitle] : []);
+          expect(read.law.setAside).toEqual(title === '4' ? [inTitle] : []);
+          expect(read.law.scope?.title).toBe(title === '4' ? undefined : title);
           return;
         }
         // `7(a)` beside a law can be a label, so that such a name is not left out.
@@ -444,7 +451,8 @@ describe('parseNamedLaw', () => {
         else {
           const last = read?.readings.at(-1);
           expect([last?.name, read?.section]).toEqual([folded, String(section)]);
-          expect(last?.setAside).toEqual(inTitle ? [inTitle] : []);
+          expect(last?.setAside).toEqual(title === '4' ? [inTitle] : []);
+          expect(last?.scope?.title).toBe(title === '4' ? undefined : title);
         }
       }),
       { numRuns: 2000 },
@@ -472,7 +480,7 @@ describe('names by their words', () => {
 
   const found = (name: string) => names.findByWords([{ name, setAside: [] }]);
 
-  it('finds a name by any of its words, in any order, case, and with any marks between them', () => {
+  it('finds a name by any of its words, in any order, case, and with any marks between them', async () => {
     const shortened = fc.constantFrom(...NAMES).chain((name) => {
       const words = name.split(/[^A-Za-z0-9’]+/);
       // The first word of each tells something about the act.
@@ -488,7 +496,7 @@ describe('names by their words', () => {
         isLower: fc.boolean(),
       });
     });
-    fc.assert(
+    await fc.assert(
       fc.property(shortened, ({ isLower, joint, name, words }) => {
         const given = words.join(joint);
         const match = found(isLower ? given.toLowerCase() : given);
@@ -499,14 +507,14 @@ describe('names by their words', () => {
     );
   });
 
-  it('gives only names with every word, whatever is asked for', () => {
+  it('gives only names with every word, whatever is asked for', async () => {
     const own = (name: string) =>
       name
         .toLowerCase()
         .replaceAll('’', '')
         .split(/[^a-z0-9]+/);
     const word = fc.constantFrom(...NAMES.flatMap(own).filter((each) => /^[a-z]+$/.test(each)));
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(word, { minLength: 1, maxLength: 3 }), (words) => {
         const holding = NAMES.filter((name) => words.every((each) => own(name).includes(each)));
         const isName = words.some(
@@ -517,7 +525,7 @@ describe('names by their words', () => {
       }),
       { numRuns: 1000 },
     );
-    fc.assert(
+    await fc.assert(
       fc.property(anyText, (text) => {
         found(text);
       }),
@@ -525,9 +533,9 @@ describe('names by their words', () => {
     );
   });
 
-  it('takes work in proportion to the length of the name', () => {
+  it('takes work in proportion to the length of the name', async () => {
     found('Exchange Act');
-    fc.assert(
+    await fc.assert(
       fc.property(stretchable, (text) => expectLinear(found, text)),
       { numRuns: 100 },
     );
@@ -563,8 +571,8 @@ describe('sortKey', () => {
     return (ranks[0][at] as number) < (ranks[1][at] as number) ? -1 : 1;
   }
 
-  it('compares as text the way the numbers compare by their parts', () => {
-    fc.assert(
+  it('compares as text the way the numbers compare by their parts', async () => {
+    await fc.assert(
       fc.property(number, number, (a, b) => {
         const [left, right] = [sortKey(print(a)), sortKey(print(b))];
         expect(left < right ? -1 : Number(left > right)).toBe(compare(a, b));
@@ -575,8 +583,8 @@ describe('sortKey', () => {
 });
 
 describe('resolveCitations', () => {
-  it('answers every string once, without an error', () => {
-    fc.assert(
+  it('answers every string once, without an error', async () => {
+    await fc.assert(
       fc.property(fc.array(anyText, { maxLength: 4 }), (inputs) => {
         const { deferred, results } = resolveCitations(inputs, lookup, Number.MAX_SAFE_INTEGER);
         expect(deferred).toEqual([]);
@@ -590,8 +598,8 @@ describe('resolveCitations', () => {
     );
   });
 
-  it('takes work in proportion to the length of the string', () => {
-    fc.assert(
+  it('takes work in proportion to the length of the string', async () => {
+    await fc.assert(
       fc.property(stretchable, (text) =>
         expectLinear((input) => resolveCitations([input], lookup, 25), text),
       ),
@@ -599,7 +607,7 @@ describe('resolveCitations', () => {
     );
   });
 
-  it('says the same about each provision when a citation is read page by page', () => {
+  it('says the same about each provision when a citation is read page by page', async () => {
     const NUMBERS =
       '1396a(a)(10)(A)(ii)(I),(V),(a) 501(c)(3)-(6),(d) 501(c)(28)to(99) 1182(t)(1)through(3) 1 1a 1j 2 3 81 1981 1981a 1982 1983 1985(3) 1985(9) 1981-82 1981-83 1395w-4 2000e-99 1531-44 99999 1932 2891'
         .split(' ')
@@ -637,7 +645,7 @@ describe('resolveCitations', () => {
         outcome,
         keys: found.map(({ subdivision, unit }) => subdivision?.key ?? unit.key),
       }));
-    fc.assert(
+    await fc.assert(
       fc.property(citation, fc.integer({ min: 1, max: 5 }), (input, maxUnits) => {
         const read: ReturnType<typeof said> = [];
         for (let left: readonly string[] = [input]; left.length > 0; ) {
@@ -654,7 +662,7 @@ describe('resolveCitations', () => {
     );
   });
 
-  it('loses, repeats, and reorders nothing when a batch is read page by page', () => {
+  it('loses, repeats, and reorders nothing when a batch is read page by page', async () => {
     const numbers = units
       .filter(({ identifier = '', kind }) => kind === 'section' && !/ |\.\.\./.test(identifier))
       .flatMap(({ num, title }) => (num && !title.endsWith('a') ? [[title, num] as const] : []));
@@ -674,7 +682,7 @@ describe('resolveCitations', () => {
     const ids = (results: ReturnType<typeof resolveCitations>['results']) =>
       results.flatMap(({ units: found }) => found.map(({ unit }) => unit.id));
 
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(list, { minLength: 1, maxLength: 3 }),
         fc.integer({ min: 1, max: 30 }),

@@ -91,7 +91,8 @@ describe('parseLawCitation', () => {
     expect(parseLawCitation('Pub. L. 92-181, § 4.14A')).toEqual(read);
     expect(parseLawCitation('section 4.14A(b) of title IV of Pub. L. 92-181.')).toEqual({
       ...read,
-      setAside: ['(b)', 'title IV'],
+      setAside: ['(b)'],
+      scope: { title: 'IV' },
     });
     expect(parseLawCitation('Pub. L. 92-181, § 4.')?.section).toBe('4');
     expect(parseLawCitation('Pub. L. 92-181, § 4.14.2')).toBeUndefined();
@@ -99,48 +100,58 @@ describe('parseLawCitation', () => {
 
   it.each([
     ['June 6, 1934, ch. 404, § 10(b)', '10', ['(b)']],
-    ['Pub. L. 111-203, title IX, § 922(b)(1)', '922', ['title IX', '(b)(1)']],
-    ['section 901(a) of title IX of Pub. L. 92-318', '901', ['(a)', 'title IX']],
-    ['Pub. L. 116-260, div. BB, title I, § 103', '103', ['div. BB', 'title I']],
-    ['title IX of Pub. L. 92-318', undefined, ['title IX']],
-    ['Pub. L. No. 88-352, tit. VII, § 703', '703', ['tit. VII']],
-    ['Pub. L. 111-203, tit. X, subtit. B, § 1021', '1021', ['tit. X', 'subtit. B']],
+    ['Pub. L. 111-203, title IX, § 922(b)(1)', '922', ['(b)(1)'], { title: 'IX' }],
+    ['section 901(a) of title IX of Pub. L. 92-318', '901', ['(a)'], { title: 'IX' }],
+    ['Pub. L. 116-260, div. BB, title I, § 103', '103', [], { division: 'BB', title: 'I' }],
+    ['title IX of Pub. L. 92-318', undefined, [], { title: 'IX' }],
+    ['Pub. L. No. 88-352, tit. VII, § 703', '703', [], { title: 'VII' }],
+    ['Pub. L. 111-203, tit. X, subtit. B, § 1021', '1021', ['subtit. B'], { title: 'X' }],
     ['Pub. L. 87-195, pt. III, § 642(a)(1)', '642', ['pt. III', '(a)(1)']],
     ['Pub. L. 111-203, subpt. 1, § 1021', '1021', ['subpt. 1']],
     [
       'Pub. L. 105-277, div. G, subdiv. A, title XIII, § 1314(b)',
       '1314',
-      ['div. G', 'subdiv. A', 'title XIII', '(b)'],
+      ['subdiv. A', '(b)'],
+      { division: 'G', title: 'XIII' },
     ],
-    ['June 6, 1934, ch. 404, title I, ch. III, § 10', '10', ['title I', 'ch. III']],
+    ['June 6, 1934, ch. 404, title I, ch. III, § 10', '10', ['ch. III'], { title: 'I' }],
     ['June 6, 1934, ch. 404, chap. III, § 10', '10', ['chap. III']],
-    ['Act of Oct. 14, 1940, ch. 876, title I, subch. V, § 504', '504', ['title I', 'subch. V']],
+    [
+      'Act of Oct. 14, 1940, ch. 876, title I, subch. V, § 504',
+      '504',
+      ['subch. V'],
+      { title: 'I' },
+    ],
     [
       'Act of Oct. 14, 1940, ch. 876, title I, subchap. III, § 301',
       '301',
-      ['title I', 'subchap. III'],
+      ['subchap. III'],
+      { title: 'I' },
     ],
     ['Pub. L. 117-263, subchapter C, § 501', '501', ['subchapter C']],
     [
       'chapter 5 of title II of division B of Pub. L. 117-263, § 501',
       '501',
-      ['chapter 5', 'title II', 'division B'],
+      ['chapter 5'],
+      { title: 'II', division: 'B' },
     ],
-  ])('sets aside the parts of %j that the index does not address', (input, section, setAside) => {
+  ])('sets aside the parts of %j that the index does not address', (...row) => {
+    const [input, section, setAside, scope] = row;
     const read = parseLawCitation(input);
+    expect(read?.scope).toEqual(scope);
     expect(read?.section).toBe(section);
     expect(read?.setAside).toEqual(setAside);
   });
 
   it.each([
-    ['title VII of Pub. L. 88-352, § 703', '88-352', '703', ['title VII']],
-    ['title VII of Pub. L. 88-352, § 703(a)', '88-352', '703', ['title VII', '(a)']],
-    ['section 703 of Pub. L. 88-352, title VII', '88-352', '703', ['title VII']],
-    ['title LXII of the Revised Statutes, § 5136', 'rs', '5136', ['title LXII']],
-    ['tit. LXII of the Revised Statutes, § 5136', 'rs', '5136', ['tit. LXII']],
-    ['title LXII of R.S. 5136', 'rs', '5136', ['title LXII']],
-  ])('reads parts on both sides of the law in %j', (input, law, section, setAside) => {
-    expect(parseLawCitation(input)).toMatchObject({ law, section, setAside });
+    ['title VII of Pub. L. 88-352, § 703', '88-352', '703', 'VII', []],
+    ['title VII of Pub. L. 88-352, § 703(a)', '88-352', '703', 'VII', ['(a)']],
+    ['section 703 of Pub. L. 88-352, title VII', '88-352', '703', 'VII', []],
+    ['title LXII of the Revised Statutes, § 5136', 'rs', '5136', 'LXII', []],
+    ['tit. LXII of the Revised Statutes, § 5136', 'rs', '5136', 'LXII', []],
+    ['title LXII of R.S. 5136', 'rs', '5136', 'LXII', []],
+  ])('reads parts on both sides of the law in %j', (input, law, section, title, setAside) => {
+    expect(parseLawCitation(input)).toMatchObject({ law, section, scope: { title }, setAside });
   });
 
   it('feeds parseCitation for law recognition and appendix acts with abbreviated divisions', () => {
@@ -212,8 +223,8 @@ describe('parseLawCitation', () => {
   it.each([
     ['R.S.', undefined, []],
     ['the Revised Statutes', undefined, []],
-    ['title LXII of the Revised Statutes', undefined, ['title LXII']],
-    ['section 5136 of title LXII of the Revised Statutes', '5136', ['title LXII']],
+    ['title LXII of the Revised Statutes', undefined, []],
+    ['section 5136 of title LXII of the Revised Statutes', '5136', []],
     ['R.S. § 1977A', '1977A', []],
     ['R.S. § 5240(a)', '5240', ['(a)']],
     ['R.S. 5240(a)(1)', '5240', ['(a)(1)']],

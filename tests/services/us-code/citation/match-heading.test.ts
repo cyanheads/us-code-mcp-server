@@ -50,6 +50,60 @@ const GONE = 'Repealed. July 1, 1944, ch. 373, title XIII, § 1313, 58 Stat. 714
 
 describe('a citation with its heading', () => {
   it.each([
+    ['Rule 702. Testimony by Expert Witnesses', 'Evidence', '/us/usc/t28a/courtRules/Evid/rule702'],
+    ['Rule 702. Testimony by Expert …', 'Evidence', '/us/usc/t28a/courtRules/Evid/rule702'],
+    ['Rule 702', 'Evidence', '/us/usc/t28a/courtRules/Evid/rule702'],
+    ['Rule 11. Pleas', 'Criminal Procedure', '/us/usc/t18a/courtRules/Crim/rule11'],
+    [
+      'Rule 4. Appeal as of Right—When Taken',
+      'Appellate Procedure',
+      '/us/usc/t28a/courtRules/App/rule4',
+    ],
+    [
+      'Rule 1001. Scope; Title; Citations; References to a Specific Form',
+      'Bankruptcy Procedure',
+      '/us/usc/rule1001',
+    ],
+    [
+      'Rule 12. Defenses and Objections: When and How Presented; Motion for Judgment on the Pleadings; Consolidating Motions; Waiving Defenses; Pretrial Hearing',
+      'Civil Procedure',
+      '/us/usc/t28a/courtRules/Civil/rule12',
+    ],
+  ])('reads a Cornell rule page title with or without its site name: %s', (rule, set, key) => {
+    const page = `${rule} | Federal Rules of ${set}`;
+    for (const title of [page, `${page} | US Law | LII / Legal Information Institute`]) {
+      expect(said(title)).toEqual([[`found ${key}`]]);
+    }
+  });
+
+  it('keeps the signals and headings of page titles in a list', () => {
+    const statute =
+      '42 U.S. Code § 1983 - Civil action for deprivation of rights | U.S. Code | US Law | LII';
+    const rule =
+      'See Rule 702. Testimony by Expert Witnesses | Federal Rules of Evidence | US Law | LII';
+    const other = 'Rule 11. Pleas | Federal Rules of Criminal Procedure';
+    expect(said(`${statute}; ${rule}; ${other}`)).toEqual([
+      ['found /us/usc/t42/s1983'],
+      [
+        'found /us/usc/t28a/courtRules/Evid/rule702',
+        '"See" was set aside. The text is current through the release point.',
+      ],
+      ['found /us/usc/t18a/courtRules/Crim/rule11'],
+    ]);
+  });
+
+  it.each([
+    'Rule 702',
+    'Rule 702 | Local Rules',
+    'former Rule 702 | Federal Rules of Evidence',
+    'Rule 702 | Federal Rules of Evidence | 42 U.S.C. § 1983',
+    'Rule 702 | Local Rules | Federal Rules of Evidence',
+    'Rule 702. Testimony by … | Federal Rules of Evidence',
+  ])('keeps the refusal of %s', (input) => {
+    expect(said(input)[0]?.[0]).toBe('unparsed');
+  });
+
+  it.each([
     ['42 U.S.C. § 1983: Civil action for deprivation of rights', '/us/usc/t42/s1983'],
     ['42 U.S. Code § 1983 - Civil action for deprivation of rights', '/us/usc/t42/s1983'],
     ['42 U.S.C. § 1983. CIVIL ACTION FOR DEPRIVATION OF RIGHTS.', '/us/usc/t42/s1983'],

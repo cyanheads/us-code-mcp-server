@@ -19,6 +19,7 @@ import type { IndexPointer } from '@/services/us-code/index-directory.js';
 import { type IndexManager, initIndexManager } from '@/services/us-code/index-manager.js';
 import { FakeBuild } from '../helpers/index-build.js';
 import { changedCopy, damageTable, failReads } from '../helpers/index-damage.js';
+import { change, POINTER } from '../helpers/index-files.js';
 import { FakeOlrc, HeldZip } from '../helpers/olrc.js';
 import { startClock, type TestClock, until } from '../helpers/real-io.js';
 import { publishIndex, serveIndex } from '../helpers/served-index.js';
@@ -56,6 +57,52 @@ const SECOND_MS = 1000;
 const DAY_MS = 24 * 60 * 60 * SECOND_MS;
 /** How long a call waits for the first index. */
 const WAIT_MS = 25 * SECOND_MS;
+
+describe('wording on the index pointer', () => {
+  const directory = temporaryDirectory();
+  it('all four tools follow corrections on disk, while open and after a restart', async () => {
+    const clock = startClock('2026-12-23T12:00:00.000Z');
+    const corrected = 'Public Law 119-162 (December 17, 2026), except for Public Law 119-155';
+    try {
+      await publishIndex(directory, packFixtures(['usc42-range-placeholder.xml']));
+      for (const first of [true, false]) {
+        const manager = initIndexManager({ directory, refreshHours: 0, version: '0.0.0' });
+        manager.start();
+        try {
+          if (first) {
+            const before = await call(browseTitlesTool, {});
+            expect(before.data.release.currentThrough).not.toContain('December 17');
+            change(directory, POINTER, { currentThrough: corrected });
+            await clock.advance(2 * SECOND_MS);
+          }
+          for (const { tool, input } of CALLS) {
+            const { data, text } = await call(tool, input);
+            expect(data.release.currentThrough).toBe(corrected);
+            expect(text).toContain(corrected);
+          }
+        } finally {
+          await manager.stop();
+        }
+      }
+    } finally {
+      clock.stop();
+    }
+  });
+
+  it('keeps the index text and the same release point across checks', async () => {
+    const pointer = await publishIndex(directory, packFixtures(['usc42-range-placeholder.xml']));
+    const manager = initIndexManager({ directory, refreshHours: 0, version: '0.0.0' });
+    manager.start();
+    try {
+      const { data, text } = await call(getSectionTool, { citations: ['42 USC 1983'] });
+      expect(data.results[0]?.outcome).toBe('found');
+      expect(text).toContain(pointer.currentThrough);
+      expect(data.release.releasePoint).toBe('119-162not155');
+    } finally {
+      await manager.stop();
+    }
+  });
+});
 
 interface Watched<Value> {
   readonly settled: Promise<void>;

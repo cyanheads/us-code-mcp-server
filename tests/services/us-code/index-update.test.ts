@@ -248,6 +248,17 @@ describe('the time left of a download', () => {
 });
 
 describe('a check with an index in use', () => {
+  it('keeps the published wording when the same point loses its sentence', async () => {
+    const current = serve({
+      currentThrough: 'Public Law 119-162 (December 12, 2026), except for Public Law 119-155',
+    });
+    olrc.pageDate = 'Mon, 21 Dec 2026 12:00:00 GMT';
+    olrc.page = readPage('download-no-sentence.html');
+    await update(current);
+    expect(directory.readPointer()?.currentThrough).toBe(current.currentThrough);
+    expect(olrc.zipRequests).toHaveLength(0);
+  });
+
   it('only notes the time when the page has not changed', async () => {
     const current = serve({ lastProblem: 'Could not reach uscode.house.gov.' });
     expect(await update(current)).toEqual({ isSettled: true, replaced: undefined });
@@ -257,15 +268,17 @@ describe('a check with an index in use', () => {
     expect(build.releases).toEqual([]);
   });
 
-  it('only notes the time and the new date when the page offers the same release point', async () => {
+  it('takes corrected wording from the page without rebuilding the same point', async () => {
     const current = serve({ lastProblem: 'Could not reach uscode.house.gov.' });
     olrc.pageDate = 'Mon, 21 Dec 2026 12:00:00 GMT';
+    olrc.page = olrc.page.replaceAll('December 12', 'December 17');
     await update(current);
     expect(olrc.zipRequests).toEqual([]);
     const { lastProblem: _, ...confirmed } = current;
     expect(readJson(path, POINTER)).toEqual({
       ...confirmed,
       checkedAt: NOW,
+      currentThrough: 'Public Law 119-162 (December 17, 2026), except for Public Law 119-155',
       pageLastModified: 'Mon, 21 Dec 2026 12:00:00 GMT',
     });
   });

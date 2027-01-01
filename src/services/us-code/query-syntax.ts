@@ -18,6 +18,10 @@ export interface Term {
   readonly isQuoted: boolean;
   /** Set where the word would be read otherwise without its quotation marks. */
   readonly keepsMarks?: true;
+  /** Unquoted spelling to replay the same expansion, including exact heading priority. */
+  readonly spelling?: string;
+  /** Another spelling for a positive, unquoted word. */
+  readonly variant?: string;
   /** Tokens joined by single spaces. More than one makes a phrase. */
   readonly words: string;
 }
@@ -207,6 +211,15 @@ interface ReadPieces extends Pick<ParsedQuery, 'hasDeepGroups' | 'hasLoneMark'> 
   readonly pieces: readonly Piece[];
 }
 
+/** A possessive includes its base. Compound words keep the phrase alongside the joined spelling. */
+function variantOf(word: string): string | undefined {
+  const possessive = /^(\p{L}+)['’‘]s[.,;:!?]*$/iu.exec(word);
+  if (possessive) return possessive[1];
+  const compound = /^(\p{L}+(?:-\p{L}+)+)[.,;:!?]*$/u.exec(word)?.[1];
+  if (!compound || /(?:^|-)re-[^aeiou]/i.test(compound)) return;
+  return compound.replaceAll('-', '');
+}
+
 function readPieces(query: string): ReadPieces {
   const { hasLoneMark, text } = normalize(query);
   const { hasDeepGroups, marks } = findMarks(text);
@@ -230,13 +243,14 @@ function readPieces(query: string): ReadPieces {
       if (words === undefined) continue;
       const isPrefix = phraseStar === '*' || (isQuoted ? given.trimEnd() : given).endsWith('*');
       const isExcluded = minus === '-' || isNegated;
+      const variant = isQuoted || isPrefix || isExcluded ? undefined : variantOf(given);
       const operatorWord = isExcluded ? undefined : OPERATOR_WORDS.get(word?.toLowerCase() ?? '');
       lastTerm = pieces.length;
       pieces.push({
         kind: 'term',
         isExcluded,
         ...(operatorWord && { operatorWord }),
-        term: { isPrefix, isQuoted, words },
+        term: { isPrefix, isQuoted, words, ...(variant && { variant, spelling: given }) },
       });
       isNegated = false;
     }
@@ -324,7 +338,14 @@ export function parseQuery(query: string): ParsedQuery {
       case 'term': {
         const { isExcluded, operatorWord, term } = piece;
         const isBetween = into.followsItem && !into.joinsPrevious;
-        add(into, term, isExcluded);
+        // Preserve the exclusion even after simplification removes the group's parentheses.
+        const literal =
+          term.variant && (into.isExcluded || around.some((group) => group.isExcluded));
+        add(
+          into,
+          literal ? { words: term.words, isQuoted: term.isQuoted, isPrefix: term.isPrefix } : term,
+          isExcluded,
+        );
         if (operatorWord === 'not' || isBetween) into.awaiting = operatorWord;
         break;
       }
@@ -350,8 +371,8 @@ export function parseQuery(query: string): ParsedQuery {
   return { hasDeepGroups, hasLoneMark, operatorWords, query: { excluded, required } };
 }
 
-const sameTerm = ({ isPrefix, keepsMarks, words }: Term): string =>
-  `${keepsMarks ? '"' : ''}${words.toLowerCase()}${isPrefix ? '*' : ''}`;
+const sameTerm = ({ isPrefix, keepsMarks, words, variant }: Term): string =>
+  `${keepsMarks ? '"' : ''}${words.toLowerCase()}${isPrefix ? '*' : ''}${variant ? `~${variant.toLowerCase()}` : ''}`;
 const sameClause = (clause: Clause): string => clause.map(identify).join('|');
 
 /** One text for all things that ask for the same. */
@@ -435,6 +456,7 @@ export function mapTerms({ excluded, required }: Group, change: (term: Term) => 
 /** A phrase and a quoted operator need their quotation marks to be read the same way again. */
 function printItem(item: Item): string {
   if (isGroup(item)) return `(${printQuery(item)})`;
+  if (item.spelling && !item.isPrefix) return item.spelling;
   const { isPrefix, keepsMarks, words } = item;
   const isMarked = keepsMarks || words.includes(' ') || OPERATORS.has(words);
   return `${isMarked ? `"${words}"` : words}${isPrefix ? '*' : ''}`;

@@ -99,8 +99,9 @@ export function matchesWithoutMarks(query: string, index: NameIndex): boolean {
   const given = parseName(query);
   let hasPhrase = false;
   const split = (term: Term) => {
+    if (!term.isQuoted) return term;
     hasPhrase ||= isQuotedPhrase(term);
-    const words = term.isQuoted ? term.words.split(' ') : [term.words];
+    const words = term.words.split(' ');
     const required = words.map((word, at) => [
       { words: word, isQuoted: false, isPrefix: term.isPrefix && at === words.length - 1 },
     ]);

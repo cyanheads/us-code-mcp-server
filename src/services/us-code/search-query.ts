@@ -4,7 +4,7 @@
  * @module services/us-code/search-query
  */
 
-import { validationError } from '@cyanheads/mcp-ts-core/errors';
+import { McpError, validationError } from '@cyanheads/mcp-ts-core/errors';
 import {
   type Clause,
   type Group,
@@ -41,6 +41,8 @@ export interface SearchQuery {
    * joined with OR count as one.
    */
   readonly requiredCount: number;
+  /** The original terms used up the word or term allowance. */
+  readonly variantsOmitted?: true;
 }
 
 /** Most different terms in a query. */
@@ -162,6 +164,39 @@ const mostTogether = ({ required }: Group): number =>
  *   are too many terms or words, those that prefixes stand for included.
  */
 export function compileQuery(query: Group, words: WordList): SearchQuery {
+  if (!termsOf(query).some((term) => term.variant)) return compile(query, words);
+  const widened = simplify(withVariants(query, true));
+  try {
+    return {
+      ...compile(widened, words),
+      effectiveQuery: printQuery(query),
+      isPlain: isPlain(query),
+    };
+  } catch (error) {
+    if (!(error instanceof McpError && error.data?.reason === 'invalid_query')) throw error;
+    return { ...compile(simplify(withVariants(query, false)), words), variantsOmitted: true };
+  }
+}
+
+/** Expand inside positive groups only. An excluded group must keep the same meaning throughout. */
+function withVariants(query: Group, include: boolean): Group {
+  const literal = (term: Term): Term => {
+    const { variant, spelling, ...rest } = term;
+    return rest;
+  };
+  return {
+    excluded: query.excluded,
+    required: query.required.map((clause) =>
+      clause.flatMap((item): Item[] => {
+        if (isGroup(item)) return [withVariants(item, include)];
+        if (!include || !item.variant || item.isPrefix) return [literal(item)];
+        return [literal(item), { words: item.variant, isPrefix: false, isQuoted: false }];
+      }),
+    ),
+  };
+}
+
+function compile(query: Group, words: WordList): SearchQuery {
   const written = termsOf(query);
   const terms = unique(written);
   const refuse = (problem: string) => validationError(problem, { reason: 'invalid_query' });

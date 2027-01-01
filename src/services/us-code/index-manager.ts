@@ -21,6 +21,8 @@ import {
 import { faultOf, type IndexFault } from './index-fault.js';
 import { IndexProblem, toIndexProblem } from './index-problem.js';
 import { repairProblem, updateIndex } from './index-update.js';
+import { type OlrcTables, refreshTables } from './olrc-tables.js';
+import { fetchDownloadPage, parseDownloadPage } from './release-point.js';
 import { UsCodeIndex } from './us-code-index.js';
 
 const SECOND_MS = 1000;
@@ -175,6 +177,12 @@ export class IndexManager {
   #progress: IndexProgress = CHECKING;
   #replacedTimer: NodeJS.Timeout | undefined;
   #served: ServedIndex | undefined;
+  #tables: OlrcTables | undefined;
+
+  /** Supplemental sources for the last acquired edition. Read before the next await. */
+  get tables(): Pick<OlrcTables, 'classification' | 'popular'> {
+    return this.#tables ?? {};
+  }
   #timer: NodeJS.Timeout | undefined;
   /** The file that the disk last failed to give. A second time, it counts as damaged. */
   #unreadable: IndexPointer | undefined;
@@ -194,7 +202,13 @@ export class IndexManager {
   /** Serves the index on disk and starts what is due. Returns at once and never throws. */
   start(): void {
     const found = this.#followPointer();
-    if (found && !found.recovered && this.#isFresh(found.pointer)) this.#schedule();
+    if (
+      found &&
+      !found.recovered &&
+      this.#isFresh(found.pointer) &&
+      (this.#tables || !this.#refreshMs)
+    )
+      this.#schedule();
     else this.#begin();
   }
 
@@ -389,7 +403,9 @@ export class IndexManager {
     return { pointer: chosen.pointer, recovered: true };
   }
 
-  #serve(served: ServedIndex): void {
+  #serve(served: ServedIndex, tables = this.#directory.readTables(served.pointer)): void {
+    served.index.useWording(served.pointer);
+    this.#tables = tables;
     this.#served = served;
     this.#lastServed = served.pointer;
   }
@@ -613,7 +629,13 @@ export class IndexManager {
       current = this.#followPointer()?.pointer ?? found.pointer;
       logger.info(`Recovered the US Code index pointer (${current.releasePoint}).`, this.#context);
     }
-    if (current && this.#isFresh(current)) return;
+    if (current && this.#isFresh(current)) {
+      // An installation upgraded from an edition without tables can use them immediately.
+      if (this.#refreshMs && !this.#tables)
+        await this.#updateTables(current, undefined, signal, true);
+      return;
+    }
+    const previous = this.#tables;
 
     // Shows at once whether the directory can be written, before anything is fetched.
     directory.writeProgress(this.#progress);
@@ -636,15 +658,82 @@ export class IndexManager {
         signal,
       );
       if (replaced) this.#removeLater(replaced);
-      if (!this.#followPointer()) {
+      const published = this.#followPointer();
+      if (!published) {
         throw new IndexProblem('checks_failed', 'The published index cannot be opened.');
       }
+      this.#wake();
+      const samePage =
+        current?.pageLastModified &&
+        current.pageLastModified === published.pointer.pageLastModified &&
+        current.releasePoint === published.pointer.releasePoint;
+      await this.#updateTables(
+        published.pointer,
+        samePage ? previous : undefined,
+        signal,
+        !!samePage && !previous,
+      );
     } catch (error) {
       if (current && !signal.aborted) this.#saveProblem(current, toIndexProblem(error));
       throw error;
     } finally {
       clearInterval(reporter);
       directory.clearProgress();
+    }
+  }
+
+  async #updateTables(
+    pointer: IndexPointer,
+    previous: OlrcTables | undefined,
+    signal: AbortSignal,
+    checkWording: boolean,
+  ): Promise<void> {
+    const request = { fetch: this.#fetch, userAgent: this.#userAgent, signal };
+    const tables = await refreshTables(pointer, request, previous?.popular);
+    this.#tables = tables;
+    const available = tables.classification || tables.popular;
+    /**
+     * An older server could save the new Last-Modified but keep the old wording. A 304 cannot
+     * repair that pair. Recheck on upgrade even if neither table responds when the page
+     * validator postdates the build, evidence of a page revision since indexing.
+     */
+    const revised =
+      pointer.pageLastModified &&
+      Date.parse(pointer.pageLastModified) > Date.parse(pointer.builtAt);
+    if (checkWording && (available || revised)) {
+      try {
+        const page = await fetchDownloadPage(request);
+        const release = page && parseDownloadPage(page.html);
+        if (
+          release?.wording === 'published' &&
+          release.releasePoint === pointer.releasePoint &&
+          release.currentThrough !== pointer.currentThrough
+        ) {
+          const corrected = { ...pointer, currentThrough: release.currentThrough };
+          this.#directory.writePointer(corrected);
+          if (this.#served && isSameBuild(this.#served.pointer, pointer)) {
+            this.#serve({ index: this.#served.index, pointer: corrected }, tables);
+          }
+        }
+      } catch (error) {
+        signal.throwIfAborted();
+        logger.warning(
+          'Could not recheck OLRC wording while adding tables.',
+          withExtra(this.#context, { error }),
+        );
+        // A 304 would perpetuate the old wording even after the page is reachable again.
+        if (available && pointer.pageLastModified) {
+          this.#directory.writePointer({ ...pointer, pageLastModified: undefined });
+        }
+      }
+    }
+    if (!available) return;
+    try {
+      this.#directory.writeTables(tables);
+      this.#pointerStamp = this.#directory.pointerStamp();
+    } catch (error) {
+      // A read-only directory still permits this process to answer from memory.
+      logger.warning('Could not save the OLRC tables.', withExtra(this.#context, { error }));
     }
   }
 

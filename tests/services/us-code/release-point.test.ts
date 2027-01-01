@@ -48,7 +48,11 @@ describe('the page of a release point', () => {
   it.each([
     ['119-163', 'Public Law 119-163'],
     ['119-162not155', 'Public Law 119-162, except for Public Law 119-155'],
-    // Shapes OLRC has not used, or that say more than two laws.
+    [
+      '119-164not155not163',
+      'Public Law 119-164, except for Public Law 119-155 and Public Law 119-163',
+    ],
+    // Shapes OLRC has not used.
     ['119-162not155,157', '119-162not155,157'],
     ['119-162u1', '119-162u1'],
   ])('derives the wording of %s', (releasePoint, currentThrough) => {

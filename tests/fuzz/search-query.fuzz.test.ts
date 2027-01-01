@@ -4,7 +4,7 @@
  * @module tests/fuzz/search-query.fuzz.test
  */
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { readName } from '@/services/us-code/name-query.js';
 import { type Group, isGroup, parseQuery } from '@/services/us-code/query-syntax.js';
@@ -39,6 +39,8 @@ function unlessRefused<Reading>(read: () => Reading): Reading | undefined {
 const translate = (query: string) => unlessRefused(() => translateQuery(query, search.words));
 
 const SYNTAX = [
+  'non-profit',
+  'worker’s',
   '"',
   '“',
   '-',
@@ -78,6 +80,7 @@ const COMBINATIONS = Array.from({ length: 2 ** FIVE.length }, (_, bits) =>
   ['text', ...FIVE.filter((_word, at) => bits & (2 ** at))].join(' '),
 );
 const combinations = indexTexts(Object.fromEntries(COMBINATIONS.map((text) => [text, text])));
+const wordSets = COMBINATIONS.map((text) => new Set(text.split(' ')));
 
 /** A part of a query as it is meant, from which both its writing and its meaning are made. */
 type Part =
@@ -160,9 +163,10 @@ function clausesOf(depth: number): fc.Arbitrary<Clause[]> {
 }
 
 describe('translateQuery', () => {
-  it('finds what groups say, for every combination of their words', () => {
+  // Three independent samples keep the same 3,000 trials and at most 999 refusals in all.
+  it.each([1, 2, 3])('finds what groups say for every word combination (sample %i)', async () => {
     let refused = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(clausesOf(3), (clauses) => {
         const query = writeClauses(clauses);
         const translated = translate(query);
@@ -174,16 +178,16 @@ describe('translateQuery', () => {
         }
         expect(wantsSome(clauses)).toBe(true);
         expect(combinations(translated.match)).toEqual(
-          COMBINATIONS.filter((text) => allHold(clauses, new Set(text.split(' ')))),
+          COMBINATIONS.filter((_, index) => allHold(clauses, wordSets[index]!)),
         );
         expect(translate(translated.effectiveQuery)).toEqual(translated);
       }),
-      { numRuns: 3000 },
+      { numRuns: 1000 },
     );
-    expect(refused).toBeLessThan(1000);
+    expect(refused).toBeLessThanOrEqual(333);
   });
 
-  it('stays within what FTS5 can parse, however deep the groups are', () => {
+  it('stays within what FTS5 can parse, however deep the groups are', async () => {
     const level = fc.constantFrom(
       'w# -(@)',
       'w# OR (@)',
@@ -193,7 +197,7 @@ describe('translateQuery', () => {
       'w# -((a# -b#) OR (@))',
       'w# -(ta* OR (@))',
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(level, { minLength: 10, maxLength: 24 }), (levels) => {
         const query = levels.reduce(
           (inner, outer, at) => outer.replaceAll('#', String(at)).replaceAll('@', inner),
@@ -206,8 +210,8 @@ describe('translateQuery', () => {
     );
   });
 
-  it('turns every string into an expression that FTS5 accepts, or refuses it', () => {
-    fc.assert(
+  it('turns every string into an expression that FTS5 accepts, or refuses it', async () => {
+    await fc.assert(
       fc.property(messy, (query) => {
         const translated = translate(query);
         if (!translated) return;
@@ -218,7 +222,7 @@ describe('translateQuery', () => {
     );
   });
 
-  it('finds the texts that hold a term of each group and none of the excluded', () => {
+  it('finds the texts that hold a term of each group and none of the excluded', async () => {
     const term = fc.array(fc.constantFrom(...WORDS), { minLength: 1, maxLength: 2 });
     const print = (words: readonly string[]) =>
       words.length > 1 ? `"${words.join(' ')}"` : words.join('');
@@ -229,7 +233,7 @@ describe('translateQuery', () => {
       }),
       excluded: fc.array(term, { maxLength: 2 }),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(query, ({ excluded, groups }) => {
         const holds = (text: string) => (words: readonly string[]) =>
           ` ${text} `.includes(` ${words.join(' ')} `);
@@ -248,11 +252,11 @@ describe('translateQuery', () => {
     );
   });
 
-  it('takes work in proportion to the length of the query', () => {
+  it('takes work in proportion to the length of the query', async () => {
     const piece = fc
       .array(fc.constantFrom(...SYNTAX), { minLength: 1, maxLength: 4 })
       .map((pieces) => pieces.join(''));
-    fc.assert(
+    await fc.assert(
       fc.property(piece, piece, (head, repeated) => {
         const work = (length: number) =>
           countWork(() =>
@@ -279,7 +283,7 @@ describe('parseQuery', () => {
     };
   }
 
-  it('names or and not where upper case would make one of them join or exclude', () => {
+  it('names or and not where upper case would make one of them join or exclude', async () => {
     const plain = fc.constantFrom('tax', 'air', '"land ship"', 'and', 'or', 'not', 'Or', 'NoT');
     const group = fc
       .tuple(
@@ -303,7 +307,7 @@ describe('parseQuery', () => {
         return !/\b[Nn][Oo][Tt] (?:OR|NOT|-)/.test(read);
       });
     let named = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(query, (written) => {
         const { operatorWords, query: read } = parseQuery(written);
         const before = countOperators(read);
@@ -325,8 +329,8 @@ describe('parseQuery', () => {
     expect(named).toBeGreaterThan(500);
   });
 
-  it('notices a lone quotation mark by their number alone', () => {
-    fc.assert(
+  it('notices a lone quotation mark by their number alone', async () => {
+    await fc.assert(
       fc.property(messy, (query) => {
         const marks =
           query.match(/["\u{ab}\u{bb}\u{201c}-\u{201f}\u{2033}\u{ff02}]/gu)?.length ?? 0;
@@ -351,10 +355,23 @@ describe('readName', () => {
     ),
   );
   const index = { words: names.words, count: (match: string) => names(match).length };
-  const pieces = ['the', 'The', 'of', '1963', '1977', '1799', 'clean', 'air', 'act', 'naval'];
+  const pieces = [
+    'the',
+    'The',
+    'of',
+    '1963',
+    '1977',
+    '1799',
+    'clean',
+    'air',
+    'act',
+    'naval',
+    'clean-air',
+    'naval’s',
+  ];
   const syntax = ['OR', 'NOT', '-', '(', ')', ',', '"', '*'];
 
-  it('reads what it searched as the same search', () => {
+  it('reads what it searched as the same search', async () => {
     const query = fc
       .array(
         fc.oneof(
@@ -372,7 +389,7 @@ describe('readName', () => {
           })
           .map((spaces) => words.map((word, at) => word + spaces[at]).join('')),
       );
-    fc.assert(
+    await fc.assert(
       fc.property(query, (written) => {
         const first = unlessRefused(() => readName(written, index));
         if (!first) return;

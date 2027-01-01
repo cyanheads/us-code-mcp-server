@@ -600,7 +600,7 @@ describe('a law', () => {
     [
       'section 1977A of title 24 of the Revised Statutes',
       {},
-      'title 24 was set aside: a law is matched down to its sections, not its titles or subdivisions. 6 places name a section or a title of the Revised Statutes, none of them § 1977A. Drop the section to see them.',
+      'title 24 was set aside. The lookup matches divisions, Roman-numbered titles and sections only. 6 places name a section or a title of the Revised Statutes, none of them § 1977A. Drop the section to see them.',
     ],
   ])('%s with %j says what the Revised Statutes have instead', async (target, rest, notice) => {
     const answer = await find(target, rest);
@@ -665,13 +665,15 @@ describe('a law', () => {
 
   it.each([
     ['section 504(a) of Pub. L. 93-112', '(a) was'],
-    ['Pub. L. 93-112, title V, § 504(a)(1)', 'title V and (a)(1) were'],
-    ['title V of Pub. L. 93-112', 'title V was'],
+    ['Pub. L. 93-112, title V, § 504(a)(1)', '(a)(1) was'],
+    ['title V of Pub. L. 93-112', ''],
   ])('is matched down to its sections: %s', async (target, setAside) => {
     const { notice, references } = await find(target);
     expect(references.map(short)).toEqual(['29/s794 source_credit -> title V, § 504, link']);
     expect(notice).toBe(
-      `${/§|section/.test(target) ? IN_A_LAW : CODE_ONLY} ${setAside} set aside: a law is matched down to its sections, not its titles or subdivisions.`,
+      setAside
+        ? `${IN_A_LAW} ${setAside} set aside. The lookup matches divisions, Roman-numbered titles and sections only.`
+        : CODE_ONLY,
     );
   });
 
@@ -694,7 +696,7 @@ describe('a law', () => {
     const { notice, references } = await find(target);
     expect(references).toEqual([]);
     expect(notice).toBe(
-      `${target.includes('§') ? IN_A_LAW : CODE_ONLY} ${why} changes are not here.`,
+      `${target.includes('§') ? IN_A_LAW : CODE_ONLY} OLRC classification tables cover laws through Pub. L. 119–162. ${why} changes are not in the indexed text.`,
     );
   });
 

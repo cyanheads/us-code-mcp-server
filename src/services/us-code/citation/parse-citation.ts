@@ -35,6 +35,7 @@ import { readPlanCitation } from './parse-plan-citation.js';
 import { readBareRule, readRuleCitation } from './parse-rule-citation.js';
 import type { CitationReading, ParsedCitation } from './parsed-citation.js';
 import { type CitedList, readList } from './read-list.js';
+import { isSupplemental, takeRuleSetName } from './rule-set-name.js';
 import { Scanner } from './scanner.js';
 import { SECTION_NUMBER_SOURCE } from './section-number.js';
 import { NOTHING_SET_ASIDE, splitLead, splitSetAside, splitSignal } from './set-aside.js';
@@ -309,11 +310,47 @@ function readLink(text: string) {
 }
 
 /**
+ * Cornell prints the set after the first bar. Put it immediately before the rule so the normal
+ * signal, list and heading readers see it. Consume only site labels, keeping the next citation.
+ */
+function pageTitles(input: string): string {
+  if (!input.includes('|')) return input;
+  const fields = input.split('|');
+  let previous = fields[0] ?? '';
+  const pieces: string[] = [];
+  for (let i = 1; i < fields.length; i++) {
+    const field = (fields[i] ?? '').trimStart();
+    const rule = /\brules?\s+\d/i.exec(previous);
+    if (rule) {
+      const scanner = new Scanner(field);
+      const named = takeRuleSetName(scanner);
+      if (named && !isSupplemental(named.set) && /^\s*(?:$|[;,])/.test(scanner.rest)) {
+        pieces.push(
+          previous.slice(0, rule.index),
+          field.slice(0, scanner.position),
+          ', ',
+          previous.slice(rule.index).trimEnd(),
+        );
+        previous = scanner.rest;
+        continue;
+      }
+    }
+    const site =
+      /^(?:U\.S\. Code|US Law|LII(?: \/ Legal Information Institute)?|Legal Information Institute)(?=\s*(?:$|[;,]))/i.exec(
+        field,
+      );
+    pieces.push(previous);
+    previous = site ? field.slice(site[0].length) : `|${field}`;
+  }
+  return pieces.join('') + previous;
+}
+
+/**
  * Ways to read a text as a citation with the heading of its unit behind it, the likeliest first.
  * Which of them it is, if any, only the data can tell.
  */
 export function parseHeaded(input: string): readonly HeadedCitation[] {
-  return readHeaded(input, readWhole);
+  return readHeaded(pageTitles(input), readWhole);
 }
 
 const PART_READER: PartReader = {
@@ -341,12 +378,13 @@ export function parseCitation(input: string): ParsedCitation {
       return { ...signaledLink.reading, input, setAside };
     }
   }
-  const { input: text, ...whole } = readWhole(input);
+  const pages = pageTitles(input);
+  const { input: text, ...whole } = readWhole(pages);
   if (whole.kind === 'unparsed') {
-    const isCut = isCutShort(leaveOffSite(input));
+    const isCut = isCutShort(leaveOffSite(pages));
     const parts = divideCitation(isCut ? `${text}\u{2026}` : text, PART_READER);
     if (parts) {
-      const spelling = spellingOf(input);
+      const spelling = spellingOf(pages);
       const written = parts.map((part) => ({ ...part, input: spelling.next(part.input) }));
       return { kind: 'several', parts: written, input, setAside: NOTHING_SET_ASIDE };
     }

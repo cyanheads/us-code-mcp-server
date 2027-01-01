@@ -20,6 +20,7 @@ import { parseCitation } from '../../../services/us-code/citation/parse-citation
 import {
   citesLaw,
   type LawCitation,
+  formatScopedLaw as lawCitationOf,
   parseLawCitation,
 } from '../../../services/us-code/citation/parse-law-citation.js';
 import { parseNamedLaw } from '../../../services/us-code/citation/parse-named-law.js';
@@ -35,6 +36,7 @@ import type { ResolvedUnit } from '../../../services/us-code/citation/resolved-c
 import { suggestRange } from '../../../services/us-code/citation/section-table.js';
 import { listSetAside, splitSignal } from '../../../services/us-code/citation/set-aside.js';
 import { getIndexManager } from '../../../services/us-code/index-manager.js';
+import { outsideEdition } from '../../../services/us-code/release-point.js';
 import { REVISED_STATUTES } from '../../../services/us-code/schema.js';
 import type {
   ReferenceFilter,
@@ -46,6 +48,12 @@ import type {
 import type { UsCodeIndex } from '../../../services/us-code/us-code-index.js';
 import { lawUrl } from '../../../services/us-code/uslm/source-credit.js';
 import {
+  changePage,
+  changesByLaw,
+  formatChanges,
+  laterChangesField,
+} from '../shared/later-changes.js';
+import {
   clampLimit,
   endPage,
   formatNextOffset,
@@ -53,7 +61,13 @@ import {
   nextOffsetField,
   offsetField,
 } from '../shared/limits.js';
-import { isCredited, readNamedTarget, showName, suggestNames } from '../shared/named-target.js';
+import {
+  isCredited,
+  POPULAR_UNAVAILABLE,
+  readNamedTarget,
+  showName,
+  suggestNames,
+} from '../shared/named-target.js';
 import { formatRelease, ReleaseSchema, releaseOf, staleNotices } from '../shared/release.js';
 import { readScope, withinField } from '../shared/scope.js';
 import {
@@ -171,11 +185,6 @@ function readAddress(reading: ParsedCitation, index: UsCodeIndex): ParsedCitatio
   const [, title = '', number = '', path = ''] = match;
   const cited = formatSection(title, number) + formatPath(path.replace(/~\d+/g, ''));
   return { ...parseCitation(cited), setAside: reading.setAside };
-}
-
-/** Printed target for a law, with its section when one is named. */
-function lawCitationOf(law: LawCitation): string {
-  return law.section === undefined ? law.citation : formatLawSection(law.law, law.section);
 }
 
 /** Notice naming what was stripped from the input before looking up `target`. */
@@ -332,8 +341,18 @@ function refuseUnread(
       // Words that cite a law are none: the `(b) of Pub. L. 93-112` of `section 504(a), (b) of ...`.
       if (!citesLaw(name)) {
         const suggested = suggestNames(named, body, index);
-        if (suggested) return { kind: 'refused', reason: 'target_unparsed', ...suggested };
-        if (named.section !== undefined) {
+        const unavailable = !getIndexManager().tables.popular;
+        if (suggested)
+          return {
+            kind: 'refused',
+            reason: 'target_unparsed',
+            ...suggested,
+            ...(unavailable && {
+              message: `${suggested.message.replace('OLRC gives no law', 'The indexed Code gives no law')} ${POPULAR_UNAVAILABLE}`,
+            }),
+          };
+        if (unavailable) why = POPULAR_UNAVAILABLE;
+        else if (named.section !== undefined) {
           why = `OLRC gives no law the name "${showName(name, input)}".`;
         }
       }
@@ -392,7 +411,7 @@ function readTarget(input: string, index: UsCodeIndex): Target {
   if (!unit) {
     const named =
       reading.kind === 'unparsed'
-        ? readNamedTarget(signaled ? signaled.body : input, index)
+        ? readNamedTarget(signaled ? signaled.body : input, index, getIndexManager().tables.popular)
         : undefined;
     if (!named) return refuseUnread(input, reading, answer?.guidance, index);
     if ('law' in named) {
@@ -456,29 +475,11 @@ function coverage(
   return law === REVISED_STATUTES ? [CODE_ONLY, NAMED_AS_A_WHOLE] : [CODE_ONLY];
 }
 
-const PUBLIC_LAW = /(\d+)[-\u{2013}](\d+)/gu;
-
-/** Why a law's changes are not in this edition. */
-function editionNotice(
-  { citation, law }: LawCitation,
-  { currentThrough, releasePoint }: ReleaseInfo,
-): string | undefined {
-  const [, exclusions = ''] = currentThrough.split(/\bexcept\b/i);
-  const isLeftOut = [...exclusions.matchAll(PUBLIC_LAW)].some(
-    ([, congress, number]) => `${congress}-${number}` === law,
-  );
-  if (isLeftOut)
-    return `${citation} is left out of this release point, so its changes are not here.`;
-  // An act known by its date, like the Revised Statutes, has no number to compare, and neither
-  // comparison holds for it.
-  const [, congress, number] = /^(\d+)-(\d+)$/.exec(law) ?? [];
-  const [, lastCongress, lastNumber] = /^(\d+)-(\d+)/.exec(releasePoint) ?? [];
-  const isLater =
-    Number(congress) > Number(lastCongress) ||
-    (Number(congress) === Number(lastCongress) && Number(number) > Number(lastNumber));
-  return isLater
-    ? `${citation} is later than this release point, so its changes are not here.`
-    : undefined;
+/** A classification row concerns the law, even when the indexed text does not mention it. */
+function editionNotice({ citation, law }: LawCitation, release: ReleaseInfo): string | undefined {
+  const reason = outsideEdition(law, release);
+  if (!reason) return;
+  return `${citation} is ${reason === 'excluded' ? 'left out of' : 'later than'} this release point, so its changes are not in the indexed text.`;
 }
 
 /** Names of the arguments that narrowed the list, and what is there without them. */
@@ -551,19 +552,23 @@ function lawNotices(target: LawTarget, state: ListState): string[] {
   const all = [...notices];
   if (law.setAside.length > 0) {
     all.push(
-      `${law.setAside.join(' and ')} ${law.setAside.length === 1 ? 'was' : 'were'} set aside: a law is matched down to its sections, not its titles or subdivisions.`,
+      `${law.setAside.join(' and ')} ${law.setAside.length === 1 ? 'was' : 'were'} set aside. The lookup matches divisions, Roman-numbered titles and sections only.`,
     );
   }
   const edition = editionNotice(law, index.release);
   if (edition !== undefined) all.push(edition);
-  const older = olderLawNotices(target, state);
+  const older = law.scope ? [] : olderLawNotices(target, state);
   if (total > 0) return [...all, ...older];
 
   const filtered = filterNotice(filters, index.references.countToLaw(law, {}).total);
   if (filtered !== undefined) return [...all, filtered, ...older];
   // Every filter is off here, so that no place that names the law is missed.
   const whole = index.references.countToLaw({ law: law.law }, {}).total;
-  if (law.section !== undefined && whole > 0) {
+  if (law.scope && whole > 0) {
+    all.push(
+      `No place explicitly names ${target.info.citation}. Ask for "${law.citation}" to see the law as a whole.`,
+    );
+  } else if (law.section !== undefined && whole > 0) {
     const names = whole === 1 ? '1 place names' : `${whole} places name`;
     const others =
       law.law === REVISED_STATUTES
@@ -585,7 +590,7 @@ function lawNotices(target: LawTarget, state: ListState): string[] {
 export const findReferencesTool = tool('uscode_find_references', {
   title: 'uscode_find_references',
   description:
-    'Find where the Code cites a section, what a law did to the Code, or where a section of an act is codified. target is a section or subdivision ("47 U.S.C. § 230", "26 USC 501(c)(3)"), a law ("Pub. L. 117-228", "June 6, 1934, ch. 404"), or a section of a law, by the name of the act or by its law ("Clean Air Act § 111", "Pub. L. 93-112, § 504", "R.S. § 1979"). For a section, returns each citing provision with the subdivision that cites it, whether the citation is in the text or a note, and the words around it. A citation of a range, such as sections 551 through 559, counts for each section in it. For a law, returns the sections whose source credit names it (enacted or amended), the placeholders whose heading names it (repealed), and the text and notes that mention it. Citations OLRC linked are marked link; citations read from the wording are marked wording. Covers the Code only, not regulations or cases.',
+    'Find where the Code cites a section, what a law did to the Code, or where a section of an act is codified. target is a section or subdivision ("47 U.S.C. § 230", "26 USC 501(c)(3)"), a law ("Pub. L. 117-228", "June 6, 1934, ch. 404"), or a section of a law, by the name of the act or by its law ("Clean Air Act § 111", "Pub. L. 93-112, § 504", "R.S. § 1979"). For a section, returns each citing provision with the subdivision that cites it, whether the citation is in the text or a note, and the words around it. A citation of a range, such as sections 551 through 559, counts for each section in it. For a law, returns the sections whose source credit names it (enacted or amended), the placeholders whose heading names it (repealed), and the text and notes that mention it. Citations OLRC linked are marked link; citations read from the wording are marked wording. Covers the Code only, not regulations or cases. For laws outside the edition, laterChanges pages through OLRC classification rows even when the reference count is zero. The in, within and current_only filters apply only to references. Check the notice for names from OLRC’s Popular Name Table.',
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
 
   input: z.object({
@@ -593,7 +598,7 @@ export const findReferencesTool = tool('uscode_find_references', {
       .string()
       .min(1)
       .describe(
-        'A section or subdivision, by citation or key, a law, or a section of a law. For a section of a law, the full name of the act can stand for the law. A section number that the Code no longer has works too.',
+        'A Code section or subdivision by citation or key, including a former number, or a law. For a division, Roman-numbered title or section of a law, its full act name works too ("Title VII of the Civil Rights Act of 1964", "Pub. L. 116-260, div. BB, title I, § 102"). A division or title matches only where printed.',
       ),
     in: z
       .enum(['any', 'text', 'notes', 'source_credit', 'heading'])
@@ -613,6 +618,7 @@ export const findReferencesTool = tool('uscode_find_references', {
   output: z.object({
     release: ReleaseSchema,
     target: TargetSchema.describe('What target was read as.'),
+    laterChanges: laterChangesField,
     references: z
       .array(ReferenceSchema)
       .describe(
@@ -714,12 +720,18 @@ export const findReferencesTool = tool('uscode_find_references', {
             index.references.countToSection(target.section, filter),
             index.references.toSection(target.section, filter, window),
           ]
-        : [
-            index.references.countToLaw(target.law, filter),
-            index.references.toLaw(target.law, filter, window),
-          ];
+        : index.references.lawPage(target.law, filter, window);
 
-    const { nextOffset, notices } = endPage(page, references.length, counts.total);
+    const later =
+      target.kind === 'law'
+        ? changesByLaw(target.law, index, getIndexManager().tables.classification)
+        : { rows: [], notices: [] };
+    const laterChanges = changePage(later.rows, index, window);
+    const { nextOffset, notices } = endPage(
+      page,
+      Math.max(references.length, laterChanges.length),
+      Math.max(counts.total, later.rows.length),
+    );
     const state: ListState = {
       filter,
       filters: [
@@ -738,7 +750,16 @@ export const findReferencesTool = tool('uscode_find_references', {
     ctx.enrich.notice(
       [
         ...coverage(target, counts),
+        ...('divisions' in counts && counts.divisions.length
+          ? [`Divisions named: ${counts.divisions.join(', ')}.`]
+          : []),
+        ...('omitted' in counts && counts.omitted
+          ? [
+              `${count(counts.omitted, 'place')} omitted because the citation does not specify the requested division or title.`,
+            ]
+          : []),
         ...staleNotices(),
+        ...later.notices,
         ...notices,
         ...(scope?.notices ?? []),
         ...(target.kind === 'section' ? sectionNotices(target, state) : lawNotices(target, state)),
@@ -748,6 +769,7 @@ export const findReferencesTool = tool('uscode_find_references', {
     return {
       release: releaseOf(index.release),
       target: target.info,
+      ...(later.rows.length > 0 && { laterChanges }),
       references: references.map((reference) => {
         const { basis, cites, foundIn: where, note, snippet, subdivision, unit } = reference;
         return {
@@ -764,7 +786,7 @@ export const findReferencesTool = tool('uscode_find_references', {
     };
   },
 
-  format: ({ nextOffset, references, release, target }) => {
+  format: ({ nextOffset, references, release, target, laterChanges }) => {
     const lines = [
       `## References to ${escapeMarkdownInline(target.citation)}`,
       [
@@ -791,7 +813,11 @@ export const findReferencesTool = tool('uscode_find_references', {
         '',
       );
     }
-    lines.push(...formatNextOffset(nextOffset), formatRelease(release));
+    lines.push(
+      ...formatChanges(laterChanges),
+      ...formatNextOffset(nextOffset),
+      formatRelease(release),
+    );
     return [{ type: 'text', text: lines.join('\n') }];
   },
 });

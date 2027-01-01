@@ -5,22 +5,17 @@
  */
 
 import { REVISED_STATUTES } from '../schema.js';
-import { formatLaw } from './format-citation.js';
+import type { LawReferenceTarget, LawScope } from '../types.js';
+import { formatLaw, formatLawSection } from './format-citation.js';
 import { normalizeCitation } from './normalize-citation.js';
 import { Scanner } from './scanner.js';
 import { SECTION_NUMBER_SOURCE } from './section-number.js';
 
 /** A law, and the section of it that was named. */
-export interface LawCitation {
+export interface LawCitation extends LawReferenceTarget {
   /** Printed form: `Pub. L. 117\u{2013}228`, `June 6, 1934, ch. 404`, `R.S.`. */
   readonly citation: string;
-  /**
-   * Key the index stores laws under: `117-228`, `1934-06-06/404` for an act, or `REVISED_STATUTES`.
-   */
-  readonly law: string;
-  /** Section of the law as written, dashes as U+2013. The index stores these in lower case. */
-  readonly section?: string;
-  /** Parts of the law the index does not address, as written: `title IX`, `(b)`. */
+  /** Parts the index does not address, as written: `subtitle B`, `(b)`. */
   readonly setAside: readonly string[];
 }
 
@@ -84,7 +79,7 @@ export const THE = /the /iuy;
 /** Before the same behind a part: `section 504 of the`, and `section 3709,` as OLRC prints it too. */
 export const OF = /(?: of (?:the )?|, ?)/iuy;
 
-/** What a citation says around a law: the section that is meant, and parts that are set aside. */
+/** Parts read before settling where the law's name ends. */
 export interface LawParts {
   section?: string;
   readonly setAside: string[];
@@ -153,9 +148,54 @@ export interface LawPrefix {
   readonly rest: string;
 }
 
+/** Resolve parts after deciding which ones belong to a name. Conflicting levels name two targets. */
+export function lawParts(
+  words: readonly string[],
+): { scope?: LawScope; setAside: string[] } | undefined {
+  const setAside: string[] = [];
+  let scope: LawScope | undefined;
+  for (const part of words) {
+    const level = /^(?:div\.|division) [A-Z]+$/i.test(part)
+      ? 'division'
+      : /^(?:tit\.|title) [IVXLCDM]+$/i.test(part)
+        ? 'title'
+        : undefined;
+    if (!level) {
+      setAside.push(part);
+      continue;
+    }
+    const value = part.slice(part.indexOf(' ') + 1).toUpperCase();
+    if (scope?.[level] && scope[level] !== value) return;
+    scope = { ...scope, [level]: value };
+  }
+  return { setAside, ...(scope && { scope }) };
+}
+
 /** The law and what the citation says around it. */
-export function citeLaw(law: string, { section, setAside }: LawParts): LawCitation {
-  return { citation: formatLaw(law), law, setAside, ...(section !== undefined && { section }) };
+export function citeLaw(
+  law: string,
+  { section, setAside, scope }: LawParts & { scope?: LawScope },
+): LawCitation {
+  return {
+    citation: formatLaw(law),
+    law,
+    setAside,
+    ...(section !== undefined && { section }),
+    ...(scope && { scope }),
+  };
+}
+
+/** A target that can be copied back into the reference lookup. */
+export function formatScopedLaw({ law, scope, section }: LawReferenceTarget): string {
+  if (!scope) return section === undefined ? formatLaw(law) : formatLawSection(law, section);
+  return [
+    formatLaw(law),
+    scope.division && `div. ${scope.division}`,
+    scope.title && `title ${scope.title}`,
+    section && `§ ${section}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 
 /**
@@ -174,7 +214,9 @@ export function readLawPrefix(text: string): LawPrefix | undefined {
     if (parts.section === undefined) readParts(scanner, parts, BARE_SECTION);
     if (parts.section !== undefined && !REVISED_STATUTES_SECTION.test(parts.section)) return;
   }
-  return { citation: citeLaw(law, parts), rest: scanner.rest };
+  const settled = lawParts(parts.setAside);
+  if (!settled) return;
+  return { citation: citeLaw(law, { ...parts, ...settled }), rest: scanner.rest };
 }
 
 /** As {@link parseLawCitation}, for a citation that is normalized. */

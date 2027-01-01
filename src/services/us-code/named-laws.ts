@@ -9,6 +9,7 @@ import { normalizeCitation } from './citation/normalize-citation.js';
 import type { NameReading } from './citation/parse-named-law.js';
 import { isSectionNumber, sortKey } from './citation/section-number.js';
 import type { IndexReader } from './index-reader.js';
+import { LAW_PLACE } from './schema.js';
 import type { StoredCreditEntry } from './types.js';
 
 /** A section of a positive-law title that a named act's section number can refer to. */
@@ -101,10 +102,46 @@ function fold(name: string): string {
     .replace(/ as amended$/, '');
 }
 
-function keyOf(name: string): NameKey {
+/** Whole-name spelling and year shared by both OLRC sources. */
+export function keyOf(name: string): NameKey {
   const words = fold(name);
   const [ending = '', year] = YEAR.exec(words) ?? [];
   return year === undefined ? { words } : { words: words.slice(0, -ending.length), year };
+}
+
+/** Change only a hyphen between letters, never digits, other punctuation, or a space alone. */
+function variants(words: string): string[] {
+  if (!words.includes('–') || /(?:^|[ –])re–[^aeiou]/.test(words)) return [];
+  const dash = /(?<=\p{L})–(?=\p{L})/gu;
+  return [words.replace(dash, ''), words.replace(dash, ' ')];
+}
+
+/** Whole names indexed once. Exact spellings always win over a change in hyphenation. */
+export class NameSpellings<Row extends { key: string }> {
+  readonly #exact: Map<string, Row[]>;
+  readonly #variants = new Map<string, Row[]>();
+
+  constructor(rows: readonly Row[]) {
+    this.#exact = Map.groupBy(rows, (row) => row.key);
+    for (const row of rows) {
+      for (const variant of variants(row.key)) {
+        const bucket = this.#variants.get(variant);
+        if (bucket) bucket.push(row);
+        else this.#variants.set(variant, [row]);
+      }
+    }
+  }
+
+  get(words: string): readonly Row[] {
+    const exact = this.#exact.get(words);
+    if (exact) return exact;
+    const rows = new Set(this.#variants.get(words));
+    for (const key of variants(words)) {
+      for (const row of this.#exact.get(key) ?? []) rows.add(row);
+      for (const row of this.#variants.get(key) ?? []) rows.add(row);
+    }
+    return [...rows];
+  }
 }
 
 const splitWords = (text: string): readonly string[] => text.match(WORD) ?? [];
@@ -151,7 +188,7 @@ interface UnitSpan {
 /** The names of one index. They are read once, when the first is asked for. */
 export class NamedLaws {
   /** Rows by the key of their name. */
-  #byKey: ReadonlyMap<string, readonly StoredName[]> | undefined;
+  #byKey: NameSpellings<IndexedName> | undefined;
   /** Every row with the words of its name. Read when the first shortened name is asked for. */
   #byWords: readonly (readonly [IndexedName, ReadonlySet<string>])[] | undefined;
   readonly #reader: IndexReader;
@@ -199,9 +236,9 @@ export class NamedLaws {
    * none is as given.
    */
   #match(name: string): Omit<NameMatch, 'reading'> {
-    this.#byKey ??= Map.groupBy(this.#names(), ({ key }) => key);
+    this.#byKey ??= new NameSpellings(this.#names());
     const { words, year } = keyOf(name);
-    const all = this.#byKey.get(words) ?? [];
+    const all = this.#byKey.get(words);
     const exact = all.filter((row) => row.year === year);
     if (exact.length > 0) {
       const dated = all.filter((row) => row.year !== undefined);
@@ -345,6 +382,63 @@ export class NamedLaws {
   #callsByName({ note, unit }: StoredName, sectionId: number): boolean {
     const called = note === undefined ? undefined : this.#calledUnit(note, unit);
     return called !== undefined && called.id <= sectionId && sectionId <= called.last;
+  }
+
+  /** A unique credit in another title counts only when OLRC links it while giving this name. */
+  linkedSection(
+    rows: readonly StoredName[],
+    law: string,
+    section: string,
+  ): PositiveLawSection | undefined {
+    if (!isSectionNumber(section)) return;
+    const [candidate, other] = this.#reader.all<{
+      title: string;
+      num: string;
+      heading: string;
+      key: string;
+    }>(
+      `SELECT DISTINCT u.title, u.num, u.heading, u.key
+       FROM titles t CROSS JOIN section_numbers s ON s.title=t.number
+       CROSS JOIN units u ON u.id=s.unit
+       WHERE t.positive_law=1 AND s.lo=? AND s.tier=1
+         AND u.id IN (SELECT unit FROM laws WHERE law=? AND place=?)`,
+      sortKey(section),
+      law,
+      LAW_PLACE.sourceCredit,
+    );
+    if (!candidate || other) return;
+    const { title, heading, key, num } = candidate;
+    const linked = rows.some(({ name, note }) => {
+      if (note === undefined) return false;
+      const links = this.#reader.all<{ text: string; at: number }>(
+        `SELECT n.text, r.at FROM refs r JOIN notes n ON n.id=r.note
+        WHERE r.note=? AND r.basis=0 AND r.title=? AND r.num=?`,
+        note,
+        title,
+        section.toLowerCase(),
+      );
+      return links.some(({ text, at }) => {
+        const clause = text.slice(at).split(/[;\n”]/u, 1)[0] ?? '';
+        const cue = /\b(?:cited|known|referred to) as (?:the |an? )?[‘“"]?/iu.exec(clause);
+        if (!cue) return false;
+        const named = clause.slice(cue.index + cue[0].length);
+        return named.startsWith(name) && !/[\p{L}\p{N} ]/u.test(named.charAt(name.length));
+      });
+    });
+    if (!linked) return;
+    const repeated =
+      this.#reader.count(
+        'SELECT count(*) AS total FROM section_numbers s JOIN units u ON s.unit=u.id WHERE s.title=? AND s.lo=? AND s.tier=1 AND u.status IS NULL',
+        title,
+        sortKey(section),
+      ) > 1;
+    return {
+      citation: formatSection(title, num?.toLowerCase() === section.toLowerCase() ? num : section),
+      heading,
+      key,
+      names: rows.map((row) => row.name),
+      repeated,
+    };
   }
 
   /**

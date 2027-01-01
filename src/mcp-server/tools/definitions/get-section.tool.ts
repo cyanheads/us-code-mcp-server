@@ -21,6 +21,14 @@ import type {
 import { getIndexManager } from '../../../services/us-code/index-manager.js';
 import type { FootnoteInfo, NoteInfo } from '../../../services/us-code/types.js';
 import type { UsCodeIndex } from '../../../services/us-code/us-code-index.js';
+import {
+  changesFor,
+  coverageOf,
+  describeChange,
+  formatChanges,
+  laterChangesField,
+  TABLE_UNAVAILABLE,
+} from '../shared/later-changes.js';
 import { topicKey } from '../shared/note-topics.js';
 import { formatRelease, ReleaseSchema, releaseOf, staleNotices } from '../shared/release.js';
 import {
@@ -642,7 +650,7 @@ function formatPart({ heading, key, label }: NonNullable<Unit['subdivision']>): 
 export const getSectionTool = tool('uscode_get_section', {
   title: 'uscode_get_section',
   description:
-    'Read provisions of the United States Code by citation: text, source credit, and notes. Accepts forms such as "42 U.S.C. § 1983", "26 USC 501(c)(3)", "section 552(a) of title 5", "42 U.S.C. §§ 1981-1983", "5 U.S.C. § 552(b)(6), (7)(C)", "Fed. R. Civ. P. 12(b)(6)", "Fed. R. Evid. 702 advisory committee’s note to 2000 amendment", "UCMJ art. 120", "18 U.S.C. App. 3 § 4", a statute URL from uscode.house.gov, law.cornell.edu, or govinfo.gov, or a key returned by another tool. Repealed, transferred, and omitted sections resolve to their placeholder and what it points to. A citation can have the heading of its provision behind it, as in "18 U.S.C. § 2: Principals". A citation that names two provisions returns both. A provision over 40,000 characters returns an outline whose keys can be passed back. Notes (amendments, effective dates, short titles, prior text) are listed by number and topic, and returned in full when selected with notes. detail: "text" leaves out the source credit and the list of notes.',
+    'Read provisions of the United States Code by citation: text, source credit, and notes. Accepts forms such as "42 U.S.C. § 1983", "26 USC 501(c)(3)", "section 552(a) of title 5", "42 U.S.C. §§ 1981-1983", "5 U.S.C. § 552(b)(6), (7)(C)", "Fed. R. Civ. P. 12(b)(6)", "Fed. R. Evid. 702 advisory committee’s note to 2000 amendment", "UCMJ art. 120", "18 U.S.C. App. 3 § 4", a statute URL from uscode.house.gov, law.cornell.edu, or govinfo.gov, or a key returned by another tool. Repealed, transferred, and omitted sections resolve to their placeholder and what it points to. Cornell LII rule page titles are accepted. Check laterChanges for laws outside the edition, even on not_found. A citation can have the heading of its provision behind it, as in "18 U.S.C. § 2: Principals". A citation that names two provisions returns both. A provision over 40,000 characters returns an outline whose keys can be passed back. Notes (amendments, effective dates, short titles, prior text) are listed by number and topic, and returned in full when selected with notes. detail: "text" leaves out the source credit and the list of notes.',
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
 
   input: z.object({
@@ -698,8 +706,9 @@ export const getSectionTool = tool('uscode_get_section', {
               .string()
               .optional()
               .describe(
-                'What to do next when the outcome is not found, what was set aside or left out of the citation, where an earlier section with this number is now, which notes of an advisory committee are meant, or which notes tell of a change that the text does not show, of adjusted amounts, or of a termination date.',
+                'What to do next when the outcome is not found, what was set aside or left out of the citation, where an earlier section with this number is discussed, which changes fall outside the edition, which notes of an advisory committee are meant, or which notes tell of a change that the text does not show, of adjusted amounts, or of a termination date.',
               ),
+            laterChanges: laterChangesField,
             units: z
               .array(UnitSchema.describe('One provision'))
               .describe('Provisions returned. Empty for not_found and unparsed.'),
@@ -718,7 +727,9 @@ export const getSectionTool = tool('uscode_get_section', {
     notice: z
       .string()
       .optional()
-      .describe('Present when the index has not been checked for a newer release point lately.'),
+      .describe(
+        'Index staleness, classification coverage for later changes, or a table that could not be checked.',
+      ),
   },
   enrichmentTrailer: { notice: { render: (notice) => formatNotice(notice ?? '') } },
 
@@ -752,10 +763,12 @@ export const getSectionTool = tool('uscode_get_section', {
     );
     const isOnly = results.reduce((total, { units }) => total + units.length, 0) === 1;
     const selection = readSelection(notes);
-    const answers = results.map(({ units, ...answer }) => ({
+    const { classification } = getIndexManager().tables;
+    const answers = results.map((answer) => ({
       ...answer,
-      provisions: units.map((unit) => {
-        const name = nameAmong(unit, units);
+      changes: changesFor(answer, index, classification),
+      provisions: answer.units.map((unit) => {
+        const name = nameAmong(unit, answer.units);
         return readUnit(index, unit, { detail, isOnly, name, outcome: answer.outcome, selection });
       }),
     }));
@@ -765,12 +778,16 @@ export const getSectionTool = tool('uscode_get_section', {
     );
 
     const notices = staleNotices();
+    if (!classification) notices.push(TABLE_UNAVAILABLE);
+    else if (answers.some((answer) => answer.changes.length))
+      notices.push(coverageOf(classification));
     if (notices.length > 0) ctx.enrich.notice(notices.join(' '));
     return {
       release: releaseOf(index.release),
-      results: answers.map(({ guidance, input, outcome, provisions }) => {
+      results: answers.map(({ guidance, input, outcome, provisions, changes }) => {
         // Two subdivisions with one label share the notes of their section.
         const lines = new Set([
+          ...changes.map(describeChange),
           ...(guidance === undefined ? [] : [guidance]),
           ...provisions.flatMap((provision) => provision.guidance),
           ...provisions
@@ -782,6 +799,7 @@ export const getSectionTool = tool('uscode_get_section', {
         return {
           input,
           outcome,
+          ...(changes.length > 0 && { laterChanges: changes }),
           ...(lines.size > 0 && { guidance: [...lines].join(' ') }),
           units: provisions.map(({ unit }) => unit),
         };
@@ -792,9 +810,10 @@ export const getSectionTool = tool('uscode_get_section', {
 
   format: ({ deferred, release, results }) => {
     const lines: string[] = [];
-    for (const { guidance, input, outcome, units } of results) {
+    for (const { guidance, input, outcome, units, laterChanges } of results) {
       lines.push(`## ${outcome}`, `Citation: ${escapeMarkdownInline(input) || EMPTY}`, '');
       if (guidance !== undefined) lines.push('**Guidance**', fenced(guidance), '');
+      lines.push(...formatChanges(laterChanges));
       for (const unit of units) lines.push(...formatUnit(unit), '');
     }
     if (deferred.length > 0) {

@@ -27,7 +27,7 @@ const revised = (now: string, old: string) =>
 const TITLE_42 = `<chapter identifier="/us/usc/t42/ch21"><num value="21">CHAPTER 21\u{2014}</num><heading>CIVIL RIGHTS</heading><subchapter identifier="/us/usc/t42/ch21/schI"><num value="I">SUBCHAPTER I\u{2014}</num><heading>GENERALLY</heading>${section('42', '300', 'Grants for family planning.')}${section('42', '300ff', 'Emergency relief for areas with substantial need.')}${section('42', '1983', 'Every person who, under color of any statute, subjects any citizen shall be liable.')}</subchapter><subchapter identifier="/us/usc/t42/ch21/schVI"><num value="VI">SUBCHAPTER VI\u{2014}</num><heading>EQUAL EMPLOYMENT OPPORTUNITIES</heading>${section('42', '2000e', 'For the purposes of this subchapter a person includes one or more individuals.')}</subchapter></chapter>`;
 
 serveIndex(() => [
-  ...packFixtures(['usc05a-acts-without-identifiers.xml']),
+  ...packFixtures(['usc05a-acts-without-identifiers.xml', 'usc28a-rules-and-forms.xml']),
   ...packTitles([
     {
       number: '5',
@@ -94,6 +94,19 @@ function handedOver<Input>(guidance: string | undefined, tool: string): Input {
 }
 
 describe('uscode_get_section', () => {
+  it('compares a pasted rule page heading before returning the rule', async () => {
+    const page =
+      'Rule 702. Testimony by Expert Witnesses | Federal Rules of Evidence | US Law | LII';
+    expect(await read(page)).toMatchObject({
+      input: page,
+      outcome: 'found',
+      units: [{ key: '/us/usc/t28a/courtRules/Evid/rule702' }],
+    });
+    const mismatch = await read('Rule 702. Other | Federal Rules of Evidence');
+    expect(mismatch.outcome).toBe('unparsed');
+    expect(mismatch.guidance).toContain('Testimony by Expert Witnesses');
+  });
+
   it('returns the section and names the words around it', async () => {
     const result = await read('(42 U.S.C. § 1983 (Civil Rights Act of 1871), as amended)');
     expect(result.outcome).toBe('found');
@@ -129,13 +142,15 @@ describe('uscode_get_section', () => {
   });
 
   it.each([
-    ['5 U.S.C. App. 2 § 10', ['/us/usc/t5/s1009']],
-    ['5 U.S.C. App. 3 § 6', ['/us/usc/t5/s406', '/us/usc/t5/s1005']],
-  ])('hands over the search that finds %s', async (citation, keys) => {
+    ['5 U.S.C. App. 2 § 10', ['5 U.S.C. § 1009']],
+    ['5 U.S.C. App. 3 § 6', ['5 U.S.C. § 406', '5 U.S.C. § 1005']],
+  ])('names the sections whose revision notes list %s', async (citation, sections) => {
     const { guidance, outcome } = await read(citation);
     expect(outcome).toBe('not_found');
-    const { hits } = await search(handedOver(guidance, 'uscode_search_sections'));
-    expect(hits.map(({ key }) => key).toSorted()).toEqual(keys.toSorted());
+    for (const section of sections) {
+      expect(guidance).toContain(section);
+      expect((await read(section)).outcome).toBe('found');
+    }
   });
 
   it('hands over the call that reads a habeas rule', async () => {

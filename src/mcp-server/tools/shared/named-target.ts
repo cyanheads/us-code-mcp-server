@@ -4,17 +4,14 @@
  * @module mcp-server/tools/shared/named-target
  */
 
-import {
-  formatLaw,
-  formatLawSection,
-  formatSection,
-} from '../../../services/us-code/citation/format-citation.js';
+import { formatLaw, formatSection } from '../../../services/us-code/citation/format-citation.js';
 import {
   normalizeCitation,
   spellingOf,
 } from '../../../services/us-code/citation/normalize-citation.js';
 import {
   citeLaw,
+  formatScopedLaw,
   type LawCitation,
 } from '../../../services/us-code/citation/parse-law-citation.js';
 import {
@@ -26,7 +23,17 @@ import type {
   PositiveLawSection,
   StoredName,
 } from '../../../services/us-code/named-laws.js';
+import {
+  type PopularChoice,
+  type PopularNames,
+  popularChoices,
+} from '../../../services/us-code/popular-names.js';
+import type { LawScope } from '../../../services/us-code/types.js';
 import type { UsCodeIndex } from '../../../services/us-code/us-code-index.js';
+
+/** A release check could not supply name coverage beyond the Code. */
+export const POPULAR_UNAVAILABLE =
+  'The OLRC Popular Name Table is unavailable. Only names in the Code were checked.';
 
 /** The law behind a name. */
 export interface NamedTarget {
@@ -79,13 +86,28 @@ export function showName(name: string, input: string, rows: readonly StoredName[
 }
 
 /** Whether a source credit names a section of a law, which then enacted or amended the provision. */
-export function isCredited(law: string, section: string, index: UsCodeIndex): boolean {
-  return index.references.countToLaw({ law, section }, { foundIn: 'source_credit' }).total > 0;
+export function isCredited(
+  law: string,
+  section: string,
+  index: UsCodeIndex,
+  scope?: LawScope,
+): boolean {
+  return (
+    index.references.countToLaw(
+      { law, section, ...(scope && { scope }) },
+      { foundIn: 'source_credit' },
+    ).total > 0
+  );
 }
 
 /** A law, or its section, as a target to copy, with the names that some rows give it. */
-function lawChoice(law: string, section: string | undefined, rows: readonly StoredName[]): string {
-  const target = section === undefined ? formatLaw(law) : formatLawSection(law, section);
+function lawChoice(
+  law: string,
+  section: string | undefined,
+  rows: readonly StoredName[],
+  scope?: LawScope,
+): string {
+  const target = formatScopedLaw({ law, ...(section && { section }), ...(scope && { scope }) });
   return `"${target}" (${namesOf(rows.filter((row) => row.law === law))})`;
 }
 
@@ -94,12 +116,13 @@ function choices(
   rows: readonly StoredName[],
   section: string | undefined,
   index: UsCodeIndex,
+  scope?: LawScope,
 ): { readonly count: number; readonly credited: number; readonly list: string } {
   const laws = lawsOf(rows);
   const credited =
-    section === undefined ? [] : laws.filter((law) => isCredited(law, section, index));
+    section === undefined ? [] : laws.filter((law) => isCredited(law, section, index, scope));
   const shown = credited.length > 0 ? credited : laws;
-  const list = shown.map((law) => lawChoice(law, section, rows)).join('; ');
+  const list = shown.map((law) => lawChoice(law, section, rows, scope)).join('; ');
   return { count: shown.length, credited: credited.length, list };
 }
 
@@ -167,7 +190,7 @@ function refuseWithoutLaw(
   index: UsCodeIndex,
 ): RefusedName {
   const places = placesOf(rows, index);
-  const { list } = choices(namesakes, section, index);
+  const { list } = choices(namesakes, section, index, reading.scope);
   const [first] = places;
   const note = first?.note === undefined ? '' : ` and ${first.note} in notes`;
   return {
@@ -187,12 +210,14 @@ function findNamed(
   const { namesakes, reading, rows } = match;
   const name = showName(reading.name, input, rows);
   const sections =
-    section === undefined
+    section === undefined || reading.scope
       ? []
       : index.names.positiveLawSections(rows.length > 0 ? rows : namesakes, section);
   if (rows.length === 0) {
     const code = sections.map((each) => codeChoice(each, reading.setAside, { showNames: true }));
-    const list = [...code, choices(namesakes, section, index).list].filter(Boolean).join('; ');
+    const list = [...code, choices(namesakes, section, index, reading.scope).list]
+      .filter(Boolean)
+      .join('; ');
     return {
       message: `OLRC gives no law the name "${name}".${list && ` With another year or without one: ${list}.`}`,
       ...(list && { hint: code.length > 0 ? COPY_CODE_OR_LAW : COPY_ONE }),
@@ -204,7 +229,7 @@ function findNamed(
   const [law, ...others] = lawsOf(rows);
   if (law === undefined) return refuseWithoutLaw(match, section, input, index);
   if (others.length > 0) {
-    const { credited, list } = choices(rows, section, index);
+    const { credited, list } = choices(rows, section, index, reading.scope);
     const which =
       section === undefined
         ? 'Ask for one of them'
@@ -217,9 +242,18 @@ function findNamed(
     };
   }
   const named = rows.filter((row) => row.law === law);
+  if (
+    section &&
+    !reading.scope &&
+    named.some((row) => row.note !== undefined) &&
+    index.references.countToLaw({ law, section }, {}).total === 0
+  ) {
+    const linked = index.names.linkedSection(named, law, section);
+    if (linked) return refusePositiveLaw(match, section, input, [linked], index);
+  }
   const printed = namesOf(named);
   const asPrinted = printed === name ? '' : ` (${printed})`;
-  if (section === undefined) {
+  if (section === undefined && !reading.scope) {
     return {
       message: `"${name}"${asPrinted} is a name given with ${formatLaw(law)}, which can hold more than the act. Add a section to the name, or ask for "${formatLaw(law)}".`,
     };
@@ -229,6 +263,7 @@ function findNamed(
     namesakes.filter((row) => row.law !== law),
     section,
     index,
+    reading.scope,
   );
   if (list) notices.push(`With a year the name also belongs to ${list}.`);
   const unknown = namesOf(
@@ -237,7 +272,11 @@ function findNamed(
   if (unknown) notices.push(`OLRC gives no law with ${unknown}.`);
   const enacting = new Set(named.flatMap(({ unit }) => index.names.enactingLaw(unit) ?? []));
   return {
-    law: citeLaw(law, { section, setAside: [...reading.setAside] }),
+    law: citeLaw(law, {
+      ...(section && { section }),
+      ...(reading.scope && { scope: reading.scope }),
+      setAside: [...reading.setAside],
+    }),
     notices,
     olderLaws: [...enacting].filter((older) => older !== law),
   };
@@ -250,6 +289,7 @@ function findNamed(
 export function readNamedTarget(
   input: string,
   index: UsCodeIndex,
+  popular?: PopularNames,
 ): NamedTarget | RefusedName | undefined {
   const named = parseNamedLaw(input);
   if (!named) return;
@@ -272,7 +312,89 @@ export function readNamedTarget(
     };
   }
   const match = index.names.find(readings);
-  return match && findNamed(match, section, input, index);
+  const result = match && findNamed(match, section, input, index);
+  if (!popular) return result && addNotice(result, POPULAR_UNAVAILABLE);
+  for (const reading of match ? [match.reading] : readings) {
+    /**
+     * A title can be part of the heading itself. OLRC lists the titles of some appropriation
+     * acts under separate enactments, whose own title numbers need not agree with the heading.
+     */
+    const title = reading.scope?.title;
+    const headings =
+      title && !reading.scope?.division
+        ? [`Title ${title}, ${reading.name}`, `Title ${title} of the ${reading.name}`]
+        : [];
+    const titled = headings
+      .map((name) => popularChoices(popular, name, index.names))
+      .find((entry) => entry.primary.length);
+    const { primary, others, missingQualifier } =
+      titled ?? popularChoices(popular, reading.name, index.names);
+    if (!primary.length) continue;
+    const scope = titled ? undefined : reading.scope;
+    const parts = { ...(scope && { scope }), ...(section && { section }) };
+    const notice = popularNotice(popular, [...primary, ...others], match?.rows, parts);
+    if (!notice) return result;
+    if (result && match?.rows.length) return addNotice(result, notice);
+    const [law, ...rest] = new Set(primary.map((choice) => choice.law));
+    // Even a single qualified entry may describe a different act from the one usually meant.
+    if (missingQualifier || !law || rest.length)
+      return { message: notice, ...(primary.some((choice) => choice.law) && { hint: COPY_ONE }) };
+    if (!section && !scope && primary.some((choice) => choice.part)) {
+      return {
+        message: notice,
+        hint: 'Ask for the printed part by division or Roman-numbered title, add a section, or use the law itself.',
+      };
+    }
+    return {
+      law: citeLaw(law, { ...parts, setAside: [...reading.setAside] }),
+      notices: [notice],
+      olderLaws: [],
+    };
+  }
+  return result;
+}
+
+function addNotice(result: NamedTarget | RefusedName, notice: string): NamedTarget | RefusedName {
+  return 'law' in result
+    ? { ...result, notices: [...result.notices, notice] }
+    : {
+        ...result,
+        message: `${result.message.replace('OLRC gives no law', 'The indexed Code gives no law')} ${notice}`,
+      };
+}
+
+function popularNotice(
+  table: PopularNames,
+  candidates: readonly PopularChoice[],
+  indexed: readonly StoredName[] | undefined,
+  parts: { scope?: LawScope; section?: string },
+): string | undefined {
+  const known = new Set(indexed?.map(({ law }) => law));
+  const choices = candidates.filter(({ law, part }) => !law || !known.has(law) || part);
+  if (!choices.length) return;
+  const targets = choices.map(({ name, destination, law, part }) => {
+    const target = law && formatScopedLaw({ law, ...parts });
+    return [name, destination, target && `"${target}"`, part && `(${part})`]
+      .filter(Boolean)
+      .join(' — ');
+  });
+  const broad = parts.section && !parts.scope && choices.some((choice) => choice.part);
+  return `OLRC Popular Name Table, release point ${table.releasePoint}: ${[...new Set(targets)].join('; ')}.${broad ? ' A law-and-section target searches the whole law, including outside the printed part.' : ''}`;
+}
+
+/** A table-only target belongs beside the search, never in the count of names in the Code. */
+export function popularNameNotice(
+  query: string,
+  index: UsCodeIndex,
+  table: PopularNames | undefined,
+): string[] {
+  if (!table) return [POPULAR_UNAVAILABLE];
+  const name = normalizeCitation(query);
+  const { primary, others } = popularChoices(table, name, index.names);
+  if (!primary.length) return [];
+  const indexed = index.names.find([{ name, setAside: [] }]);
+  const notice = popularNotice(table, [...primary, ...others], indexed?.rows, {});
+  return notice ? [notice] : [];
 }
 
 /**
@@ -326,8 +448,10 @@ export function suggestNames(
   const { isAcronym, reading, rows, words } = match;
   const named = lawsOf(rows);
   const asked = named.length <= MOST_LAWS ? section : undefined;
-  const code = asked === undefined ? [] : index.names.positiveLawSections(rows, asked);
-  const credited = asked === undefined ? [] : named.filter((law) => isCredited(law, asked, index));
+  const code =
+    asked === undefined || reading.scope ? [] : index.names.positiveLawSections(rows, asked);
+  const credited =
+    asked === undefined ? [] : named.filter((law) => isCredited(law, asked, index, reading.scope));
   const laws = isAcronym && asked !== undefined ? credited : named;
   if (laws.length === 0 && code.length === 0) return;
 
@@ -335,7 +459,7 @@ export function suggestNames(
   const shown = laws.length <= FEW_LAWS ? [...new Set([...credited, ...laws])] : leading;
   const targets = [
     ...code.map((each) => codeChoice(each, reading.setAside, { showNames: true })),
-    ...shown.map((law) => lawChoice(law, section, rows)),
+    ...shown.map((law) => lawChoice(law, section, rows, reading.scope)),
   ];
   const said = [`OLRC gives no law the name "${showName(reading.name, input)}".`];
   if (targets.length > 0) said.push(`Names with these words: ${targets.join('; ')}.`);

@@ -24,7 +24,30 @@ const TITLE_LINK = /\bxml_usc(\d+a?)@[^/"']+?\.zip["']/gi;
 const CURRENCY_SENTENCE =
   /All files are current through (Public Law .{1,300}?)\.(?= ?[^ \d\p{Ll}]| ?$)/u;
 /** `162not155`: through law 162, without law 155. */
-const PLAIN_POINT = /^(\d+)-(\d+)(?:not(\d+))?$/;
+const PLAIN_POINT = /^(\d+)-(\d+)((?:not\d+)*)$/;
+
+/** A law the text lacks. Check both sources since the sentence can be absent or more specific. */
+export function outsideEdition(
+  law: string,
+  { currentThrough, releasePoint }: ReleaseInfo,
+): 'excluded' | 'later' | undefined {
+  const [, congress, number] = /^(\d+)-(\d+)$/.exec(law) ?? [];
+  if (!congress || !number) return;
+  const [point, ...excluded] = releasePoint.split('not');
+  const [lastCongress, lastNumber] = point?.split('-') ?? [];
+  const exceptions = currentThrough.split(/\bexcept\b/i)[1] ?? '';
+  if (
+    (congress === lastCongress && excluded.includes(number)) ||
+    Array.from(exceptions.matchAll(/(\d+)[-–](\d+)/gu), ([, c, n]) => `${c}-${n}`).includes(law)
+  )
+    return 'excluded';
+  if (
+    Number(congress) > Number(lastCongress) ||
+    (congress === lastCongress && Number(number) > Number(lastNumber))
+  )
+    return 'later';
+  return;
+}
 
 /** What the download page offers. */
 export interface PublishedRelease extends ReleaseInfo {
@@ -45,10 +68,14 @@ function plainText(html: string): string {
 
 /** `119-162not155` in OLRC's words, or as it is when the shape is unknown. */
 function describePoint(releasePoint: string): string {
-  const [, congress, law, without] = PLAIN_POINT.exec(releasePoint) ?? [];
+  const [, congress, law, without = ''] = PLAIN_POINT.exec(releasePoint) ?? [];
   if (!congress || !law) return releasePoint;
   const through = `Public Law ${congress}-${law}`;
-  return without ? `${through}, except for Public Law ${congress}-${without}` : through;
+  const omitted = without
+    .split('not')
+    .slice(1)
+    .map((number) => `Public Law ${congress}-${number}`);
+  return omitted.length ? `${through}, except for ${omitted.join(' and ')}` : through;
 }
 
 /**

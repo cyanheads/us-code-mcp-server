@@ -213,10 +213,17 @@ export interface SectionTarget {
   readonly title: string;
 }
 
-/** A law, or a section of one, that provisions name. */
+/** Only levels explicitly named in the citation, in upper case. */
+export interface LawScope {
+  readonly division?: string;
+  readonly title?: string;
+}
+
+/** A law, or a part of one, that provisions name. */
 export interface LawReferenceTarget {
   /** `117-228`, `1934-06-06/404`, `rs` for the Revised Statutes. */
   readonly law: string;
+  readonly scope?: LawScope;
   readonly section?: string;
 }
 

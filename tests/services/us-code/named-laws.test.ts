@@ -5,6 +5,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readNamedTarget } from '@/mcp-server/tools/shared/named-target.js';
 import type { NamedLaws } from '@/services/us-code/named-laws.js';
 import { temporaryDirectory } from '../../helpers/temporary-directory.js';
 import {
@@ -42,6 +43,10 @@ const NAMES = [
   'Puerto Rico Act',
   'Enhanced 911 Act',
   'R.M.S. Titanic Act 2',
+  'Antiterrorism and Effective Death Penalty Act of 1996',
+  'Labor Management Reform Act, 1947',
+  'Pre-Approval Act',
+  'Preapproval Act',
 ] as const;
 
 const directory = temporaryDirectory();
@@ -93,7 +98,7 @@ beforeAll(async () => {
         positiveLaw: false,
         content: section('42', '1', 'Non-positive.', {
           heading: 'Non-Positive Title',
-          rest: `<sourceCredit>(<ref href="/us/pl/90/1">Pub. L. 90–1</ref>.)</sourceCredit><notes><note topic="shortTitle"><heading>Short Title</heading><p>Pub. L. 90–1, § 1, provided that: “This Act may be cited as the “Non-Positive Act”.”</p></note></notes>`,
+          rest: `<sourceCredit>(<ref href="/us/pl/90/1">Pub. L. 90–1</ref>.)</sourceCredit><notes><note topic="shortTitle"><heading>Short Title</heading><p>Pub. L. 90–1, § 1, provided that: “This Act may be cited as the “Non-Positive Act”.”</p><p>Pub. L. 90–2, § 1, provided that: “This Act [amending <ref href="/us/usc/t10/s500">section 500 of Title 10</ref>] may be cited as the “Linked Act”.”</p></note></notes>`,
         }),
       },
     ]),
@@ -110,6 +115,23 @@ function find(...given: string[]) {
 }
 
 describe('a name', () => {
+  it('offers a linked positive-law section in another title', () => {
+    expect(readNamedTarget('Linked Act § 500', built.index)).toMatchObject({
+      message: expect.stringContaining('10 U.S.C. § 500'),
+    });
+  });
+  it('prefers exact names and preserves the year across hyphen variants', () => {
+    expect(find('Preapproval Act')).toEqual([['Preapproval Act'], []]);
+    expect(find('Anti-Terrorism and Effective Death Penalty Act')).toEqual([
+      ['Antiterrorism and Effective Death Penalty Act of 1996'],
+      [],
+    ]);
+    expect(find('Labor-Management Reform Act of 1946')).toEqual([
+      [],
+      ['Labor Management Reform Act, 1947'],
+    ]);
+    expect(find('Pre Approval Act')).toEqual([['Pre-Approval Act'], []]);
+  });
   it.each([
     ['clean air act', 'Clean Air Act'],
     ['The Clean  Air Act', 'Clean Air Act'],

@@ -251,6 +251,8 @@ export async function updateIndex(
     const { lastProblem: _, ...confirmed } = current;
     directory.writePointer({
       ...confirmed,
+      currentThrough:
+        release?.wording === 'published' ? release.currentThrough : current.currentThrough,
       checkedAt: new Date().toISOString(),
       pageLastModified: page ? page.lastModified : current.pageLastModified,
     });

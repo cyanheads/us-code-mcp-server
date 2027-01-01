@@ -20,6 +20,13 @@ import type {
   SectionTarget,
   UnitSummary,
 } from './types.js';
+import { lawScopes } from './uslm/law-scope.js';
+
+interface LawMatches {
+  readonly condition: Condition;
+  readonly divisions: readonly string[];
+  readonly omitted: number;
+}
 
 /** Longer than any text, so that adding it to a position sorts behind every other. */
 const AFTER_ANY_TEXT = 1e9;
@@ -134,6 +141,83 @@ export class CodeReferences {
     return this.#reader.count(`SELECT count(*) AS total FROM (${sql}) WHERE path = ''`, ...values);
   }
 
+  /** Restrict individual mentions before grouping them by place. Keep the same selection for both reads. */
+  #matches(target: LawReferenceTarget, filter: ReferenceFilter): LawMatches {
+    const condition = lawCondition(target, filter);
+    const { scope, section } = target;
+    if (!scope) return { condition, divisions: [], omitted: 0 };
+    const divisions = new Set<string>();
+    const included = new Set<string>();
+    const missing = new Set<string>();
+    const ids = new Set<number>();
+    const number = section?.toLowerCase();
+    const candidates = this.#reader.all<{
+      id: number;
+      unit: number;
+      place: number;
+      note: number | null;
+      provision: string | null;
+    }>(
+      `SELECT l.rowid AS id, l.unit, l.place, l.note, l.provision
+       FROM laws l CROSS JOIN units u ON u.id = l.unit WHERE ${condition.sql}`,
+      ...condition.values,
+    );
+    for (const row of candidates) {
+      const key = `${row.unit}/${row.place}/${row.note}`;
+      for (const { division, title } of lawScopes(row.provision, number)) {
+        if (
+          (scope.division && division && scope.division !== division) ||
+          (scope.title && title && scope.title !== title)
+        )
+          continue;
+        if ((scope.division && !division) || (scope.title && !title)) {
+          missing.add(key);
+          continue;
+        }
+        if (!scope.division && division) divisions.add(division);
+        ids.add(row.id);
+        included.add(key);
+        if (scope.division) break;
+      }
+    }
+    for (const key of included) missing.delete(key);
+    return {
+      condition: {
+        sql: 'l.rowid IN (SELECT value FROM json_each(?))',
+        values: [JSON.stringify([...ids])],
+      },
+      divisions: [...divisions].sort(),
+      omitted: missing.size,
+    };
+  }
+
+  /** The page and totals, including otherwise eligible places lacking an explicit level. */
+  lawPage(target: LawReferenceTarget, filter: ReferenceFilter, page: PageRequest) {
+    const { condition, divisions, omitted } = this.#matches(target, filter);
+    const section = target.section?.toLowerCase();
+    // An unscoped number can recur across divisions. Keep all places, including former numbers.
+    const unscoped =
+      section && !target.scope
+        ? this.#reader
+            .all<{ provision: string }>(
+              `SELECT DISTINCT l.provision FROM laws l CROSS JOIN units u ON u.id = l.unit
+           WHERE ${condition.sql} AND l.provision LIKE '%div%'`,
+              ...condition.values,
+            )
+            .flatMap(({ provision }) =>
+              lawScopes(provision, section).flatMap(({ division }) => division ?? []),
+            )
+        : [];
+    return [
+      {
+        ...this.#lawCount(condition),
+        divisions: unscoped.length ? [...new Set(unscoped)].sort() : divisions,
+        omitted,
+      },
+      this.#lawRows(target, condition, page),
+    ] as const;
+  }
+
   /**
    * Places that name a law, one row for each, in document order. A row is about the first mention
    * that names a provision, or the first of all when none does.
@@ -141,9 +225,16 @@ export class CodeReferences {
   toLaw(
     target: LawReferenceTarget,
     filter: ReferenceFilter,
+    page: PageRequest,
+  ): readonly ReferenceRow[] {
+    return this.#lawRows(target, this.#matches(target, filter).condition, page);
+  }
+
+  #lawRows(
+    target: LawReferenceTarget,
+    { sql, values }: Condition,
     { limit, offset }: PageRequest,
   ): readonly ReferenceRow[] {
-    const { sql, values } = lawCondition(target, filter);
     const readText = this.#textReader();
     return this.#reader
       .all<{
@@ -185,7 +276,10 @@ export class CodeReferences {
 
   /** Counts for the rows of {@link toLaw}. */
   countToLaw(target: LawReferenceTarget, filter: ReferenceFilter): ReferenceCounts {
-    const { sql, values } = lawCondition(target, filter);
+    return this.#lawCount(this.#matches(target, filter).condition);
+  }
+
+  #lawCount({ sql, values }: Condition): ReferenceCounts {
     const counts = this.#reader.get<{ total: number; units: number }>(
       `SELECT count(*) AS total, count(DISTINCT unit) AS units FROM (
          SELECT DISTINCT l.unit, l.place, l.note FROM laws l CROSS JOIN units u ON u.id = l.unit WHERE ${sql})`,

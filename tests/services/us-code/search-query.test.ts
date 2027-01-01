@@ -28,6 +28,38 @@ const translate = (query: string, { words } = search) => translateQuery(query, w
 const find = (query: string, index = search): string[] => index(translate(query, index).match);
 
 describe('words', () => {
+  const spellings = indexTexts({
+    joined: 'nonprofit hospital',
+    split: 'non-profit hospital',
+    workers: 'workers compensation',
+    literal: "worker's compensation",
+    release: 'release',
+    resign: 'resign',
+    care: 'health care',
+  });
+  it.each([
+    ['non-profit hospital', ['joined', 'split']],
+    ['(non‐profit hospital) OR (worker’s compensation)', ['joined', 'split', 'workers', 'literal']],
+    ["worker's compensation", ['workers', 'literal']],
+    ['"non-profit" hospital', ['split']],
+    ['"non-profit" non-profit', ['split']],
+    ['non-profit OR "non-profit"', ['joined', 'split']],
+    ['non-profit, hospital', ['joined', 'split']],
+    ['non-profit -(worker’s)', ['joined', 'split']],
+    ['compensation -worker’s', ['workers']],
+    ['compensation NOT (worker’s compensation)', ['workers']],
+    ['re-sign OR re-lease OR healthcare', []],
+  ])('reads spelling variants and replays %s', (query, expected) => {
+    expect(find(query, spellings)).toEqual(expected);
+    const first = translate(query, spellings);
+    expect(translate(first.effectiveQuery, spellings).effectiveQuery).toBe(first.effectiveQuery);
+    expect(translate(first.effectiveQuery, spellings).match).toBe(first.match);
+  });
+  it('keeps a full query within the word budget', () => {
+    const full = `non-profit "${'word '.repeat(98)}"`;
+    expect(translate(full).match).not.toContain('"nonprofit"');
+    expect(translate(full.replace('word ', '')).match).toContain('"nonprofit"');
+  });
   it.each([
     ['clean air', ['cleanAir', 'airClean', 'allThree', 'station']],
     ['CLEAN AIR', ['cleanAir', 'airClean', 'allThree', 'station']],

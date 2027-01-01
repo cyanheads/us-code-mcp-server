@@ -115,6 +115,7 @@ export class FakeOlrc {
   /** What happens to every page request that has no fault of its own. */
   outage: Fault | undefined;
   readonly requests: OlrcRequest[] = [];
+  readonly tableRequests: OlrcRequest[] = [];
 
   /** Offers another release point, on a page of another date. */
   publish(releasePoint: string, date = 'Mon, 21 Dec 2026 12:00:00 GMT'): void {
@@ -135,6 +136,10 @@ export class FakeOlrc {
     const headers = Object.fromEntries(new Headers(init?.headers));
     const signal = init?.signal ?? undefined;
     signal?.throwIfAborted();
+    if (url.includes('/classification/') || url.includes('/popularnames/')) {
+      this.tableRequests.push({ headers, signal, url });
+      return new Response('unavailable', { status: 404 });
+    }
     this.requests.push({ headers, signal, url });
     const isPage = url === PAGE_URL;
     const fault = isPage ? (this.pageFaults.shift() ?? this.outage) : this.zipFaults.shift();

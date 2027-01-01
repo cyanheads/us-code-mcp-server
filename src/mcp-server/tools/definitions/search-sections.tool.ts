@@ -32,6 +32,7 @@ import {
   nextOffsetField,
   offsetField,
 } from '../shared/limits.js';
+import { popularNameNotice } from '../shared/named-target.js';
 import { type GivenTopics, readTopics } from '../shared/note-topics.js';
 import { formatRelease, ReleaseSchema, releaseOf, staleNotices } from '../shared/release.js';
 import { readScope, type Scope, withinField } from '../shared/scope.js';
@@ -245,7 +246,7 @@ export const searchSectionsTool = tool('uscode_search_sections', {
       .string()
       .min(1)
       .describe(
-        'Words to find, for example whistleblower OR (retaliation employee) -military. For a law, its name with in: "names": the article in front of it is left out, and so is a year at its end that no name has.',
+        'Words to find, for example whistleblower OR (retaliation employee) -military. Unquoted positive words also match joined hyphenated spellings and possessives by their base word. Quote a phrase for adjacency. With in: "names", a leading article and an unmatched final year can be left out. The notice can give additional targets from the OLRC Popular Name Table.',
       ),
     in: z
       .enum(CORPORA)
@@ -423,6 +424,12 @@ export const searchSectionsTool = tool('uscode_search_sections', {
         ? ['note_topics applies to in: "notes" only and was set aside.']
         : []),
       ...topicNotices(topics, index.noteTopics),
+      ...(read.variantsOmitted
+        ? ['The query reached its search allowance. Only the original spellings were searched.']
+        : []),
+      ...(corpus === 'names'
+        ? popularNameNotice(query, index, getIndexManager().tables.popular)
+        : []),
       ...readingNotices(reading, hits.length > 0),
       ...(total === 0 ? emptyNotices(outcome) : []),
       ...nextStepNotices(outcome, total),

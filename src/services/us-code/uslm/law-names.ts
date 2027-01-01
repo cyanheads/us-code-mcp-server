@@ -37,7 +37,7 @@ interface LawNameOptions {
 }
 
 /** Most characters of a name. The longest in the Code has 196. */
-export const MAX_NAME_LENGTH = 220;
+const MAX_NAME_LENGTH = 220;
 const CUE = /\b(cited|known|referred to)(?: \w+){0,3}? as (?:the |an? )?/g;
 const OPENING_QUOTE = /[\u{201c}\u{2018}"]/uy;
 const NEXT_NAME = /(?:,? (?:or|and)|,)? ?(?:as )?(?:the |an? )?(?=[\u{201c}\u{2018}"])/uy;

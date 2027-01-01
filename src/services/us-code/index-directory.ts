@@ -26,10 +26,12 @@ import { z } from '@cyanheads/mcp-ts-core';
 import { logger, requestContextService, withExtra } from '@cyanheads/mcp-ts-core/utils';
 import { primaryCode } from './index-fault.js';
 import { IndexProblem } from './index-problem.js';
+import { type OlrcTables, TablesSchema } from './olrc-tables.js';
 import { SCHEMA_VERSION } from './schema.js';
 import { UsCodeIndex } from './us-code-index.js';
 
 const POINTER = `current-s${SCHEMA_VERSION}.json`;
+const TABLES = `tables-s${SCHEMA_VERSION}.json`;
 const LOCK = `build-s${SCHEMA_VERSION}.lock`;
 const PROGRESS = `progress-s${SCHEMA_VERSION}.json`;
 const REJECTION = `rejected-s${SCHEMA_VERSION}.json`;
@@ -222,13 +224,26 @@ export class IndexDirectory {
     return this.#read(POINTER, IndexPointerSchema);
   }
 
+  /** An earlier publication may still be on disk while the tables are downloaded. */
+  readTables(pointer: IndexPointer): OlrcTables | undefined {
+    const tables = this.#read(TABLES, TablesSchema);
+    return tables?.releasePoint === pointer.releasePoint && tables.checkedAt === pointer.checkedAt
+      ? tables
+      : undefined;
+  }
+
+  writeTables(tables: OlrcTables): void {
+    this.#prepare(TABLES, tables)();
+  }
+
   /**
    * Changes whenever the pointer is replaced. Cheaper than reading it, and absent when that fails.
    */
   pointerStamp(): string | undefined {
     try {
       const { ino, mtimeMs } = statSync(join(this.#path, POINTER));
-      return `${ino} ${mtimeMs}`;
+      const tables = statSync(join(this.#path, TABLES), { throwIfNoEntry: false });
+      return `${ino} ${mtimeMs} ${tables?.ino} ${tables?.mtimeMs}`;
     } catch {
       return undefined;
     }
@@ -388,6 +403,7 @@ export class IndexDirectory {
       (name) =>
         name.startsWith(BUILD_PREFIX) ||
         name.startsWith(`${POINTER}.`) ||
+        name.startsWith(`${TABLES}.`) ||
         name.startsWith(`${PROGRESS}.`) ||
         name.startsWith(`${REJECTION}.`) ||
         (name.startsWith(INDEX_PREFIX) &&
@@ -426,6 +442,7 @@ export class IndexDirectory {
       ];
       this.#removeWhere((name) => names.some((prefix) => name.startsWith(prefix)));
       this.#remove(`build-s${version}.lock`);
+      this.#remove(`tables-s${version}.json`);
       this.#remove(pointer);
     }
   }

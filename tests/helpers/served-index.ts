@@ -7,8 +7,9 @@
 import { renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll } from 'vitest';
-import type { IndexPointer } from '@/services/us-code/index-directory.js';
+import { IndexDirectory, type IndexPointer } from '@/services/us-code/index-directory.js';
 import { initIndexManager } from '@/services/us-code/index-manager.js';
+import type { OlrcTables } from '@/services/us-code/olrc-tables.js';
 import { indexFile, POINTER } from './index-files.js';
 import { temporaryDirectory } from './temporary-directory.js';
 import { buildFrom, RELEASE } from './uslm-index.js';
@@ -48,10 +49,18 @@ export async function publishIndex(
 export function serveIndex(
   files: () => readonly PackedFile[],
   fields: Partial<IndexPointer> = {},
+  tables: Pick<OlrcTables, 'popular' | 'classification'> = {},
 ): void {
   const directory = temporaryDirectory();
   beforeAll(async () => {
-    await publishIndex(directory, files(), fields);
+    const { releasePoint, checkedAt } = await publishIndex(directory, files(), fields);
+    new IndexDirectory(directory).writeTables({
+      releasePoint,
+      checkedAt,
+      classification: { through: '119-162', rows: [] },
+      popular: { releasePoint, entries: [] },
+      ...tables,
+    });
     const manager = initIndexManager({
       directory,
       fetch: neverAnswers,

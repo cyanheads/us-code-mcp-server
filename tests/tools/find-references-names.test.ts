@@ -42,6 +42,14 @@ serveIndex(() => [
   ]),
   ...packTitles([
     {
+      number: '46',
+      positiveLaw: true,
+      content: enacted(
+        { title: '46', number: '2412', heading: 'Costs and fees' },
+        pl('96-481', 'title II, § 204(a)'),
+      ),
+    },
+    {
       number: '2',
       positiveLaw: false,
       content: enacted(
@@ -60,6 +68,17 @@ serveIndex(() => [
       number: '5',
       positiveLaw: true,
       content: [
+        writeSection({
+          title: '5',
+          number: '504',
+          words: 'Costs.',
+          notes: [
+            note(
+              'shortTitle',
+              'Pub. L. 96–481, title II, § 201, provided that: “This title [amending <ref href="/us/usc/t46/s2412">section 2412 of Title 46</ref>] may be cited as the ‘Equal Access to Justice Act’.”</p><p>Pub. L. 96–481, title I, § 110, provided that: “This part may be cited as the ‘Small Business Export Expansion Act of 1980’.”',
+            ),
+          ],
+        }),
         writeSection({
           title: '5',
           number: '551',
@@ -441,8 +460,29 @@ async function expectTargetsToWork(message: string): Promise<void> {
 }
 
 const REHABILITATION = { citation: 'Pub. L. 93–112, § 504', keys: ['29/s794 source_credit'] };
+describe('a section linked in a short-title clause', () => {
+  it('offers a unique credited section and preserves subdivisions', async () => {
+    const refusal = await fail(findReferencesTool, {
+      target: 'Equal Access to Justice Act § 2412(d)',
+    });
+    expect(refusal.data.reason).toBe('target_unparsed');
+    expect(refusal.message).toContain('"46 U.S.C. § 2412(d)" (Costs and fees)');
+    expect(refusal.message).toContain('"Pub. L. 96–481, § 2412"');
+  });
+  it('keeps other clauses and direct law citations separate', async () => {
+    for (const target of [
+      'Small Business Export Expansion Act of 1980 § 2412',
+      'Pub. L. 96-481, § 2412',
+    ]) {
+      expect((await find(target)).said).not.toContain('46 U.S.C.');
+    }
+    expect((await find('Equal Access to Justice Act § 204')).keys).toContain(
+      '46/s2412 source_credit',
+    );
+  });
+});
 const NOT_SET_ASIDE =
-  'set aside: a law is matched down to its sections, not its titles or subdivisions.';
+  'set aside. The lookup matches divisions, Roman-numbered titles and sections only.';
 
 describe('a section of an act by the name of the act', () => {
   it.each([
@@ -462,13 +502,14 @@ describe('a section of an act by the name of the act', () => {
   });
 
   it.each([
-    ['title V of the Rehabilitation Act of 1973, § 504', 'title V was'],
-    ['section 504(a) of title V of the Rehabilitation Act of 1973', '(a) and title V were'],
-    ['Rehabilitation Act of 1973, title V, § 504(a)(1)', 'title V and (a)(1) were'],
+    ['title V of the Rehabilitation Act of 1973, § 504', ''],
+    ['section 504(a) of title V of the Rehabilitation Act of 1973', '(a) was'],
+    ['Rehabilitation Act of 1973, title V, § 504(a)(1)', '(a)(1) was'],
   ])('is read inside the parts around it: %s', async (target, parts) => {
     expect(await find(target)).toEqual({
-      ...REHABILITATION,
-      said: `"Rehabilitation Act of 1973" was looked up as Pub. L. 93–112. ${parts} ${NOT_SET_ASIDE}`,
+      citation: 'Pub. L. 93–112, title V, § 504',
+      keys: REHABILITATION.keys,
+      said: `"Rehabilitation Act of 1973" was looked up as Pub. L. 93–112.${parts && ` ${parts} ${NOT_SET_ASIDE}`}`,
     });
   });
 
@@ -498,7 +539,7 @@ describe('a section of an act by the name of the act', () => {
     const of2015 = 'Surface Transportation Extension Act of 2015';
     expect((await find(`${of2015}, Part II, § 5`)).citation).toBe('Pub. L. 114–41, § 5');
     expect((await find(`${of2015}, § 5`)).citation).toBe('Pub. L. 114–21, § 5');
-    expect((await find(`${of2015}, title I, § 5`)).citation).toBe('Pub. L. 114–21, § 5');
+    expect((await find(`${of2015}, title I, § 5`)).citation).toBe('Pub. L. 114–21, title I, § 5');
   });
 
   it('says when another act of the same name has no law', async () => {
@@ -518,31 +559,28 @@ describe('a section of an act by the name of the act', () => {
       said: '"Rehabilitation Act of 1973" was set aside: only Pub. L. 93–112, § 504 is looked up.',
     });
   });
+  it('looks up a title of a named law without a section', async () => {
+    expect(await find('title V of the Rehabilitation Act of 1973')).toMatchObject({
+      citation: 'Pub. L. 93–112, title V',
+      keys: REHABILITATION.keys,
+    });
+  });
   it.each([
-    [
-      'Civil Rights Act of 1964, tit. VII, § 703',
-      'Pub. L. 88–352, § 703',
-      '42/s2000e source_credit',
-      '"Civil Rights Act of 1964" was looked up as Pub. L. 88–352. tit. VII was',
-    ],
-    [
-      'tit. VII of the Civil Rights Act of 1964, § 703',
-      'Pub. L. 88–352, § 703',
-      '42/s2000e source_credit',
-      '"Civil Rights Act of 1964" was looked up as Pub. L. 88–352. tit. VII was',
-    ],
-    [
-      'section 703 of tit. VII of the Civil Rights Act of 1964',
-      'Pub. L. 88–352, § 703',
-      '42/s2000e source_credit',
-      '"Civil Rights Act of 1964" was looked up as Pub. L. 88–352. tit. VII was',
-    ],
-    [
-      'Pub. L. No. 88-352, tit. VII, § 703',
-      'Pub. L. 88–352, § 703',
-      '42/s2000e source_credit',
-      'tit. VII was',
-    ],
+    'Civil Rights Act of 1964, tit. VII, § 703',
+    'tit. VII of the Civil Rights Act of 1964, § 703',
+    'section 703 of tit. VII of the Civil Rights Act of 1964',
+    'Pub. L. No. 88-352, tit. VII, § 703',
+  ])('keeps the title of %s', async (target) => {
+    const answer = await find(target);
+    expect(answer.citation).toBe('Pub. L. 88–352, title VII, § 703');
+    expect(answer.keys).toEqual(['42/s2000e source_credit']);
+    expect(answer.said).toBe(
+      target.startsWith('Pub.')
+        ? ''
+        : '"Civil Rights Act of 1964" was looked up as Pub. L. 88–352.',
+    );
+  });
+  it.each([
     [
       'tit. 1 of the Clean Air Act, § 111',
       'July 14, 1955, ch. 360, § 111',
@@ -645,11 +683,6 @@ describe('a name that leads to no one law', () => {
     [
       'Rehabilitation Act',
       '"Rehabilitation Act" (Rehabilitation Act of 1973) is a name given with Pub. L. 93–112, which can hold more than the act. Add a section to the name, or ask for "Pub. L. 93–112".',
-      GENERAL,
-    ],
-    [
-      'title V of the Rehabilitation Act of 1973',
-      '"Rehabilitation Act of 1973" is a name given with Pub. L. 93–112, which can hold more than the act. Add a section to the name, or ask for "Pub. L. 93–112".',
       GENERAL,
     ],
     [
@@ -915,7 +948,7 @@ describe('a shortened name', () => {
     ],
     [
       'See title VII of the Rights Act of 1964, § 703',
-      '"Rights Act of 1964". Names with these words: "Pub. L. 88–352, § 703" (Civil Rights Act of 1964).',
+      '"Rights Act of 1964". Names with these words: "Pub. L. 88–352, title VII, § 703" (Civil Rights Act of 1964).',
     ],
     // No name with the words has the year.
     [
