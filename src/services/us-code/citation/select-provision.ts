@@ -8,7 +8,7 @@ import { PROVISION_KINDS } from '../uslm/uslm-node.js';
 import type { CitationLookup } from './citation-lookup.js';
 import { formatPath } from './format-citation.js';
 import { guidance } from './guidance.js';
-import { countUnmarked, findBeside, findMisplaced } from './printed-labels.js';
+import { countUnmarked, findBeside, findMisplaced, markedUnderPrinted } from './printed-labels.js';
 import type { Resolution, ResolvedUnit } from './resolved-citation.js';
 import {
   childIndices,
@@ -92,18 +92,26 @@ export function answerPath(
   const most = Math.max(...printed);
   if (most > 0) {
     const printing = levels.filter((_, position) => printed[position] === most);
-    const lines = printing.map(({ depth, unit }) =>
-      guidance.enclosing(
-        formatPath(labels.slice(depth, depth + most)),
-        nameOf(unit),
-        formatPath(labels.slice(depth + most)),
-      ),
-    );
+    const lines = printing.map(({ depth, unit, text, outline, parent }) => {
+      const prefix = labels.slice(depth, depth + most);
+      const rest = labels.slice(depth + most);
+      const indices = rest.length ? markedUnderPrinted(text, outline, parent, prefix, rest) : [];
+      const keys = indices.length ? subdivisionKeys(unit.unit.key, outline) : [];
+      return {
+        partial: rest.length > 0 && indices.length === 0,
+        line: guidance.enclosing(
+          formatPath(prefix),
+          nameOf(unit),
+          formatPath(rest),
+          indices.map((i) => keys[i] as string),
+        ),
+      };
+    });
     return {
       outcome: 'enclosing_provision',
       units: printing.map(({ unit }) => unit),
-      guidance: [...new Set(lines)],
-      ...(printing.every(({ depth }) => depth + most < labels.length) && { isPartial: true }),
+      guidance: [...new Set(lines.map(({ line }) => line))],
+      ...(lines.every(({ partial }) => partial) && { isPartial: true }),
     };
   }
 

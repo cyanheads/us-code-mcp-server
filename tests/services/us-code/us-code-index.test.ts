@@ -27,6 +27,7 @@ import {
   RELEASE,
   section,
 } from '../../helpers/uslm-index.js';
+import { note, writeSection } from '../../helpers/written-sections.js';
 
 const directory = temporaryDirectory();
 const ALL = { limit: 1_000, offset: 0 };
@@ -434,8 +435,10 @@ describe('credits, footnotes, and notes', () => {
         },
       ]),
     );
-    expect(notes.revisionNoteCount('37', '310')).toBe(1);
-    expect(notes.revisionNoteCount('37', '31')).toBe(0);
+    expect(notes.revisionSections('37', '310')).toEqual([
+      { citation: '10 U.S.C. § 1', isNote: false },
+    ]);
+    expect(notes.revisionSections('37', '31')).toEqual([]);
     notes.close();
   });
 
@@ -471,6 +474,35 @@ describe('credits, footnotes, and notes', () => {
 });
 
 describe('where a placeholder points', () => {
+  it('puts links first and splits a range only when no section has its whole number', async () => {
+    const content = [
+      ...['1', '2', '3', '1–2'].map((number) =>
+        writeSection({ title: '10', number, words: 'One.' }),
+      ),
+      writeSection({
+        title: '10',
+        number: '4',
+        status: 'repealed',
+        notes: [
+          note('codification', 'See sections 1–2 and 1–3 of this title.'),
+          note(
+            'removalDescription',
+            'Under <ref href="/us/usc/t10/s3">section 3 of this title</ref>. See section 123(a) to (c) of Title 54.',
+          ),
+        ],
+      }),
+    ].join('');
+    const { index: local } = await buildFrom(directory, packTitles([{ content }]));
+    onTestFinished(() => local.close());
+    expect(local.pointsTo(idOf('/us/usc/t10/s4', local))).toEqual([
+      { citation: '10 U.S.C. § 3', key: '/us/usc/t10/s3', from: 'codification_note' },
+      { citation: '10 U.S.C. § 1–2', key: '/us/usc/t10/s1–2', from: 'codification_note' },
+      { citation: '10 U.S.C. § 1', key: '/us/usc/t10/s1', from: 'codification_note' },
+      { citation: '54 U.S.C. § 123(a)', from: 'codification_note' },
+      { citation: '54 U.S.C. § 123(c)', from: 'codification_note' },
+    ]);
+  });
+
   it.each([
     [
       '/us/usc/t50/s403\u{2013}1',
@@ -488,6 +520,9 @@ describe('where a placeholder points', () => {
       [
         { citation: '42 U.S.C. \u{a7} 202', from: 'codification_note' },
         { citation: '42 U.S.C. \u{a7} 203', from: 'codification_note' },
+        { citation: '42 U.S.C. \u{a7} 206', from: 'codification_note' },
+        { citation: '42 U.S.C. \u{a7} 207', from: 'codification_note' },
+        { citation: '42 U.S.C. \u{a7} 210', from: 'codification_note' },
       ],
     ],
     // A live section with a linked codification note.
@@ -1049,7 +1084,7 @@ describe('every query', () => {
       watched.noteContent(watched.notes(unit)[0]?.id ?? 0);
       watched.unshownChanges(unit);
       watched.pointsTo(idOf('/us/usc/t50/s403\u{2013}1', watched));
-      watched.revisionNoteCount('37', '310');
+      watched.revisionSections('37', '310');
       watched.renumberedSections('37', '310');
       watched.references.countByNumber('26', '175');
       for (const filter of [{}, { currentOnly: true, foundIn: 'text' as const, within }]) {

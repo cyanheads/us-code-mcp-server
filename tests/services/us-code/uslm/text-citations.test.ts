@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { renderNotes } from '@/services/us-code/uslm/notes.js';
 import {
   type CitationContext,
+  dispositionDirections,
   readTextCitations,
   type TextCitation,
 } from '@/services/us-code/uslm/text-citations.js';
@@ -33,6 +34,37 @@ function cited(text: string, context: Partial<CitationContext> = {}): string[] {
 /** Reads a text whose bare numbers mean nothing, as in a note or a title that is not law. */
 const citedInNote = (text: string, context: Partial<CitationContext> = {}) =>
   cited(text, { bareMeansSameTitle: false, ...context });
+
+describe('directions in placeholder notes', () => {
+  it.each([
+    [
+      'See, generally, sections 3201, 3203, 3204, and 3205 of this title.',
+      ['10:3201', '10:3203', '10:3204', '10:3205'],
+    ],
+    ['See, now, sections 35 to 37 of Title 30.', ['30:35', '30:37']],
+    ['See sections 6271 to 6283, repsectively, of Title 10.', ['10:6271', '10:6283']],
+    [
+      'See sections 20102, 20103 note, 20108, and 24902 of Title 49.',
+      ['49:20102', '49:20108', '49:24902'],
+    ],
+    [
+      'See section 101 et seq. and 103 et seq. of Title 28, and section 7 of this title.',
+      ['28:101', '28:103', '10:7'],
+    ],
+    ['See section 1 of this title. Under section 2 and section 3 of this title.', ['10:1']],
+    ['See Codification note set out under section 8 of this title.', []],
+    ['See section 9 of Pub. L. 111–4.', []],
+    ['Loans under sections 1 to 3 of this title.', []],
+  ])('takes only the directed list from %s', (words, expected) => {
+    expect(dispositionDirections(words, '10').map(short)).toEqual(expected);
+  });
+
+  it('reads this title in an appendix as the title itself', () => {
+    expect(dispositionDirections('See section 924 of this title.', '18a').map(short)).toEqual([
+      '18:924',
+    ]);
+  });
+});
 
 describe('the title of a list', () => {
   it.each([

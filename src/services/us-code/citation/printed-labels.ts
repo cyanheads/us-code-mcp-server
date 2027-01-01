@@ -5,7 +5,7 @@
  */
 
 import { isBefore, isNext, isNumbered, isSameKind, opensRun } from './label-run.js';
-import { childIndices, labelAt, type OutlineEntry } from './subdivision.js';
+import { childIndices, labelAt, matchPath, type OutlineEntry } from './subdivision.js';
 
 /** Words that make the parenthesis after them a cross-reference. */
 const REFERENCE_WORD =
@@ -19,6 +19,7 @@ const CLOSES_REFERENCE =
 
 /** A label printed in front of the words it numbers. */
 interface Enumerator {
+  readonly end: number;
   /** Stands right after another one, as `(a)` does in `(ii)(a)`. */
   readonly isAttached: boolean;
   readonly label: string;
@@ -96,7 +97,7 @@ function readEnumerators(text: string): Enumerator[] {
       }
     }
     if (reference) reference.labels.push(label);
-    else found.push({ isAttached, label });
+    else found.push({ end, isAttached, label });
     previousEnd = end;
   }
   return found;
@@ -148,6 +149,91 @@ export function countUnmarked(
     isAttached ? 0 : countFrom(enumerators, first, path),
   );
   return counts.reduce((most, count) => Math.max(most, count), 0);
+}
+
+/** A run after a list of references, exceptions or alternative conditions can apply to all of them. */
+function introducesRun(lead: string, labels: readonly Enumerator[], final: Enumerator): boolean {
+  if (!isNumbered(final.label) || (/^\d/.test(final.label) && !/^\d{1,3}$/.test(final.label)))
+    return false;
+  const startOf = ({ end, label }: Enumerator) => end - label.length - 2;
+  let opening = final;
+  for (let i = labels.length - 2; i >= 0; i--) {
+    const previous = labels[i] as Enumerator;
+    if (!LIST_JOINT.test(lead.slice(previous.end, startOf(opening)).trimStart())) break;
+    opening = previous;
+  }
+  const before = lead.slice(0, startOf(opening));
+  if (/\b(?:under|in|required by|of|as|with|subject to)\s*$/i.test(before)) return false;
+  const after = lead.slice(final.end);
+  if (
+    /[.!?;](?:\s|$)|, (?:then\b|if\b|except\b|where in either case\b|and such\b|(?:the|such) [\w ]+ (?:shall|may|must)\b)/.test(
+      after,
+    )
+  )
+    return false;
+  if (/\bor\s*$/i.test(before) && !/^\s*if\b|\bif[—:]\s*$/i.test(after)) return false;
+  if (/^ *(?:\(\w+\) )?(?:when(?:ever)?|inasmuch as|for the purpose)\b/im.test(before))
+    return false;
+  let depth = 0;
+  for (const char of after) {
+    if (char === '(') depth++;
+    if (char === ')') depth--;
+    if (depth < 0) return false;
+  }
+  return true;
+}
+
+/**
+ * In 42 USC 4332 the run starting at (A) opens after a printed (2), but its entries are
+ * marked at the top level. Check the words before the run, not those before an individual
+ * member. A later enumerator or a new sentence breaks the connection.
+ */
+export function markedUnderPrinted(
+  text: string,
+  outline: readonly OutlineEntry[],
+  level: number | undefined,
+  printed: readonly string[],
+  remaining: readonly string[],
+): number[] {
+  const parent = level === undefined ? undefined : outline[level];
+  const path = [...(parent ? parent[0].split('/') : []), ...remaining];
+  const children = childIndices(outline, level);
+  const found: number[] = [];
+  let from = parent?.[2] ?? 0;
+  for (let at = 0; at < children.length; ) {
+    const first = children[at++] as number;
+    const firstLabel = labelAt(outline, first);
+    let last = first;
+    while (at < children.length) {
+      const next = children[at] as number;
+      if (!isBefore(labelAt(outline, last), labelAt(outline, next))) break;
+      if (text.slice(outline[last]?.[4], outline[next]?.[2]).trim()) break;
+      last = next;
+      at++;
+    }
+    const lead = text.slice(from, outline[first]?.[2]).replace(FOOTNOTE_MARK, '');
+    from = outline[last]?.[4] as number;
+    const labels = readEnumerators(lead);
+    const tail = labels.slice(-printed.length);
+    const final = tail.at(-1);
+    if (!final || isSameKind(final.label, firstLabel) || tail.length !== printed.length) continue;
+    if (tail.some(({ label }, i) => label.toLowerCase() !== printed[i]?.toLowerCase())) continue;
+    if (!introducesRun(lead, labels, final)) continue;
+    if (
+      !opensRun(firstLabel) ||
+      (level !== undefined &&
+        isSameKind(final.label, labelAt(outline, level)) &&
+        !opensRun(final.label))
+    )
+      continue;
+    let end = last + 1;
+    while (end < outline.length && (outline[end]?.[2] ?? from) < from) end++;
+    const match = matchPath(outline.slice(first, end), path);
+    if (match.kind === 'found') {
+      for (const i of match.indices) found.push(first + i);
+    }
+  }
+  return found;
 }
 
 /** Position of the entry that directly encloses another. Undefined at the top of the unit. */

@@ -114,7 +114,7 @@ export class UnitFinder {
     const title = appendix.slice(0, -1);
     if (!this.titleUnit(title)) return this.noSuchTitle(title);
     const notes =
-      section === undefined ? 0 : this.#lookup.revisionNoteCount(`${title} App.`, section);
+      section === undefined ? [] : this.#lookup.revisionSections(`${title} App.`, section);
     return notFound(guidance.noSuchAppendix(title, section, notes));
   }
 
@@ -155,9 +155,9 @@ export class UnitFinder {
       return read ? formatSectionNumbers(read) : (unit?.num ?? '');
     });
     const references = this.#lookup.references.countByNumber(title, number);
-    const notes = this.#lookup.revisionNoteCount(title, number);
+    const notes = this.#lookup.revisionSections(title, number);
     const lines = [guidance.noSuchSection(title, number, nearest, references)];
-    if (notes > 0) lines.push(guidance.oldNumber(title, number, notes));
+    if (notes.length > 0) lines.push(guidance.oldNumber(title, number, notes));
     const renumbered = this.#lookup.renumberedSections(title, number);
     if (renumbered.length > 0) lines.push(guidance.renumbered(number, renumbered));
     const range = plural ? undefined : suggestRange(number);
@@ -225,13 +225,18 @@ export class UnitFinder {
       return answerUnits(this.#lookup, [{ unit: root, matchedBy: 'number' }], formatCode(title));
     }
     if (title === '5a') {
-      const acts = TITLE_5_ACTS.filter(
-        ({ short }) => section !== undefined && this.#lookup.revisionNoteCount(short, section) > 0,
-      );
+      const acts = TITLE_5_ACTS.flatMap((act) => {
+        if (section === undefined) return [];
+        const notes = this.#lookup.revisionSections(act.short, section);
+        return notes.length ? [{ ...act, notes }] : [];
+      });
       return notFound(guidance.title5Appendix(section, acts));
     }
     if (title === '50a') {
-      return notFound(guidance.title50Appendix(section ?? String(item)));
+      const number = section ?? String(item);
+      return notFound(
+        guidance.title50Appendix(number, this.#lookup.revisionSections('50 App.', number)),
+      );
     }
     const nowhere = notFound(guidance.appendixItem(root.key));
     if (title !== '18a') return nowhere;

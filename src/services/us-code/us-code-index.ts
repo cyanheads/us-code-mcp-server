@@ -12,7 +12,8 @@ import type {
   PlaceholderTarget,
 } from './citation/citation-lookup.js';
 import { formatPath, formatSection, formatStoredLaw } from './citation/format-citation.js';
-import { isSectionNumber, sortKey } from './citation/section-number.js';
+import { type RevisionSection, revisionQuery, revisionSource } from './citation/revision-source.js';
+import { dashedRange, isSectionNumber, sortKey } from './citation/section-number.js';
 import type { SectionRecord } from './citation/section-table.js';
 import { sourceUrl } from './citation/source-url.js';
 import { childIndices, type OutlineEntry, subdivisionKeys } from './citation/subdivision.js';
@@ -39,6 +40,7 @@ import type {
   UnshownChanges,
 } from './types.js';
 import { lawUrl, statuteUrl } from './uslm/source-credit.js';
+import { dispositionDirections } from './uslm/text-citations.js';
 import { PROVISION_KINDS } from './uslm/uslm-node.js';
 
 const SQLITE_ERROR = 1;
@@ -102,7 +104,18 @@ export class UsCodeIndex implements CitationLookup {
   /** Every topic that a note has, in OLRC's spelling, the most frequent first. */
   readonly noteTopics: readonly string[];
   readonly references: CodeReferences;
-  readonly release: ReleaseInfo;
+  #release: ReleaseInfo;
+
+  get release(): ReleaseInfo {
+    return this.#release;
+  }
+
+  /** OLRC can correct the date after publication. Never carry it to a different edition. */
+  useWording({ currentThrough, releasePoint }: ReleaseInfo): void {
+    if (releasePoint === this.#release.releasePoint && currentThrough.trim()) {
+      this.#release = { currentThrough, releasePoint };
+    }
+  }
   readonly search: CodeSearch;
   /** Ancestors, themselves included, of the units that hold others. There are under 10,000. */
   readonly #chains = new Map<number, readonly UnitAncestorSummary[]>();
@@ -134,7 +147,7 @@ export class UsCodeIndex implements CitationLookup {
     }
     this.builtAt = required('built_at');
     this.noteTopics = reader.parseList<string>(required('note_topics'));
-    this.release = {
+    this.#release = {
       releasePoint: required('release_point'),
       currentThrough: required('current_through'),
     };
@@ -518,12 +531,21 @@ export class UsCodeIndex implements CitationLookup {
     );
   }
 
-  revisionNoteCount(title: string, sectionNumber: string): number {
-    return this.#reader.count(
-      'SELECT count(*) AS total FROM note_fts f CROSS JOIN notes n ON n.id = f.rowid WHERE note_fts MATCH ? AND n.topic = ?',
-      `"${title}:${sectionNumber.replaceAll('"', '')}"`,
+  revisionSections(title: string, sectionNumber: string): readonly RevisionSection[] {
+    const sections = new Map<number, RevisionSection>();
+    const rows = this.#reader.all<{ citation: string; id: number; text: string }>(
+      `SELECT u.id, u.citation, n.text FROM note_fts f CROSS JOIN notes n ON n.id = f.rowid JOIN units u ON u.id = n.unit
+       WHERE note_fts MATCH ? AND n.topic = ? AND u.kind = 'section' AND u.citation IS NOT NULL ORDER BY u.id`,
+      revisionQuery(title, sectionNumber),
       REVISION_TOPIC,
     );
+    for (const { id, citation, text } of rows) {
+      const source = revisionSource(text, title, sectionNumber);
+      if (source === 'section' || (source === 'note' && !sections.has(id))) {
+        sections.set(id, { citation, isNote: source === 'note' });
+      }
+    }
+    return [...sections.values()];
   }
 
   renumberedSections(title: string, sectionNumber: string): readonly string[] {
@@ -569,6 +591,29 @@ export class UsCodeIndex implements CitationLookup {
       unitId,
     );
     for (const { num, path, title } of links) add(title, num, path, 'codification_note');
+    const notes = this.#reader.all<{ text: string }>(
+      `SELECT text FROM notes WHERE unit = ? AND topic IN (${DISPOSITION_TOPICS}) ORDER BY id`,
+      unitId,
+    );
+    for (const { text } of notes) {
+      for (const { number, path, title } of dispositionDirections(text, unit.title)) {
+        const range = dashedRange(number);
+        if (
+          range &&
+          !this.#reader.get(
+            'SELECT 1 FROM section_numbers WHERE title = ? AND lo = ? AND tier = 1',
+            title,
+            sortKey(number),
+          ) &&
+          range.every((end) => this.#section(title, end))
+        ) {
+          add(title, range[0], '', 'codification_note');
+          add(title, range[1], path, 'codification_note');
+        } else {
+          add(title, number, path, 'codification_note');
+        }
+      }
+    }
     return [...targets.values()];
   }
 

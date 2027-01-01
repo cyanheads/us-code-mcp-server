@@ -35,6 +35,28 @@ const WRITTEN = [
     number: '2',
     parts: { a: 'The court may (i) dismiss the case; or (ii) convert it.', b: 'Other.' },
   }),
+  writeSection({
+    title: '11',
+    number: '3',
+    chapeau: '<chapeau>(1) set policy and (2) agencies shall—</chapeau>',
+    parts: { A: 'Report.', B: 'Review.' },
+  }),
+  writeSection({
+    title: '11',
+    number: '4',
+    status: 'repealed',
+    notes: [
+      note(
+        'removalDescription',
+        'See, generally, sections 2(a) to (b) and 3 of this title. Loans under section 7 of this title.',
+      ),
+      note(
+        'codification',
+        'See, now, section 1 et seq. of this title. See Codification note set out under section 8 of this title.',
+      ),
+      note('amendments', 'See section 9 of this title.'),
+    ],
+  }),
 ].join('');
 
 serveIndex(() => [...packFixtures(), ...packTitles([{ number: '11', content: WRITTEN }])]);
@@ -188,7 +210,7 @@ describe('an outcome that is not simply found', () => {
       '37 U.S.C. § 310',
       'not_found',
       [],
-      'No § 310 in title 37. Nearest: § 1004. Title 37 has been re-enacted with new numbers. 1 revision note lists the old § 310: call uscode_search_sections with in: "notes", query: "\\"37:310\\"", note_topics: ["historicalAndRevision"].',
+      'No § 310 in title 37. Nearest: § 1004. Revision notes under 37 U.S.C. § 1004 list the old § 310.',
     ],
     [
       '42 U.S.C. § 1981-99',
@@ -288,6 +310,14 @@ describe('an outcome that is not simply found', () => {
     );
     expect(units.map(addressOf)).toEqual(['/us/usc/t11/s2/a']);
     expect(units[0]?.text).toBe('(a) The court may (i) dismiss the case; or (ii) convert it.');
+  });
+
+  it('names the marked part but returns the text around its printed parent', async () => {
+    const { guidance, outcome, units } = await resultOf('11 USC 3(2)(B)');
+    expect(outcome).toBe('enclosing_provision');
+    expect(units[0]?.text).toBe('(1) set policy and (2) agencies shall—\n(A) Report.\n(B) Review.');
+    expect(guidance).toContain('OLRC marks (B) as /us/usc/t11/s3/B.');
+    expect((await unitOf('/us/usc/t11/s3/B')).text).toBe('(B) Review.');
   });
 
   it('answers a missing subdivision with the outline of the closest level, or with its text when it has no parts', async () => {
@@ -616,6 +646,23 @@ describe('a source credit', () => {
 });
 
 describe('a placeholder', () => {
+  it.each(['auto', 'outline', 'text', 'full'] as const)(
+    'keeps plain-text pointers under detail %s',
+    async (detail) => {
+      const { units, guidance, outcome } = await resultOf('11 USC 4(a)', { detail });
+      expect(outcome).toBe('subdivision_not_found');
+      expect(units[0]?.pointsTo).toEqual([
+        { citation: '11 U.S.C. § 2(a)', key: '/us/usc/t11/s2', from: 'codification_note' },
+        { citation: '11 U.S.C. § 2(b)', key: '/us/usc/t11/s2', from: 'codification_note' },
+        { citation: '11 U.S.C. § 3', key: '/us/usc/t11/s3', from: 'codification_note' },
+        { citation: '11 U.S.C. § 1', key: '/us/usc/t11/s1', from: 'codification_note' },
+      ]);
+      expect(guidance).toContain(
+        'It points to 11 U.S.C. § 2(a), 11 U.S.C. § 2(b), 11 U.S.C. § 3, 11 U.S.C. § 1.',
+      );
+    },
+  );
+
   it('has no text, says so in numbers, and points where OLRC does', async () => {
     const placeholder = await unitOf('2 U.S.C. § 3');
     expect(placeholder).toMatchObject({
@@ -634,6 +681,9 @@ describe('a placeholder', () => {
     expect((await unitOf('42 U.S.C. § 1a')).pointsTo).toEqual([
       { citation: '42 U.S.C. § 202', from: 'codification_note' },
       { citation: '42 U.S.C. § 203', from: 'codification_note' },
+      { citation: '42 U.S.C. § 206', from: 'codification_note' },
+      { citation: '42 U.S.C. § 207', from: 'codification_note' },
+      { citation: '42 U.S.C. § 210', from: 'codification_note' },
     ]);
   });
 

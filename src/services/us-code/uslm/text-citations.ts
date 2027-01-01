@@ -163,6 +163,40 @@ function readList(text: string, opening: number, start: number): CitedList {
   return { end, items, joined, ranges };
 }
 
+/**
+ * Only explicit directions in a placeholder note. One sentence can direct the reader to
+ * several titles. A note about a section, or a citation in the explanation, is no direction.
+ */
+export function dispositionDirections(text: string, title: string): Omit<TextCitation, 'at'>[] {
+  const targets: Omit<TextCitation, 'at'>[] = [];
+  // A list in 45 USC 431 includes “20103 note”. The misspelling is in 42 USC 7386.
+  const words = text
+    .replace(/ et seq\.|, \d{1,6} note(?=,)/g, '')
+    .replaceAll('repsectively', 'respectively');
+  let inDirection = false;
+  for (const match of words.matchAll(
+    /\bsee(?:, (?:generally|now),)? sections? (?=\d)|(?:, | and )sections? (?=\d)|[.;\n]/gi,
+  )) {
+    const [lead] = match;
+    if (lead.length === 1) {
+      inDirection = false;
+      continue;
+    }
+    if (/^see/i.test(lead)) inDirection = true;
+    if (!inDirection) continue;
+    const list = readList(words, match.index, match.index + lead.length);
+    FOLLOWED_BY.lastIndex = list.end;
+    FOLLOWED_LATER.lastIndex = list.end;
+    const followed = FOLLOWED_BY.exec(words) ?? FOLLOWED_LATER.exec(words);
+    const citedTitle = followed?.[1] ? title.replace(/a$/, '') : followed?.[2];
+    if (!citedTitle) continue;
+    for (const { number, path } of list.items) {
+      targets.push({ number, path, title: citedTitle });
+    }
+  }
+  return targets;
+}
+
 /** Says of rising offsets whether they stand in a quotation and outside square brackets. */
 function quotationTracker(text: string): (at: number) => boolean {
   const marks = text.matchAll(QUOTE_MARKS);

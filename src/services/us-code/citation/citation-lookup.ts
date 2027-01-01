@@ -4,6 +4,7 @@
  */
 
 import type { NameLookup } from './parse-named-law.js';
+import type { RevisionSection } from './revision-source.js';
 import type { SectionRecord } from './section-table.js';
 import type { OutlineEntry } from './subdivision.js';
 
@@ -69,11 +70,8 @@ export interface CitationLookup {
    * in document order.
    */
   renumberedSections(title: string, sectionNumber: string): readonly string[];
-  /**
-   * Hits of the notes search `"<title>:<number>"` on topic `historicalAndRevision`. For the acts of
-   * the former title 5 appendix the notes print a short name in place of a title: `FACA \u{a7} 10`.
-   */
-  revisionNoteCount(title: string, sectionNumber: string): number;
+  /** Distinct sections listing this source in their revision tables, in Code order. */
+  revisionSections(title: string, sectionNumber: string): readonly RevisionSection[];
   /**
    * Every section number of a title. Empty for a title without any. The resolver builds a lookup
    * table from the array and keeps it for as long as the same array comes back, so an

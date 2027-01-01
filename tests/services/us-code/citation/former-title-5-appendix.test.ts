@@ -11,7 +11,14 @@ import { buildIndex } from '../../../helpers/citation-lookup.js';
 
 /** Notes that print `5 U.S.C. App. (FACA § 6(a), (b))` and the like in the title 5 of today. */
 const { lookup } = buildIndex(CODE, {
-  revisionNotes: { 'FACA:6': 1, 'FACA:10': 1, 'IGA:3': 2, 'IGA:6': 1, 'IGA:8A': 1, 'EGA:101': 1 },
+  revisionNotes: {
+    'FACA:6': ['5 U.S.C. § 1005'],
+    'FACA:10': ['5 U.S.C. § 1009'],
+    'IGA:3': ['5 U.S.C. § 403'],
+    'IGA:6': ['5 U.S.C. § 406'],
+    'IGA:8A': ['5 U.S.C. § 409'],
+    'EGA:101': ['5 U.S.C. § 13103'],
+  },
 });
 
 function answer(input: string) {
@@ -21,18 +28,18 @@ function answer(input: string) {
 }
 
 const MOVED = 'The acts of the title 5 appendix were re-enacted in title 5.';
-const only = (number: string, act: string, short: string) =>
-  `${MOVED} One of them had a § ${number}, the ${act}, which revision notes call ${short}: call uscode_search_sections with in: "notes", query: "\\"${short} § ${number}\\"", note_topics: ["historicalAndRevision"].`;
+const only = (number: string, act: string, short: string, now: string) =>
+  `${MOVED} One of them had a § ${number}, the ${act}, which revision notes call ${short}. Revision notes under 5 U.S.C. § ${now} list ${short} § ${number}.`;
 
 describe('a section of the former title 5 appendix', () => {
   it.each([
-    ['5 U.S.C. App. 2 § 10', only('10', 'Federal Advisory Committee Act', 'FACA')],
-    ['5 U.S.C. App. II, § 10(a)', only('10', 'Federal Advisory Committee Act', 'FACA')],
-    ['5 U.S.C. App. § 10', only('10', 'Federal Advisory Committee Act', 'FACA')],
-    ['5 U.S.C. App. 3 § 8A', only('8A', 'Inspector General Act of 1978', 'IGA')],
-    ['5 U.S.C. App. 3 § 3', only('3', 'Inspector General Act of 1978', 'IGA')],
-    ['5 U.S.C. App. 4 § 101', only('101', 'Ethics in Government Act of 1978', 'EGA')],
-  ])('gets the search that finds it: %s', (input, guidance) => {
+    ['5 U.S.C. App. 2 § 10', only('10', 'Federal Advisory Committee Act', 'FACA', '1009')],
+    ['5 U.S.C. App. II, § 10(a)', only('10', 'Federal Advisory Committee Act', 'FACA', '1009')],
+    ['5 U.S.C. App. § 10', only('10', 'Federal Advisory Committee Act', 'FACA', '1009')],
+    ['5 U.S.C. App. 3 § 8A', only('8A', 'Inspector General Act of 1978', 'IGA', '409')],
+    ['5 U.S.C. App. 3 § 3', only('3', 'Inspector General Act of 1978', 'IGA', '403')],
+    ['5 U.S.C. App. 4 § 101', only('101', 'Ethics in Government Act of 1978', 'EGA', '13103')],
+  ])('gets the section whose revision notes list it: %s', (input, guidance) => {
     expect(answer(input)).toMatchObject({ outcome: 'not_found', units: [], guidance });
   });
 
@@ -40,7 +47,7 @@ describe('a section of the former title 5 appendix', () => {
     expect(answer('5 U.S.C. App. 3 § 6')).toMatchObject({
       outcome: 'not_found',
       units: [],
-      guidance: `${MOVED} Several had a § 6, and the number after App. does not say which is meant. Revision notes call them FACA (Federal Advisory Committee Act) and IGA (Inspector General Act of 1978): call uscode_search_sections with in: "notes", query: "\\"FACA § 6\\" OR \\"IGA § 6\\"", note_topics: ["historicalAndRevision"].`,
+      guidance: `${MOVED} Several had a § 6, and the number after App. does not say which is meant. Revision notes call them FACA (Federal Advisory Committee Act) and IGA (Inspector General Act of 1978). Revision notes under 5 U.S.C. § 1005 list FACA § 6. Revision notes under 5 U.S.C. § 406 list IGA § 6.`,
     });
   });
 

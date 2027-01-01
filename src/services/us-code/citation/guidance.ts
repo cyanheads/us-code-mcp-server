@@ -5,6 +5,7 @@
  */
 
 import type { PrintedCommitteeNote } from './committee-note.js';
+import { type RevisionSection, revisionQuery } from './revision-source.js';
 
 const SECTION_SIGN = '\u{a7}';
 
@@ -14,8 +15,17 @@ export function count(n: number, singular: string): string {
 }
 
 /** Revision notes print an old section as `41:5`, or `46 App.:688`. */
-function revisionNotes(code: string, number: string, notes: number): string {
-  return `${count(notes, 'revision note')} ${notes === 1 ? 'lists' : 'list'} the old ${SECTION_SIGN} ${number}: call uscode_search_sections with in: "notes", query: "\\"${code}:${number}\\"", ${REVISION_TOPIC}.`;
+function revisionNotes(code: string, number: string, notes: readonly RevisionSection[]): string {
+  const source = `${/^\d/.test(code) ? 'the old' : code} ${SECTION_SIGN} ${number}`;
+  if (notes.length > 10) {
+    return `Revision notes under ${notes.length} sections list ${source}. Search results can include longer numbers. Call uscode_search_sections with in: "notes", query: ${JSON.stringify(revisionQuery(code, number))}, ${REVISION_TOPIC}.`;
+  }
+  const lines = [];
+  for (const [isNote, entries] of Map.groupBy(notes, (entry) => entry.isNote)) {
+    const citations = join(entries.map(({ citation }) => citation));
+    lines.push(`Revision notes under ${citations} list ${isNote ? 'a note to ' : ''}${source}.`);
+  }
+  return lines.join(' ');
 }
 
 const REVISION_TOPIC = 'note_topics: ["historicalAndRevision"]';
@@ -82,9 +92,10 @@ export const guidance = {
     return `${total} provisions are labelled ${label} in ${citation}. Use the key to select one.`;
   },
 
-  /** `missing` holds the labels after `printed` that were not found. */
-  enclosing(printed: string, label: string, missing: string): string {
-    return `OLRC does not mark ${printed} separately. ${printedInside(printed, label, missing)}`;
+  /** The labels after a printed parent may have keys of their own. */
+  enclosing(printed: string, label: string, rest: string, keys: readonly string[] = []): string {
+    const marked = keys.length ? ` OLRC marks ${rest} as ${join(keys)}.` : '';
+    return `OLRC does not mark ${printed} separately. ${printedInside(printed, label, marked ? '' : rest)}${marked}`;
   },
 
   misplaced(first: string, markedAs: string, printed: string, label: string, missing: string) {
@@ -114,9 +125,11 @@ export const guidance = {
 
   placeholder(section: string, status: string, pointsTo: readonly string[]): string {
     const article = /^[aeiou]/i.test(status) ? 'an' : 'a';
-    const target = pointsTo.length
-      ? ` It points to ${pointsTo.join(', ')}. Labels can change on transfer; read that section's amendments note.`
-      : '';
+    const advice =
+      pointsTo.length > 1
+        ? 'Check the notes of the listed sections before relying on the old labels.'
+        : "Labels can change on transfer; read that section's amendments note.";
+    const target = pointsTo.length ? ` It points to ${pointsTo.join(', ')}. ${advice}` : '';
     return `${section} is ${article} ${status} placeholder with no text.${target}`;
   },
 
@@ -135,8 +148,8 @@ export const guidance = {
     return `No ${SECTION_SIGN} ${number} in title ${title}.${near}${cited}`;
   },
 
-  oldNumber(title: string, number: string, notes: number): string {
-    return `Title ${title} has been re-enacted with new numbers. ${revisionNotes(title, number, notes)}`;
+  oldNumber(title: string, number: string, notes: readonly RevisionSection[]): string {
+    return revisionNotes(title, number, notes);
   },
 
   /** `sections` carry the number's text today, as their amendment notes say. */
@@ -155,40 +168,50 @@ export const guidance = {
 
   reservedTitle: 'Title 53 is reserved and has no sections.',
 
-  /** `notes` revision notes list the old number, under a key such as `46 App.:688`. */
-  noSuchAppendix(title: string, section: string | undefined, notes: number): string {
+  noSuchAppendix(
+    title: string,
+    section: string | undefined,
+    notes: readonly RevisionSection[],
+  ): string {
     // OLRC: "omitted from the Code upon the completion of the enactment of Title 46 into positive law".
     const gone =
       title === '46'
         ? 'The title 46 appendix was eliminated when title 46 was enacted into positive law.'
         : `The current Code has no appendix to title ${title}.`;
-    if (section === undefined || notes === 0) return gone;
+    if (section === undefined || notes.length === 0) return gone;
     return `${gone} ${revisionNotes(`${title} App.`, section, notes)}`;
   },
 
   noSuchTitle: 'The Code has titles 1 to 54. Call uscode_browse_titles with no unit to list them.',
 
-  title50Appendix(number: string): string {
-    return `The title 50 appendix was eliminated and its sections moved into title 50. Call uscode_search_sections with in: "notes", query: "\\"section ${number} of the former Appendix\\"".`;
+  title50Appendix(number: string, notes: readonly RevisionSection[]): string {
+    const lead = notes.length
+      ? `The title 50 appendix was eliminated. ${revisionNotes('50 App.', number, notes)} Check separately for reclassification into title 50.`
+      : 'The title 50 appendix was eliminated and its sections moved into title 50.';
+    return `${lead} Call uscode_search_sections with in: "notes", query: "\\"section ${number} of the former Appendix\\"".`;
   },
 
   /** `acts` are the ones whose section with that number revision notes list. */
   title5Appendix(
     section: string | undefined,
-    acts: readonly { readonly name: string; readonly short: string }[],
+    acts: readonly {
+      readonly name: string;
+      readonly short: string;
+      readonly notes: readonly RevisionSection[];
+    }[],
   ): string {
     const moved = 'The acts of the title 5 appendix were re-enacted in title 5.';
     const [act] = acts;
-    if (!act) {
+    if (!act || section === undefined) {
       return `${moved} Call uscode_search_sections with in: "names" and the act's name.`;
     }
     const number = `${SECTION_SIGN} ${section}`;
-    const query = acts.map(({ short }) => `"${short} ${number}"`).join(' OR ');
     const which =
       acts.length === 1
         ? `One of them had a ${number}, the ${act.name}, which revision notes call ${act.short}`
         : `Several had a ${number}, and the number after App. does not say which is meant. Revision notes call them ${join(acts.map(({ name, short }) => `${short} (${name})`))}`;
-    return `${moved} ${which}: call uscode_search_sections with in: "notes", query: ${JSON.stringify(query)}, ${REVISION_TOPIC}.`;
+    const sources = acts.map(({ short, notes }) => revisionNotes(short, section, notes));
+    return `${moved} ${which}. ${sources.join(' ')}`;
   },
 
   /** `notes` print the rules, in order. `note` prints the one that was asked for. */

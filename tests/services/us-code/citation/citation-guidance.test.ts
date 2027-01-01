@@ -20,7 +20,11 @@ const { lookup } = buildIndex(CODE, {
     '42:99997': ['42 U.S.C. § 1983'],
     '42:99998': ['42 U.S.C. § 1981', '42 U.S.C. § 1983'],
   },
-  revisionNotes: { '41:5': 2, '41:6': 1, '46 App.:688': 2 },
+  revisionNotes: {
+    '41:5': ['41 U.S.C. § 101', '41 U.S.C. § 102'],
+    '41:6': ['41 U.S.C. § 101'],
+    '46 App.:688': ['46 U.S.C. § 30104', '46 U.S.C. § 30105'],
+  },
 });
 
 function guidanceFor(input: string): string | undefined {
@@ -316,7 +320,7 @@ describe('a number that no section has', () => {
     ['42 U.S.C. § 99999', 'No § 99999 in title 42. Nearest: §§ 19521, 19531.'],
     [
       '41 U.S.C. § 6',
-      'No § 6 in title 41. Nearest: §§ 101, 102. 1 reference inside the Code still cites it; call uscode_find_references with this citation. Title 41 has been re-enacted with new numbers. 1 revision note lists the old § 6: call uscode_search_sections with in: "notes", query: "\\"41:6\\"", note_topics: ["historicalAndRevision"].',
+      'No § 6 in title 41. Nearest: §§ 101, 102. 1 reference inside the Code still cites it; call uscode_find_references with this citation. Revision notes under 41 U.S.C. § 101 list the old § 6.',
     ],
     [
       '16 U.S.C. § 1531-44',
@@ -324,7 +328,7 @@ describe('a number that no section has', () => {
     ],
     [
       '41 U.S.C. § 5',
-      'No § 5 in title 41. Nearest: §§ 101, 102. 138 references inside the Code still cite it; call uscode_find_references with this citation. Title 41 has been re-enacted with new numbers. 2 revision notes list the old § 5: call uscode_search_sections with in: "notes", query: "\\"41:5\\"", note_topics: ["historicalAndRevision"].',
+      'No § 5 in title 41. Nearest: §§ 101, 102. 138 references inside the Code still cite it; call uscode_find_references with this citation. Revision notes under 41 U.S.C. § 101 and 41 U.S.C. § 102 list the old § 5.',
     ],
     ['53 U.S.C. § 1', 'Title 53 is reserved and has no sections.'],
     [
@@ -365,7 +369,7 @@ describe('an appendix that the Code does not have', () => {
     ['46 U.S.C. App. § 99999', GONE],
     [
       '46 U.S.C. App. § 688(a)',
-      `${GONE} 2 revision notes list the old § 688: call uscode_search_sections with in: "notes", query: "\\"46 App.:688\\"", note_topics: ["historicalAndRevision"].`,
+      `${GONE} Revision notes under 46 U.S.C. § 30104 and 46 U.S.C. § 30105 list the old § 688.`,
     ],
     ['42 U.S.C. App. § 3', 'The current Code has no appendix to title 42.'],
     ['Pub. L. 74–835, § 1 (46 U.S.C. App.)', GONE],

@@ -5,10 +5,95 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { countUnmarked } from '@/services/us-code/citation/printed-labels.js';
+import { countUnmarked, markedUnderPrinted } from '@/services/us-code/citation/printed-labels.js';
+import { hasPath, select } from '@/services/us-code/citation/select-provision.js';
+import { buildIndex, layOut } from '../../../helpers/citation-lookup.js';
 
 const count = (text: string, ...labels: string[]): number =>
   countUnmarked(text, [], undefined, labels);
+
+describe('a marked run under a printed paragraph', () => {
+  it.each([
+    ['(1) funds, (2) rebates, or (3) amounts otherwise owed, the creditor shall—', '3', 'A'],
+    [
+      '(3) violates this section or (4) fails to proceed, the court may punish counsel as follows:',
+      '4',
+      'A',
+    ],
+    ['(A) first; and (B) second; except that—', 'B', 'i'],
+    ['The North Atlantic Treaty Organization (NATO) shall—', 'NATO', '1'],
+    ['The report (2006), including—', '2006', '1'],
+    ['The report (2006), including—', '2006', 'i'],
+    ['Subject to (b), a creditor may accept or reject a plan:', 'b', 'A'],
+    ['The module is 12-inch (300mm) and—', '300mm', 'A'],
+    ['A plan (other than (A) one and (B) another) which shall include:', 'B', '1'],
+    ['(A) a citizen, (B) a noncitizen, except—', 'B', '1'],
+    ['Inasmuch as (A) one, (B) two, the Congress hereby finds that—', 'B', 'a'],
+    ['When (A) one or (B) two applies—', 'B', 'i'],
+    ['Whenever required for (1) costs or (2) services—', '2', 'A'],
+    ['For the purpose (i) of checking, or (ii) of accounting—', 'ii', '1'],
+    ['Except as (h), (i), and (q) provide otherwise, give notice of:', 'q', '1'],
+    ['The court may order that a notice required by (a)(2), (3), or (6) be:', '6', 'A'],
+    ['A period extended under (1) or (2) terminates on the later of:', '2', 'A'],
+    ['A period described in (a) and (b) through—', 'b', 'A'],
+    ['(i) to advise or (ii) to refrain, where in either case an object is—', 'ii', 'A'],
+    ['(1) do this, or (2) do that, and such organization—', '2', 'A'],
+    ['Except as provided in (2) and (3), the court may—', '3', 'A'],
+    ['If, after a hearing on notice under (a), the court finds that—', 'a', '1'],
+  ])('does not attach a run to another part of the lead-in: %s', (lead, label, child) => {
+    const { text, outline } = layOut({ text: lead, parts: [child] });
+    expect(markedUnderPrinted(text, outline, undefined, [label], [child])).toEqual([]);
+  });
+  it('uses the occurrence in the right run when paths repeat', () => {
+    const { text, outline } = layOut({ text: '(1) agencies shall—', parts: ['A', 'B', 'A', 'B'] });
+    expect(markedUnderPrinted(text, outline, undefined, ['1'], ['B'])).toEqual([1]);
+  });
+  it('keeps a numbered factor after a preposition', () => {
+    const { text, outline } = layOut({
+      text: 'Multiply (1) the years by (2) the highest of the following amounts:',
+      parts: ['A'],
+    });
+    expect(markedUnderPrinted(text, outline, undefined, ['2'], ['A'])).toEqual([0]);
+  });
+  const { lookup, units } = buildIndex([
+    {
+      identifier: '/us/usc/t42/s1471',
+      kind: 'section',
+      heading: 'Assistance',
+      body: {
+        parts: [
+          {
+            label: 'a',
+            heading: 'Assistance.',
+            text: '(3) one, (4) aid under clauses (1), (2), or (3) which—',
+            parts: ['A', { label: 'B', parts: ['i', 'I'] }],
+          },
+          { label: 'b', text: '(3) one. The court may—', parts: ['A'] },
+          { label: 'c', text: '(3) one; (4) two—', parts: ['A'] },
+        ],
+      },
+    },
+  ]);
+  const candidates = units.map((unit) => ({ unit, matchedBy: 'number' as const }));
+
+  it.each([
+    ['a', '3', 'A'],
+    ['a', '4', 'B', 'ii'],
+    ['a', '4', 'Z'],
+    ['b', '3', 'A'],
+    ['c', '3', 'A'],
+  ])('does not invent a path under (%s)(%s)(%s)', (...path) => {
+    expect(hasPath(lookup, candidates, path)).toBe(false);
+  });
+  it.each(['i', 'I'])('preserves the marked descendant (%s) and accepts the whole path', (last) => {
+    const path = ['a', '4', 'B', last];
+    expect(hasPath(lookup, candidates, path)).toBe(true);
+    const result = select(lookup, candidates, path, '');
+    expect(result.guidance).toEqual([
+      `OLRC does not mark (4) separately. The text of (a) is returned; (4) is printed inside it. OLRC marks (B)(${last}) as /us/usc/t42/s1471/a/B/${last}.`,
+    ]);
+  });
+});
 
 describe('a label after a cross-reference', () => {
   it.each([

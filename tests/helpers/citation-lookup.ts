@@ -87,7 +87,7 @@ export interface FixtureCounts {
   readonly references?: Readonly<Record<string, number>>;
   /** Citations of the sections that had a number before, by `<title>:<number>`. */
   readonly renumbered?: Readonly<Record<string, readonly string[]>>;
-  readonly revisionNotes?: Readonly<Record<string, number>>;
+  readonly revisionNotes?: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface FixtureIndex {
@@ -195,7 +195,11 @@ export function buildIndex(
         })),
       references: { countByNumber: (title, number) => references[`${title}:${number}`] ?? 0 },
       renumberedSections: (title, number) => renumbered[`${title}:${number}`] ?? [],
-      revisionNoteCount: (title, number) => revisionNotes[`${title}:${number}`] ?? 0,
+      revisionSections: (title, number) =>
+        (revisionNotes[`${title}:${number}`] ?? []).map((citation) => ({
+          citation,
+          isNote: false,
+        })),
       sectionRecords: (title) => records.get(title) ?? noRecords,
       text: (id) => bodies.get(id)?.text ?? '',
       unitById: (id) => units[id - 1],
